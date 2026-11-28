@@ -29,14 +29,6 @@ PIPELINES: dict[str, dict[str, Any]] = {
         "runner_timeout": 1500,
         "task_timeout_ms": 1800000,
     },
-    "1445": {
-        "runner": "src/custos/pipeline/run_1445.py",
-        "report": "{day}/{day}_1445_review.md",
-        "title": "14:45尾盘报告",
-        "closed_exit": 3,
-        "runner_timeout": 720,
-        "task_timeout_ms": 900000,
-    },
     "1700": {
         "runner": "src/custos/pipeline/run_1700.py",
         "report": "{day}/{day}_1700_final_review.md",
@@ -61,10 +53,10 @@ PIPELINES: dict[str, dict[str, Any]] = {
     },
 }
 
+# v0.612：1445 报告及投递验收停用；历史 runner 保留，但不接受自动管线调度。
 # 定时触发实测可能不提供 defaultInput；用持久任务标识选择管线，避免空调度失败。
 TASK_PIPELINES = {
     "automation_f4000a0c-673e-4fe9-9fa9-471ed632a45e": "0905",
-    "automation_4b658250-ee41-405b-a78e-b032d0f8e78f": "1445",
     "automation_44f0790b-93f4-48f4-a7ec-1e366bb8fdde": "1700",
     "automation_d5f253a6-5b04-4195-8149-6c81d214d317": "1800",
     "automation_a0d643ef-60f3-4fa0-a042-b9f20a01d9ea": "calendar",

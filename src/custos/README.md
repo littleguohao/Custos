@@ -6,7 +6,7 @@
 
 - 所有路径统一从 `core/paths.py` 导入,不硬编码。
 - 所有输出统一写入 `strategy_team/data/`(日志进 `artifacts/logs/`)。
-- 五个时点 runner(`pipeline/run_0850/0905/1445/1700/1800`)是唯一调度入口,共享行为收敛到 `core/pipeline_kit.py`。
+- 四个现行时点 runner(`pipeline/run_0850/0905/1700/1800`)是唯一调度入口,共享行为收敛到 `core/pipeline_kit.py`；1445 历史脚本不再调度。
 
 ## Kimi Work 数据源运行配置
 
@@ -41,7 +41,7 @@ src/
 │   ├── refresh_eod_klines.py / refresh_market_indices.py  # EOD/指数刷新
 │   ├── sync_compass_amv.py / tdx_ext_quotes.py / overseas_market_collector.py
 ├── pipeline/              # L3 生产 + L4 编排
-│   ├── run_0850.py ~ run_1800.py   # 时点入口 runner（调度器调用,共五个）
+│   ├── run_0850.py ~ run_1800.py   # 现行四时点入口；1445 仅历史脚本不调度
 │   ├── daily_pipeline.py  # 日终完整管线（0905/1700 的部分阶段复用）
 │   ├── daily_report.py    # 从 ChiefDecision 渲染统一日报
 │   ├── generate_risk_and_sectors.py / feishu_report_publisher.py
@@ -49,7 +49,7 @@ src/
 │   │                      #  见 governance/contracts/SCREENING_WORKFLOW.md）
 │   ├── market_timing/     # 市场择时评分、AMV/0AMV 状态、板块映射、微信摘要
 │   ├── holdings/          # 持仓侧:持仓状态机、持仓技术分析、组合复盘
-│   └── close_review/      # 收盘复盘（14:45 链核心）、周复盘、MFE/MAE
+│   └── close_review/      # 盘后终审、执行对账、周复盘、MFE/MAE
 └── research/              # L4 研究回测与分析（只读管线数据,不触碰 live 链）
 ```
 
@@ -84,7 +84,7 @@ src/
 - `pipeline/market_timing/` — 择时评分、AMV/0AMV 状态机、技术监控、主题跟踪等。
 - `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与三份报告分离,TdxW 未运行时干净降级。
 - `pipeline/holdings/` — `b1_holding_state`(持仓状态机)、持仓技术分析、组合复盘报告。
-- `pipeline/close_review/` — 14:45 收盘复盘:执行复盘、终审、周复盘、持仓 BBI/结构分析、`calc_mfe_mae`(持仓 MFE/MAE)。
+- `pipeline/close_review/` — 盘后执行对账与终审、周复盘、持仓 BBI/结构分析、`calc_mfe_mae`(持仓 MFE/MAE)；1445 仅为历史兼容代码。
 - `research/` — `backtest_factors`(研究回测器)、`analyze_trades`(交易复盘,手动运行)等;统一入口 `research/__main__.py`。
 - `core/factors/` — 可复用因子(S 形/反转K质量/板块相位/RSI 状态/主升浪等),选股链与研究回测共用。
 - `core/trades/` — 交易台账同步与标准化、增量台账、持仓对账。

@@ -358,7 +358,7 @@ def index_rows(market):
 
 
 def render_execution_rows(lines, execution):
-    """§1 今日计划/建议/实际执行 的表格行（表头在 `lines` 初始化时给出）。"""
+    """§1 盘前计划与实际成交；v0.612 起不再展示历史 14:45 字段。"""
     for row in execution.get("rows") or []:
         actual = (
             "无成交"
@@ -369,7 +369,7 @@ def render_execution_rows(lines, execution):
             )
         )
         lines.append(
-            f"| {row.get('code')} | {row.get('name')} | {row.get('premarket_action')}（参考：{row.get('premarket_reference_action')}） | {row.get('tail_priority')} {row.get('tail_action')} | {actual} | {row.get('execution_reason')} |"
+            f"| {row.get('code')} | {row.get('name')} | {row.get('premarket_action')}（参考：{row.get('premarket_reference_action')}） | {actual} | {row.get('execution_reason')} |"
         )
 
 
@@ -746,18 +746,17 @@ def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap
 def render_next_day(lines, enrichment):
     """§6 下一交易日条件化交易计划；返回 `next_plan`（落盘 payload 还要用）。
 
-    v0.57 角色定版：本节是**预案主产地**——明日预案以本节为准，
-    盘前日报只做确认与信息刷新。"""
+    本节是预案主产地；v0.612 起盘前报告不重复展示逐票预案。"""
     next_plan = enrichment.get("next_day_plan") or {}
     lines += [
         "",
         "## 6. 下一交易日条件化交易计划（预案主产地）",
         "",
-        "> 明日预案以本节为准；盘前日报只做**确认与信息刷新**（角色定版 v0.57）。",
+        "> 明日预案以本节为准；盘前日报只展示核心结论，不重复逐票预案。",
         "",
         f"- 总仓位目标：**{next_plan.get('total_position_range')}**；新开仓权限：**{next_plan.get('new_position_permission')}**。",
         "",
-        "| 代码 | 名称 | 方向/优先级 | 比例 | 触发条件 | 无效条件 | 开盘/盘中/14:45 |",
+        "| 代码 | 名称 | 方向/优先级 | 比例 | 触发条件 | 无效条件 | 开盘/盘中/尾盘 |",
         "|---|---|---|---|---|---|---|",
     ]
     for row in next_plan.get("holding_plans") or []:
@@ -1066,8 +1065,8 @@ def main():
     lines = [
         f"# {day} 最终盘后复盘",
         "",
-        "> 角色（v0.57 owner 定版）：**盘后=复盘纠错 + 条件化预案主产地** ｜ "
-        "盘前=信息处理+预案确认 ｜ 盘中14:45=按规则的交易提醒。",
+        "> 角色（v0.612 owner 定版）：**盘后=复盘纠错 + 条件化预案主产地** ｜ "
+        "盘前=信息处理 + 核心结论。",
         f"> 生成时间：{cn_now().strftime('%Y-%m-%d %H:%M:%S')}",
         *report_audit.render_md(audit),
         f"> 报告质量：**{'complete' if not enrichment.get('unavailable') and news.get('status') == 'complete' else 'degraded'}**",
@@ -1076,13 +1075,13 @@ def main():
         f"> 今日实际交易：**{'无交易动作' if not today else str(len(today)) + '笔'}**",
         f"> 持仓确认：**{freshness.get('status')}** — {freshness.get('reason')}",
         "",
-        "## 1. 今日计划、14:45建议与实际执行",
+        "## 1. 今日计划与实际执行",
         "",
         f"- 市场状态：**{chief.get('market_state')}**，建议仓位 **{chief.get('total_position_range')}**，收盘重估仓位 **{position_text}**。",
         f"- 执行对账质量：**{execution.get('status', 'unavailable')}**；成交记录 {execution.get('recorded_trade_count', 0)} 笔。",
         "",
-        "| 代码 | 名称 | 盘前动作 | 14:45动作 | 实际动作 | 对账结论 |",
-        "|---|---|---|---|---|---|",
+        "| 代码 | 名称 | 盘前动作 | 实际动作 | 对账结论 |",
+        "|---|---|---|---|---|",
     ]
     render_execution_rows(lines, execution)
     # §1 延伸小节「今日纪律检查」（v0.136 三类判读）：扛单不止损（亏损越过止损线）/

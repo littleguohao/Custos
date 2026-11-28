@@ -21,7 +21,7 @@
 |---|---|
 | `src/custos/core/` | L0 基建（paths/contracts/indicators/exit_rules）+ L2 因子/交易台账 |
 | `src/custos/datasource/` | L1 数据采集（含 `local_tdx/` 本地通达信封装；`kimiwork_data` 统一适配内置 Yahoo/东财/Wind/CLS，个股 push2 主源、妙想仅影子） |
-| `src/custos/pipeline/` | L3 四个 stage 包 + L4 五时点 runner（run_0850/0905/1445/1700/1800） |
+| `src/custos/pipeline/` | L3 四个 stage 包 + L4 四时点 runner（run_0850/0905/1700/1800） |
 | `src/custos/research/` | L4 研究回测（只读管线数据，**生产永不 import 研究**，测试强制） |
 | `src/custos/research/evolution/` | LLM 因子进化引擎（研究侧） |
 | `governance/contracts` | 代码真读的 JSON 配置（EXIT_RULES 等）+ 工作流文档 |
@@ -35,7 +35,7 @@
 ```mermaid
 flowchart TB
     subgraph L4["L4 · 编排与研究（叶子层）"]
-        RUN["run_0850/0905/1445/1700/1800 五时点入口<br/>+ daily_pipeline / daily_report"]
+        RUN["run_0850/0905/1700/1800 四时点入口<br/>+ daily_pipeline / daily_report"]
         RES["research/ 研究回测<br/>backtest_factors · strategy_grid · evolution/ · 各 study"]
     end
 
@@ -43,7 +43,7 @@ flowchart TB
         SCR["screening/ 选股链<br/>公式初筛→充实→打分→候选表"]
         MKT["market_timing/ 择时评分 · AMV 状态机"]
         HLD["holdings/ b1 持仓状态机 · 技术批处理"]
-        REV["close_review/ 14:45 · 周/月复盘 · MFE/MAE"]
+        REV["close_review/ 盘后终审 · 周/月复盘 · MFE/MAE"]
     end
 
     subgraph L2["L2 · 领域实现"]
@@ -137,7 +137,7 @@ uv run --with mypy==2.4.0 mypy --config-file scripts/mypy.linux.ini src/   # 0 �
   成交时间保持空值，费用按原值；同日不得混用券商表格与投资账本，入库仍只走
   `incremental_ledger.py`（多重集合幂等），标准 CSV 落 `artifacts/cache/tzzb/`。
   有快照时 `CUSTOS_DATA_SNAPSHOT=<dir>` 进**快照模式**（v0.453，TODO #116）：paths 单点
-  改道 TDX_ROOT/DATA 读挖掘段镜像；判定窗台账/批次门拒写、live 五入口拒跑（exit 2/6）、
+  改道 TDX_ROOT/DATA 读挖掘段镜像；判定窗台账/批次门拒写、live 四入口拒跑（exit 2/6）、
   加载器读到禁带日期报错（判定段/holdout 物理不在快照内，详见
   `governance/data/MINING_SNAPSHOT_DESIGN.md`）。
 - **17:00 飞书预补收**（v0.559）：主管线前独立超时子进程先查交易日再补收一次；补收异常只 WARN，

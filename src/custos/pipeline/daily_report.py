@@ -751,8 +751,8 @@ def main():
         + (f"｜{a.session}" if a.session else "")
         + ("｜非交易日（休市）" if a.non_trading_day else ""),
         "",
-        "> 角色（v0.611 owner 定版）：**盘前=信息处理 + 核心结论** ｜ "
-        "盘中14:45=按规则的交易提醒 ｜ 盘后=复盘纠错 + 条件化预案主产地。",
+        "> 角色（v0.612 owner 定版）：**盘前=信息处理 + 核心结论** ｜ "
+        "盘后=复盘纠错 + 条件化预案主产地。",
         f"> 信息窗口：{inp['window_start']} 至 {inp['window_end']}（Asia/Shanghai）  ",
         f"> 生成时间：{cn_now().strftime('%Y-%m-%d %H:%M:%S')} Asia/Shanghai",
         *report_audit.render_md(audit),

@@ -227,6 +227,31 @@ class TestRenderNews:
         assert "行业新闻" in "\n".join(lines)
 
 
+class TestExecutionRows:
+    def test_retired_1445_fields_are_not_rendered(self):
+        lines = []
+        fcr.render_execution_rows(
+            lines,
+            {
+                "rows": [
+                    {
+                        "code": "600000",
+                        "name": "浦发银行",
+                        "premarket_action": "观察",
+                        "premarket_reference_action": "条件持有",
+                        "tail_priority": "P0",
+                        "tail_action": "历史尾盘建议不得展示",
+                        "actual_trades": [],
+                        "execution_reason": "无成交",
+                    }
+                ]
+            },
+        )
+        text = "\n".join(lines)
+        assert "600000" in text and "观察" in text and "无成交" in text
+        assert "历史尾盘建议不得展示" not in text and "P0" not in text
+
+
 class TestExtractedUnits:
     """2026-08-07 `main`（210 行）按报告小节拆开后，这些单元**可以单测** ——
     此前要验证持仓重估或指数行，得先铺齐 8 份上游产物再读整份报告。

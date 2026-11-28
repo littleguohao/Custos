@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""run_log_check（五 runner 日度 run_log 例行核对）测试。"""
+"""run_log_check（四个现行 runner 的日度 run_log 核对）测试。"""
 
 import json
 
@@ -7,7 +7,7 @@ import pytest
 
 from custos.pipeline import run_log_check as rlc
 
-TAGS = ["0850", "0905", "1445", "1700", "1800"]
+TAGS = ["0850", "0905", "1700", "1800"]
 
 
 def _stage(name, ok=True, **kw):
@@ -148,25 +148,19 @@ def test_unexpected_failure_raises_exit(tmp_path, trading_day, monkeypatch, caps
     assert "[意外]" in out and "status=failed" in out
 
 
-def test_historical_1445_rule_scoped_to_snapshot_stages(
-    tmp_path, trading_day, monkeypatch
-):
-    """⚠️ 历史日期豁免只覆盖 1445 的快照类 stage——1445 的 runtime_gate 失败
-    不在 #53 记录里，放宽会吞真回归。"""
-    monkeypatch.setattr(
-        rlc, "cn_today", lambda: __import__("datetime").date(2026, 8, 10)
-    )
-    _full_tree(
+def test_retired_1445_log_is_not_required_or_read(tmp_path, trading_day, capsys):
+    """1445 停用后，缺失或遗留失败日志都不得影响现行四链核对。"""
+    _full_tree(tmp_path, "2026-08-07")
+    _write_log(
         tmp_path,
         "2026-08-07",
-        **{
-            "1445": {
-                "status": "degraded",
-                "stages": [_stage("runtime_gate", ok=False, returncode=4)],
-            }
-        },
+        "1445",
+        status="failed",
+        stages=[_stage("runtime_gate", ok=False, returncode=4)],
     )
-    assert rlc.main(["--date", "2026-08-07"]) == 1
+    assert rlc.main(["--date", "2026-08-07"]) == 0
+    out = capsys.readouterr().out
+    assert "run_1445" not in out and "✅ 正常" in out
 
 
 def test_json_output_written(tmp_path, trading_day):
@@ -176,4 +170,4 @@ def test_json_output_written(tmp_path, trading_day):
     out = json.loads(
         (tmp_path / "2026-08-07_run_log_check.json").read_text(encoding="utf-8")
     )
-    assert out["verdict"] == "ok" and len(out["runners"]) == 5
+    assert out["verdict"] == "ok" and len(out["runners"]) == 4

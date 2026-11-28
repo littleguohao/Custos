@@ -24,7 +24,7 @@ def _result(code: int = 0, stdout: str = "", stderr: str = ""):
     return SimpleNamespace(returncode=code, stdout=stdout, stderr=stderr)
 
 
-@pytest.mark.parametrize("name", ["0905", "1445", "1700", "1800", "calendar"])
+@pytest.mark.parametrize("name", ["0905", "1700", "1800", "calendar"])
 def test_dry_run_plans_without_executing(name: str, tmp_path: Path):
     def forbidden(*args, **kwargs):
         raise AssertionError("dry-run 不得执行命令")
@@ -39,11 +39,17 @@ def test_dry_run_plans_without_executing(name: str, tmp_path: Path):
     assert artifact["planned_commands"]
 
 
+def test_1445_pipeline_is_retired():
+    assert "1445" not in pipeline.PIPELINES
+    assert "1445" not in pipeline.TASK_PIPELINES.values()
+    with pytest.raises(ValueError, match="未知管线"):
+        pipeline.build_plan("1445", DAY)
+
+
 @pytest.mark.parametrize(
     ("name", "report_name"),
     [
         ("0905", "2026-11-04_0905_daily_report.md"),
-        ("1445", "2026-11-04_1445_review.md"),
         ("1700", "2026-11-04_1700_final_review.md"),
     ],
 )
@@ -64,12 +70,12 @@ def test_closed_pipeline_skips_publish(tmp_path: Path):
         calls.append(command)
         return _result(3, "今日确认休市")
 
-    artifact = pipeline.execute("1445", DAY, repo=tmp_path, runner=runner)
+    artifact = pipeline.execute("1700", DAY, repo=tmp_path, runner=runner)
 
     assert artifact["status"] == "skipped"
     assert artifact["reason"] == "trading_calendar_closed"
     assert artifact["sent"] is False
-    assert len(calls) == 1
+    assert len(calls) == 2  # 飞书预补收 + 主管线，不进入投递
 
 
 def test_success_requires_report_then_publishes(tmp_path: Path):
@@ -107,14 +113,14 @@ def test_missing_report_is_not_published(tmp_path: Path):
 def test_publish_failure_is_not_success(tmp_path: Path):
     def runner(command, **kwargs):
         if "--report" not in command:
-            report = pipeline.build_plan("1445", DAY, tmp_path)["report"]
+            report = pipeline.build_plan("0905", DAY, tmp_path)["report"]
             report.parent.mkdir(parents=True)
-            report.write_text("# 尾盘报告\n", encoding="utf-8")
+            report.write_text("# 盘前日报\n", encoding="utf-8")
             return _result(0)
         return _result(1, stderr="feishu rejected")
 
     with pytest.raises(pipeline.PipelineError, match="飞书投递失败"):
-        pipeline.execute("1445", DAY, repo=tmp_path, runner=runner)
+        pipeline.execute("0905", DAY, repo=tmp_path, runner=runner)
 
 
 def test_1700_preflight_failure_still_runs_main_pipeline(tmp_path: Path):

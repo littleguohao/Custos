@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Deterministically reconcile premarket, 14:45 actions and actual trades.
+"""Deterministically reconcile premarket plans and actual trades.
+
+v0.612 起 14:45 报告停用，不再要求新增尾盘输入；旧 `_1445_review.json` 仅在同日
+历史产物已存在时兼容读取，用于复盘旧记录，不影响新盘后链。
 
 用户当日未执行原因补录位置：data/trades/position_confirmations.json 中
 对应日期的 "execution_reason" 字段；未补录时字段留空并计入 missing。
@@ -145,7 +148,8 @@ def build_review(day: str) -> dict:
     """加载输入 → 对账 → 组装 execution_review payload（不落盘、不校验）。"""
     premarket_path, chief_path, tail_path, trades_path = _input_paths(day)
     chief = load(chief_path, {})
-    tail = load(tail_path, {})
+    tail_available = tail_path.exists()
+    tail = load(tail_path, {}) if tail_available else {}
     trades, trade_by_code = _day_trades(trades_path, day)
     pre = {bare(x.get("code")): x for x in chief.get("holding_actions") or []}
     tail_actions = {bare(x.get("code")): x for x in tail.get("actions") or []}
@@ -166,7 +170,11 @@ def build_review(day: str) -> dict:
         "rows": rows,
         "behavior_checks": _behavior_checks(trades, rows, user_reason),
         "missing": _missing_entries(premarket_available, needs_reason, user_reason),
-        "sources": [str(chief_path), str(tail_path), str(trades_path)],
+        "sources": [
+            str(chief_path),
+            *([str(tail_path)] if tail_available else []),
+            str(trades_path),
+        ],
     }
 
 

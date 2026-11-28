@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""五个 runner 的 run_log 例行核对（TODO #53 的例行化缺口）。
+"""四个现行 runner 的 run_log 例行核对（TODO #53 的例行化缺口）。
 
 每交易日盘后（建议 cron 18:30）对当天 `artifacts/logs/{date}_{tag}_run_log.json`
-五份日志做一次机械核对：**该在不在、stage 失败是预期内还是意外**。
+四份日志做一次机械核对：**该在不在、stage 失败是预期内还是意外**。
+v0.612 起 1445 报告停用，其日志不再纳入现行核对；下方历史豁免仅供旧诊断函数兼容。
 
 ## 退出码语义（cron/人工告警只用它）
 
@@ -36,7 +37,8 @@ from typing import Any
 from custos.core.paths import LOGS, cn_today
 from custos.core.runtime_guards import trading_day_status
 
-RUNNER_TAGS = ["0850", "0905", "1445", "1700", "1800"]
+# v0.612：1445 报告停用，不再要求或读取其新增 run log。
+RUNNER_TAGS = ["0850", "0905", "1700", "1800"]
 
 # 14:45 的盘中快照类 stage（历史日期复现时时新鲜度校验必然失败，见模块 docstring）
 _1445_SNAPSHOT_STAGES = {
@@ -63,7 +65,7 @@ def _classify_stage(tag: str, stage: dict, target: str, today: str) -> tuple[boo
 
 
 def check_run_logs(base_log_dir: Path, target: str) -> dict[str, Any]:
-    """读 target 日五份 run log，逐 runner 逐 stage 汇总并分类失败。"""
+    """读 target 日四份 run log，逐 runner 逐 stage 汇总并分类失败。"""
     today = cn_today().isoformat()
     runners: list[dict[str, Any]] = []
     unexpected: list[str] = []
@@ -158,7 +160,7 @@ def main(argv=None) -> int:
     # 入口先 reconfigure UTF-8。
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description="五 runner 日度 run_log 例行核对")
+    ap = argparse.ArgumentParser(description="四个现行 runner 的日度 run_log 核对")
     ap.add_argument(
         "--date", default=cn_today().isoformat(), help="YYYY-MM-DD，默认今天"
     )
@@ -170,7 +172,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     target = args.date
 
-    # 非交易日：五份日志天然不存在，跳过 ≠ 缺失
+    # 非交易日：四份日志天然不存在，跳过 ≠ 缺失
     try:
         td = trading_day_status(target)
     except Exception as exc:  # noqa: BLE001 —— fail-closed：判不出来就告警，不猜

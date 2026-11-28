@@ -170,18 +170,18 @@ class TestHoldingsPlanSection:
         text = self._render(chief=chief)
         assert "盘前无该票动作条目" in text
 
-    def test_role_line_distinguishes_three_reports(self):
-        """三份报告的角色一眼可辨（标题区角色行）。"""
+    def test_role_line_distinguishes_active_reports(self):
+        """盘前与盘后角色清晰；停用的 14:45 不再出现在现行报告角色行。"""
         import inspect
 
         daily_src = inspect.getsource(dr.main)
         assert "盘前=信息处理 + 核心结论" in daily_src
+        assert "盘中14:45" not in daily_src
         from custos.pipeline.close_review import final_close_review as fcr
 
-        assert "盘后=复盘纠错 + 条件化预案主产地" in inspect.getsource(fcr.main)
-        from custos.pipeline.close_review import review_core as rc
-
-        assert "盘中14:45=按规则的交易提醒" in inspect.getsource(rc)
+        final_src = inspect.getsource(fcr.main)
+        assert "盘后=复盘纠错 + 条件化预案主产地" in final_src
+        assert "盘中14:45" not in final_src
 
     def test_mainline_section_removed(self):
         """v0.100：§5「主线、机会与风险」整节下线（口径 TODO #26 待重设计，
