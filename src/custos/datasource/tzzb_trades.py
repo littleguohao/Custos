@@ -247,16 +247,13 @@ def resolve_account(*, path: Path = OAUTH_FILE) -> tuple[str, str]:
 
 
 def validate_sync_time(last_sync: str, day: str) -> None:
-    """PC 同步时间必须覆盖目标日收盘，否则拒绝作为完整当日成交。"""
+    """PC 同步时间须不早于目标日 15:00；次日/周末补录同样有效。"""
     try:
         synced = datetime.strptime(last_sync, "%Y-%m-%d %H:%M:%S")
-        target = datetime.strptime(day, "%Y-%m-%d")
+        target_close = datetime.strptime(day + " 15:00:00", "%Y-%m-%d %H:%M:%S")
     except ValueError as exc:
         raise TzzbError(f"投资账本 lastSyncTime 无效: {last_sync!r}") from exc
-    if (
-        synced.date() != target.date()
-        or synced.time() < datetime.strptime("15:00:00", "%H:%M:%S").time()
-    ):
+    if synced < target_close:
         raise TzzbError(
             f"投资账本 PC 同步时间为 {last_sync or '缺失'}，未覆盖 {day} 15:00 收盘；"
             "请先在投资账本 PC 同步后再回复有交易"

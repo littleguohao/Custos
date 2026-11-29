@@ -65,7 +65,14 @@ def test_normalize_requires_known_fee():
         tt.normalize_trades({"list": [_entry(feeTotal="")]}, DAY)
 
 
-@pytest.mark.parametrize("last_sync", ["2026-11-13 15:00:00", "2026-11-13 21:30:00"])
+@pytest.mark.parametrize(
+    "last_sync",
+    [
+        "2026-11-13 15:00:00",
+        "2026-11-13 21:30:00",
+        "2026-11-14 11:41:49",  # 次日/周末跨日补录仍覆盖 11-13 收盘
+    ],
+)
 def test_sync_time_covers_close(last_sync: str):
     tt.validate_sync_time(last_sync, DAY)
 
