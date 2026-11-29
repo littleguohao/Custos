@@ -5,9 +5,8 @@
 核查时全仓零实现；研究侧 R13 查出的「历史批次不可复现」是同一类问题：
 出问题时无法定位当时用的**哪版规则、哪天的数据**。
 
-本模块是四个报告生成器共用的唯一实现（盘前 `daily_report`、14:45
-`review_core`、盘后 `final_close_review`、选股 `score_candidates` +
-`candidate_table`），各生成器只负责喂**自己实际读过的输入文件清单**。
+本模块是三个现行报告生成器共用的唯一实现（盘前 `daily_report`、盘后
+`final_close_review`、选股 `score_candidates` + `candidate_table`），各生成器只负责喂**自己实际读过的输入文件清单**。
 
 设计口径（从简，不发明复杂方案）：
 

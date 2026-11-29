@@ -36,18 +36,14 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# 代码迁入仓库后，状态、游标、原始消息和本地凭据仍沿用原桥目录，避免重复回放。
+REPO = Path(__file__).resolve().parents[2]
+# 凭据、游标、原始消息与下载文件统一放项目内受忽略的持久目录，不再依附已停用任务。
 BASE_DIR = Path(
-    r"E:\KimiData\daimon-share\daimon\agents\main\blueprint\automations"
-    r"\automation_364c4499-8534-4fbf-838b-04b8cb2583d4\assets"
+    os.environ.get("CUSTOS_FEISHU_BRIDGE_DIR", str(REPO / "data" / "feishu_bridge"))
 )
 STATE_PATH = BASE_DIR / "bridge_state.json"
 INBOX_PATH = BASE_DIR / "inbox.jsonl"
-CRED_PATH = (
-    BASE_DIR / "feishu_cred.json"
-)  # 本地凭据（2026-10-24：openclaw 通道下线后改从这里读）
-
-REPO = Path(__file__).resolve().parents[2]
+CRED_PATH = BASE_DIR / "feishu_cred.json"  # 本地凭据（openclaw 通道下线后的主来源）
 CONFIRM_PATH = REPO / "data" / "trades" / "position_confirmations.json"
 OPENCLAW_CFG = Path(
     os.environ.get("OPENCLAW_CONFIG")

@@ -298,25 +298,21 @@ def _run_runner(mod, monkeypatch, rec, tmp_path, argv=(), seed=None):
 
 
 class TestRun1700Order:
-    """⚠️ `run_1700` 里有一条**写在注释里的顺序要求**，正是本文件存在的理由：
+    """人工 confirmed 0AMV 先合并，再进入 daily_pipeline 的决策与状态机链。
 
-        sync_compass_amv **必须在** merge_incremental_market 之前 ——
-        merge 据 amv_0day/confirmed 观测把 amv_0.quality 置 confirmed，
-        随后 daily_pipeline 的 amv_state 才能据真值切换 regime
-
-    顺序反了**不会报错**，只会让 regime 永远不切换 —— 而 0AMV regime 决定全链方向。
+    指南针自动源已停更且实测不可读，不得重新出现在 live stage 列表。
     """
 
-    def test_sync_compass_precedes_merge(self, monkeypatch, tmp_path):
+    def test_manual_amv_merge_precedes_decision_chain(self, monkeypatch, tmp_path):
+        """人工 confirmed 0AMV 直接参与 merge；停更的指南针不再进入 live。"""
         from custos.pipeline import run_1700
 
         rec = Recorder()
         _run_runner(run_1700, monkeypatch, rec, tmp_path)
-        assert "sync_compass_amv" in rec.names, rec.names
+        assert "sync_compass_amv" not in rec.names, rec.names
         assert "merge_incremental_market" in rec.names, rec.names
-        assert rec.index("sync_compass_amv") < rec.index("merge_incremental_market"), (
-            "sync_compass_amv 必须先跑，否则 amv quality 永远不会被置 confirmed"
-        )
+        assert "daily_pipeline" in rec.names, rec.names
+        assert rec.index("merge_incremental_market") < rec.index("daily_pipeline")
 
     def test_collect_precedes_mfe_and_review(self, monkeypatch, tmp_path):
         """行情采集要在 MFE/MAE 与复盘之前 —— 它们都读当日行情。"""
@@ -358,32 +354,6 @@ class TestRun1700Order:
         assert "final_close_review" in rec.names, rec.names
         assert rec.index("refresh_sector_index") < rec.index("sector_daily_rank")
         assert rec.index("sector_daily_rank") < rec.index("final_close_review")
-
-
-class TestRun1445Order:
-    def test_quotes_precede_review(self, monkeypatch, tmp_path):
-        """⚠️ 14:45 的核心语义：**先取当日实时行情，再算尾盘动作**。
-
-        顺序反了会让 `review_core` 拿不到当日行情 ⇒ 走「等待当日行情」分支，
-        整份 14:45 报告失去意义（而不会报错）。
-        """
-        from custos.pipeline import run_1445
-
-        rec = Recorder()
-        _run_runner(run_1445, monkeypatch, rec, tmp_path)
-        # ⚠️ run_1445 的 stage 名带后缀：`collect_holding_quotes intraday`、
-        # 复盘那步叫 `close_review`（不是 review_core）—— 实测得来。
-        assert "collect_holding_quotes intraday" in rec.names, rec.names
-        assert "close_review" in rec.names, rec.names
-        assert rec.index("collect_holding_quotes intraday") < rec.index("close_review")
-
-    def test_gate_recorded_but_not_blocking(self, monkeypatch, tmp_path):
-        """14:45 门控**只留痕不阻断**（0AMV 与宽度本就要等收盘）。"""
-        from custos.pipeline import run_1445
-
-        rec = Recorder(gate_code=4)  # blocked
-        rc = _run_runner(run_1445, monkeypatch, rec, tmp_path)
-        assert rc != 4, "14:45 不得因门控 blocked 而退出 4"
 
 
 class TestRun1800Order:
@@ -517,7 +487,7 @@ class TestRunnerNamesResolve:
 
     @pytest.mark.parametrize(
         "name",
-        ["run_0850", "run_0905", "run_1445", "run_1700", "run_1800", "daily_pipeline"],
+        ["run_0850", "run_0905", "run_1700", "run_1800", "daily_pipeline"],
     )
     def test_module_level_names_used_in_main_are_defined(self, name):
         """AST 扫 `main()` 里读取的全局名，逐个确认模块命名空间里有。"""

@@ -24,10 +24,10 @@ OPENCLAW_CFG = Path(
     os.environ.get("OPENCLAW_CONFIG")
     or str(Path.home() / ".openclaw-tdxclaw" / "openclaw.json")
 )
-BRIDGE_CRED = Path(
-    r"E:\KimiData\daimon-share\daimon\agents\main\blueprint\automations"
-    r"\automation_364c4499-8534-4fbf-838b-04b8cb2583d4\assets\feishu_cred.json"
+BRIDGE_DIR = Path(
+    os.environ.get("CUSTOS_FEISHU_BRIDGE_DIR", str(REPO / "data" / "feishu_bridge"))
 )
+BRIDGE_CRED = BRIDGE_DIR / "feishu_cred.json"
 TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
 MESSAGES_URL = "https://open.feishu.cn/open-apis/im/v1/messages"
 CST = timezone(timedelta(hours=8))

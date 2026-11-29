@@ -67,7 +67,7 @@ def test_missing_log_on_trading_day_alerts(tmp_path, trading_day, capsys):
 
 
 def test_non_trading_day_skips(tmp_path, monkeypatch, capsys):
-    """非交易日五份日志天然不存在：报跳过、exit 0，不得报缺失。"""
+    """非交易日四份日志天然不存在：报跳过、exit 0，不得报缺失。"""
     monkeypatch.setattr(
         rlc,
         "trading_day_status",
@@ -92,7 +92,7 @@ def test_calendar_check_failure_is_fail_closed(tmp_path, monkeypatch):
 def test_expected_failures_do_not_raise_exit(
     tmp_path, trading_day, monkeypatch, capsys
 ):
-    """#53 记录的两类预期内失败：best-effort note、历史日期 1445 快照 fresh 校验。"""
+    """带 best-effort note 的失败按设计 tolerated，不抬退出码。"""
     monkeypatch.setattr(
         rlc, "cn_today", lambda: __import__("datetime").date(2026, 8, 10)
     )
@@ -100,17 +100,6 @@ def test_expected_failures_do_not_raise_exit(
         tmp_path,
         "2026-08-07",
         **{
-            "1445": {
-                "status": "degraded",
-                "stages": [
-                    _stage("collect_holding_quotes"),
-                    _stage(
-                        "close_review",
-                        ok=False,
-                        stderr_tail="captured_at 2026-08-06 非目标日",
-                    ),
-                ],
-            },
             "1700": {
                 "status": "degraded",
                 "stages": [

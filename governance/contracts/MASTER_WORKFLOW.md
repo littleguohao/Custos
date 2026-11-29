@@ -298,7 +298,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 - 🔄 14:45 报告与 15:00 投递验收自 v0.612 起停用，不再生成、投递或验收
 - 15:15：单个补数任务先接收入站回复（按**消息发送日**归属登记，|0AMV|>±15% 拒自动登记转人工；「无/有交易」短语外仅剩一个纯数字时按 0AMV），再检查当天 confirmed 且未 superseded 的 0AMV 与成交/no_trades 记录；当日 16:50 前「有交易」只回执等待自动同步（v0.588），16:50 后或跨日补录由纯 Python OAuth 直连投资账本 MCP，PC `lastSyncTime` 须覆盖当日 15:00，标准 CSV 缓存后经 `incremental_ledger` 幂等入库，同日不得与券商表格混用；已齐则不提醒不轮询，缺项只提醒一次，随后每 10 分钟接收入站回复并复查，两项收齐立即停止本轮，最多 11 轮至 17:00 截止并留痕。各阶段即时追加 `artifacts/logs/feishu_postclose_reminder.log`，异常留最后步骤。无常驻轮询（0AMV 录入：`market_timing_collector --amv <值>`，录入即确认；超 ±15% 需 `--confirm-extreme` 二次确认）
 - 16:50：投资账本自动同步（`tzzb_auto_ingest.py`，无聊天、无看板）：先检查交易日，再要求 lastSyncTime 覆盖当日 15:00；有成交才写标准 CSV 并经 incremental_ledger 幂等入库，零成交不写无交易确认，未覆盖收盘只返回 waiting_sync；不能触发 PC 同步，每日插件调用消耗 credits
-- 17:00：主管线前先以独立 420 秒超时子进程检查交易日并补收一次飞书；补收异常记 WARN 和 artifact step，主链仍运行并由既有硬门控判定。随后运行确定性盘后流水线和最终复盘；18:00 独立运行每日选股链
+- 17:00：主管线前先以独立 420 秒超时子进程检查交易日并补收一次飞书；补收异常记 WARN 和 artifact step，主链仍运行并由既有硬门控判定。随后运行确定性盘后流水线和最终复盘；0AMV 只合并人工 confirmed 真值，不再尝试已停更的指南针自动同步；18:00 独立运行每日选股链
 - 周六 10:07：周度复盘
 - 月末最后一个交易日数据确认后：月度复盘
 
@@ -316,11 +316,11 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 | 交易日 18:00 | `automation_d5f253a6-5b04-4195-8149-6c81d214d317` | `run_1800` + 当日日志/候选表验收；输出 A/B/C/D 与降级/告警，不推飞书 |
 | 每周五 14:35 | `automation_a0d643ef-60f3-4fa0-a042-b9f20a01d9ea` | 本地通达信交易日历 `--require-refresh` |
 
-18:00 无聊天选股（v0.509）：以当日 `1800_run_log` 的 `closed` 状态识别休市，交易日必须验收当日非空候选表；从 `stock_pool` 直接提取 A/B/C/D 计数并汇总降级原因和各段告警，不调用模型、不新增飞书推送。原 `automation_341000ca-a4fa-4b27-b18e-40ef2149fd97` 已停用保留。
+18:00 无聊天选股（v0.509）：以当日 `1800_run_log` 的 `closed` 状态识别休市，交易日必须验收当日非空候选表；从 `stock_pool` 直接提取 A/B/C/D 计数并汇总降级原因和各段告警，不调用模型、不新增飞书推送。旧聊天版任务已于 v0.616 删除。
 
-🔄 v0.612 起，14:45 任务 `automation_4b658250-ee41-405b-a78e-b032d0f8e78f` 与 15:00 验收任务 `automation_0bf14305-8705-4e55-b0cd-d1a8cee9724d` 均已停用；对应脚本和历史报告仅保留作旧记录复盘，不再接收自动调度。
+🔄 14:45 报告与验收自 v0.612 停用；v0.616 删除四个相关任务及 `run_1445` / `review_core` / 投递验收脚本，历史报告与日志保留，不再保留可误跑的旧入口。
 
-报告投递统一验收 `artifacts/reports/daily/YYYY-MM-DD/` 下非空文件，缺失或投递失败即任务失败，不得以旧路径/空报告冒充成功。原同名 `local_conversation(reuse)` 任务均停用保留作历史与回退，**不得与对应新任务同时启用**。定时触发实测可能不带 `defaultInput`，脚本以 `TASK_PIPELINES` 按上述任务 ID 选择管线；更换任务 ID 必须同步该映射。
+报告投递统一验收 `artifacts/reports/daily/YYYY-MM-DD/` 下非空文件，缺失或投递失败即任务失败，不得以旧路径/空报告冒充成功。被替代的同名 `local_conversation(reuse)` 任务已于 v0.616 删除，聊天历史与项目文件仍保留。定时触发实测可能不带 `defaultInput`，脚本以 `TASK_PIPELINES` 按上述任务 ID 选择管线；更换任务 ID 必须同步该映射。
 
 ### 08:50 无聊天独立研判（v0.490）
 
@@ -328,7 +328,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 
 1. `scripts/automation/premarket_pipeline.py collect` 依次执行 `run_0850` 和 `wind_announcement_collector`；后者以固定 Wind 工具逐持仓查询公告，按 CSV 表头解析，任一失败即停且不紧密重试，其余持仓标 `skipped`，材料落 `artifacts/cache/premarket/`。完整公告由脚本把 `files[].content` 按原始 UTF-8 字节落 `artifacts/cache/kimiwork/`（v0.491），不得只信插件声称的附件路径；Windows 下不得二次转换 CRLF。
 2. 模型只读当日 RSS 候选、主题聚类与公告摘要；长公告仅重大风险需要时读完整缓存。财联社按上一交易日 15:00 起分页采集（v0.586，最多 20 页，超出显式失败），防止重点栏目被高频电报挤出最新 100 条。主题聚类产物中的 `cls_priority_articles` 单列五类重点栏目的正文、重要级别、关联股票和固定解读口径，须逐篇提炼核心逻辑、持仓/候选影响及后续验证点。0905 §2.4 直接渲染这些文章（v0.587），不依赖模型是否写入情报；写出情报后必须以 `premarket_pipeline.py validate` 验收，未通过不得报成功；研判不进入交易权限。
-3. 当日有效情报已存在时返回 `already_completed`，不重复采集、不调用插件、不覆盖文件；人工确需重做才用 `collect --force`。原 08:50 `local_conversation(reuse)` 任务已停用保留，禁止与新任务同时启用。
+3. 当日有效情报已存在时返回 `already_completed`，不重复采集、不调用插件、不覆盖文件；人工确需重做才用 `collect --force`。原 08:50 `local_conversation(reuse)` 任务已于 v0.616 删除。
 
 ### 周度无聊天独立研判（v0.510）
 
@@ -336,7 +336,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 
 1. 先运行 `close_review/weekly_review.py`，验收当前 ISO 周的 `artifacts/reports/weekly/<ISO周>_weekly_review.md` 与 `data/review/weekly/<ISO周>_weekly_review.json`；周次、区间或文件不符即失败，不得使用旧周报。
 2. 模型只读当周脚本事实与操作反事实附录，写操作评价、盈亏主因、执行/策略问题和一到两条改进建议；数字须可回溯、带样本量、缺口如实披露。归因追加前查重，追加后验收，不修改脚本章节、策略或交易权限。
-3. 报告经 `feishu_report_publisher.py` 投递，只有退出码 0 且返回 `sent=true` 才成功；半成功不得冒充成功或紧密重试。原 `automation_63f0ba71-f7a5-42bb-9b9a-5195aa127b8d` 已停用保留，禁止与新任务同时启用。
+3. 报告经 `feishu_report_publisher.py` 投递，只有退出码 0 且返回 `sent=true` 才成功；半成功不得冒充成功或紧密重试。原聊天版周度任务已于 v0.616 删除。
 
 所有任务必须先检查交易日或统计周期完整性。任务失败应记录原因并告警，不得以空报告冒充成功。
 
@@ -392,7 +392,7 @@ Excel 全量文件只用于历史迁移、对账和灾备重建，不再作为�
 | 2 | 取消「统一日报」作为额外正式产出 | ✅ 已完成（全仓无此产物）|
 | 3 | `daily_plan` 不再作独立第 4 份日内报告 | ✅ 已完成 |
 | 4 | 盘前增加消息时间窗/来源/可信度/持仓影响映射 | ✅ 已完成（`premarket_intelligence`）|
-| 5 | 14:45 升级为实时执行报告 | 🔄 曾实现（`run_1445.py`），v0.612 整链停用|
+| 5 | 14:45 升级为实时执行报告 | 🔄 曾实现，v0.612 停用，v0.616 删除代码与任务|
 | 6 | 盘后复盘含收盘大盘/板块/持仓板块/同日重估 | ✅ 已完成（`final_close_review`）|
 | 7 | 周/月复盘数据契约与指标 | ⚠️ 周 ✅、**月 🔴 未实现**（见 §七）|
 | 8 | 所有报告加 `report_id` / 数据截止时间 / 规则版本 / 输入清单 | ✅ 已完成（2026-08-09，`src/custos/core/report_audit.py`）|

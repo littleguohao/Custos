@@ -530,42 +530,6 @@ class TestAffairCache:
 # ============================================================ 5. 继承报价标记
 
 
-class TestInheritedSnapshotMarkers:
-    """继承的持仓基线必须把 `inherited` / `inherited_from` 一路带到报告层。
-
-    生产者(`runtime_guards.position_snapshot_freshness`)已写这两个标记,
-    `review_core.snapshot_state` 此前只透 `inherited_from`,丢了布尔标记本身。
-    """
-
-    def test_snapshot_state_propagates_inheritance(self, tmp_path, monkeypatch):
-        from custos.pipeline.close_review import review_core as rc
-
-        gate = {
-            "position_freshness": {
-                "status": "confirmed",
-                "inherited": True,
-                "inherited_from": "2026-07-16",
-                "reason": "沿用 2026-07-16 收盘持仓",
-                "assumption": "盘中默认不交易",
-            }
-        }
-        (tmp_path / "2026-07-17_runtime_gate.json").write_text(
-            json.dumps(gate, ensure_ascii=False), encoding="utf-8"
-        )
-        monkeypatch.setattr(rc, "QUALITY", tmp_path)
-        snap = rc.snapshot_state("2026-07-17")
-        assert snap["inherited"] is True
-        assert snap["inherited_from"] == "2026-07-16"
-        assert "2026-07-16" in snap["reason"]
-
-    def test_missing_gate_reports_not_inherited(self, tmp_path, monkeypatch):
-        from custos.pipeline.close_review import review_core as rc
-
-        monkeypatch.setattr(rc, "QUALITY", tmp_path)
-        snap = rc.snapshot_state("2026-07-17")
-        assert snap["inherited"] is None and snap["status"] == "未知"
-
-
 # ================================================== 6. 净盈亏口径:只扣已平仓的费用
 
 WEEK_CAL = {

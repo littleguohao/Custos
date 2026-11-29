@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 from custos.pipeline.holdings.b1_holding_state import evaluate, shadow_compare_line
-from custos.pipeline.close_review import review_core as rc
 
 
 def _row(**over):
@@ -208,65 +207,6 @@ class TestShadowCompareLine:
     def test_missing_plan_label(self):
         line = shadow_compare_line("600000", "浦发", "P3", "P3 条件持有", {})
         assert "无计划（早于机制落地）" in line
-
-
-class TestReviewCoreShadowRender:
-    def test_section_renders_missing_and_divergence(self):
-        actions = [
-            {
-                "priority": "P1",
-                "code": "600000",
-                "name": "浦发",
-                "action": "减仓评估",
-                "b1_holding_state": {
-                    "final_priority": "P1",  # v0.310：现行判定列=b1 口径
-                    "final_action": "减仓评估",
-                    "shadow": {
-                        "reason": "ok",
-                        "plan_based_priority": "P0",
-                        "plan_based_action": "计划止损位清仓评估",
-                    },
-                },
-            },
-            {
-                "priority": "P3",
-                "code": "601398",
-                "name": "工行",
-                "action": "持有观察",
-                "b1_holding_state": {
-                    "final_priority": "P3",
-                    "final_action": "持有观察",
-                    "shadow": {"reason": "plan_missing"},
-                },
-            },
-        ]
-        lines: list[str] = []
-        rc.render_shadow_comparison(lines, actions)
-        text = "\n".join(lines)
-        assert "持仓计划影子对比" in text
-        assert "⚠️影子不一致" in text
-        assert "无计划（早于机制落地）" in text
-
-    def test_missing_b1_state_marked_not_mixed_caliber(self):
-        """b1 状态缺失 ⇒ 照实标注不参与对比（v0.310 fail-closed——不静默
-        回退 classify() 口径混用，v0.86 两份报告口径不同的漂移已收敛到
-        b1 final_priority 单口径）。"""
-        actions = [
-            {
-                "priority": "P1",
-                "code": "600000",
-                "name": "浦发",
-                "action": "减仓评估",
-                "b1_holding_state": {
-                    "shadow": {"reason": "ok", "plan_based_priority": "P0"}
-                },
-            }
-        ]
-        lines: list[str] = []
-        rc.render_shadow_comparison(lines, actions)
-        text = "\n".join(lines)
-        assert "b1 状态缺失（不参与影子对比）" in text
-        assert "⚠️影子不一致" not in text
 
 
 class TestDefaultPlanExcluded:

@@ -107,78 +107,8 @@ def sector_for(code, sectors):
     return {}
 
 
-def _digest_rows(news: dict, hold_codes: set, hold_sectors: set) -> list:
-    """digest 内的交集行（优先层）。返回 (类别, 命中代码, 命中主题, 行) 列表。
-
-    ⚠️ 键的形状（2026-08-14 修）：生产者 postclose_news_digest 落的是
-    `matched_holdings`=股票**名称**、`matched_codes`=**代码**——代码交集必须
-    用 `matched_codes`（此前错用 matched_holdings 跟持仓代码相交，生产上恒为空，
-    等于只剩主题一条腿、按代码命中的新闻被静默漏报）。fallback 到
-    matched_holdings 只为兼容「直接装代码」的旧形状/手工构造输入。"""
-    sections = news.get("sections") or {}
-    rows = []
-    for name in ("信息", "政策", "风向", "舆情"):
-        for row in sections.get(name) or []:
-            mc = set(row.get("matched_codes") or row.get("matched_holdings") or [])
-            mt = set(row.get("matched_themes") or [])
-            if (mc & hold_codes) or (mt & hold_sectors):
-                rows.append((name, mc & hold_codes, mt & hold_sectors, row))
-    return rows
-
-
-def _holding_keywords(pmap: dict, sectors: list, sector_mapping: list) -> dict:
-    """§2 兜底匹配的持仓关键词 → {裸代码: (名称, [关键词])}。
-
-    关键词 = 股票名 + 行业/细分板块名（holding_sector_mapping 的 industry /
-    raw_relation BlockName / concepts）+ 关联主题的 theme_name 分段
-    （如 电力/电网/船舶/核电/燃气/算力/液冷）。
-    ⚠️ 只收 ≥2 字的词；关键词匹配允许误伤（「核电」命中不相关国际新闻可容忍），
-    本节是复盘核对节不是交易依据 —— 误伤比漏报好（owner 2026-08-28）。"""
-    mapping = {bare(x.get("code")): x for x in sector_mapping or []}
-    keywords = {}
-    for code, position in pmap.items():
-        name = position.get("名称")
-        words = {name} if name else set()
-        held = mapping.get(code) or {}
-        if held.get("industry"):
-            words.add(held["industry"])
-        words.update(held.get("concepts") or [])
-        words.update(
-            r.get("BlockName")
-            for r in held.get("raw_relation") or []
-            if r.get("BlockName")
-        )
-        theme = sector_for(code, sectors)
-        words.update(t.strip() for t in str(theme.get("theme_name") or "").split("/"))
-        keywords[code] = (name or code, sorted(w for w in words if w and len(w) >= 2))
-    return keywords
-
-
-def _evidence_fallback(evidence: list, keywords: dict, skip_titles: set, limit=8):
-    """全量 RSS 证据兜底（v0.136）：digest 没选上的候选里，按持仓关键词扫
-    title+summary，命中即与持仓相关 → (证据行, 关联持仓) 列表，有界 ``limit`` 条。"""
-    hits = []
-    for item in evidence or []:
-        title = item.get("title") or ""
-        text = title + (item.get("summary") or "")
-        if not text or title in skip_titles:
-            continue
-        related = sorted(
-            f"{code} {name}"
-            for code, (name, words) in keywords.items()
-            if any(w in text for w in words)
-        )
-        if related:
-            hits.append((item, related))
-        if len(hits) >= limit:
-            break
-    return hits
-
-
-def render_news(
-    lines, news, hold_codes=None, hold_sectors=None, evidence=None, hold_keywords=None
-):
-    """§2：新闻热度与重点行业影响；持仓参数只为旧调用兼容，绝不参与筛选。"""
+def render_news(lines, news, evidence=None):
+    """§2：只按新闻热度与重点行业影响筛选，不提供持仓关键词匹配入口。"""
     lines += [
         "",
         "## 2. 新闻热度与行业影响",
@@ -355,22 +285,6 @@ def index_rows(market):
             }
         )
     return indices
-
-
-def render_execution_rows(lines, execution):
-    """§1 盘前计划与实际成交；v0.612 起不再展示历史 14:45 字段。"""
-    for row in execution.get("rows") or []:
-        actual = (
-            "无成交"
-            if not row.get("actual_trades")
-            else "；".join(
-                f"{x.get('交易类别')} {x.get('成交数量')}股@{x.get('成交价格')}"
-                for x in row["actual_trades"]
-            )
-        )
-        lines.append(
-            f"| {row.get('code')} | {row.get('name')} | {row.get('premarket_action')}（参考：{row.get('premarket_reference_action')}） | {actual} | {row.get('execution_reason')} |"
-        )
 
 
 def _market_fact_texts(market: dict) -> list[tuple[str, str, str]]:
@@ -800,35 +714,6 @@ def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap
         )
 
 
-def render_next_day(lines, enrichment):
-    """§6 下一交易日条件化交易计划；返回 `next_plan`（落盘 payload 还要用）。
-
-    本节是预案主产地；v0.612 起盘前报告不重复展示逐票预案。"""
-    next_plan = enrichment.get("next_day_plan") or {}
-    lines += [
-        "",
-        "## 6. 下一交易日条件化交易计划（预案主产地）",
-        "",
-        "> 明日预案以本节为准；盘前日报只展示核心结论，不重复逐票预案。",
-        "",
-        f"- 总仓位目标：**{next_plan.get('total_position_range')}**；新开仓权限：**{next_plan.get('new_position_permission')}**。",
-        "",
-        "| 代码 | 名称 | 方向/优先级 | 比例 | 触发条件 | 无效条件 | 开盘/盘中/尾盘 |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for row in next_plan.get("holding_plans") or []:
-        reduction = row.get("reduction_pct_of_holding")
-        reduction_text = (
-            "unavailable"
-            if not reduction
-            else f"持仓的{reduction[0]}%-{reduction[-1]}%"
-        )
-        lines.append(
-            f"| {row.get('code')} | {row.get('name')} | {row.get('priority')} {row.get('direction')} | {reduction_text} | {row.get('trigger')} | {row.get('invalidation')} | {row.get('open_scenario')} / {row.get('intraday_scenario')} / {row.get('tail_scenario')} |"
-        )
-    return next_plan
-
-
 def _input_paths(day: str) -> dict:
     """8 个强制输入 + 1 个可选新闻输入的落点。"""
     return {
@@ -969,27 +854,6 @@ def _total_assets(positions: list) -> float | None:
     return sorted(asset_samples)[len(asset_samples) // 2] if asset_samples else None
 
 
-def _news_interest(pmap: dict, today: list, sectors: list):
-    """§2 事实核对的交集面：持仓代码 ∪ 当日成交代码，外加这些票所属板块名
-    （matched_themes 命中持仓板块也算交集）。
-
-    ⚠️ 2026-08-28 修：板块名要读 `theme_name`——生产上的 sector_technical_summary
-    落的就是这个键（`sector`/`name` 只是旧形状/测试形状），漏了它 hold_sectors
-    在生产上恒为空，digest 的主题交集这条腿等于没有。"""
-    hold_codes = set(pmap) | {bare(x.get("代码")) for x in today}
-    hold_sectors = {
-        s
-        for c in hold_codes
-        for s in (
-            sector_for(c, sectors).get("sector")
-            or sector_for(c, sectors).get("theme_name")
-            or sector_for(c, sectors).get("name"),
-        )
-        if s
-    }
-    return hold_codes, hold_sectors
-
-
 def _position_summary(revalued: list, day: str):
     """总仓位须同时满足行情完整、逐票比例完整；空集合绝不合成为 0。"""
     quotes_current = bool(revalued) and all(
@@ -1081,13 +945,10 @@ def main():
 
     tmap, pmap, qmap = _code_maps(tech, positions, quote_snapshot)
     mfe_map, ff_map, mfe_path, ff_path = _side_maps(day)
-    # 可选输入（v0.136 新增三个，缺失降级不硬失败）：RSS 全量证据（§2 兜底）、
-    # 持仓板块映射（§2 关键词）、板块涨跌幅榜（§4，#26 采集器产物）。
+    # 可选旁路证据：RSS 全量证据用于空态判断，板块涨跌幅榜供 §4 渲染。
     rss_path = DATA / "news" / "rss" / "normalized" / f"{day}_rss_evidence.json"
-    mapping_path = DATA / "holdings" / f"{day}_holding_sector_mapping.json"
     rank_path = DATA / "sectors" / "daily_rank" / f"{day}.json"
     rss_evidence = load(rss_path, None) if rss_path.exists() else None
-    sector_mapping = load(mapping_path, [])
     freshness = gate.get("position_freshness", {})
     technical_dates = sorted(
         {str(x.get("latest_date")) for x in tech if x.get("latest_date")}
@@ -1124,7 +985,6 @@ def main():
             mfe_path,
             ff_path,
             rss_path,
-            mapping_path,
             rank_path,
         ],
     )

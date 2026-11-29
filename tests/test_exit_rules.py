@@ -66,20 +66,14 @@ class TestDefaultsMatchLive:
 
 
 class TestExitRulesSingleSource:
-    """⚠️ −10%/−7% 阈值的**唯一来源**边界：live 三处判定点必须读同一模块。
+    """−10%/−7% 阈值的现行 live 判定点必须读取同一模块。"""
 
-    分散史见 `core/exit_rules.py` docstring —— 三份 L3 硬编码拷贝
-    （b1_holding_state / review_core / portfolio_review_report）。
-    """
-
-    def test_three_live_sites_share_one_source(self):
-        from custos.pipeline.close_review import review_core
+    def test_live_sites_share_one_source(self):
         from custos.pipeline.holdings import b1_holding_state
         from custos.pipeline.holdings import portfolio_review_report
 
         assert b1_holding_state.HARD_LOSS_PCT == exit_rules.HARD_LOSS_PCT
         assert b1_holding_state.LOSS_REDUCTION_PCT == exit_rules.LOSS_REDUCTION_PCT
-        assert review_core.LOSS_REDUCTION_PCT == exit_rules.LOSS_REDUCTION_PCT
         assert portfolio_review_report.HARD_LOSS_PCT == exit_rules.HARD_LOSS_PCT
         assert portfolio_review_report.LOSS_REDUCTION_PCT == (
             exit_rules.LOSS_REDUCTION_PCT

@@ -188,7 +188,6 @@ class TestRenderNews:
                     ]
                 }
             },
-            hold_codes={"600000"},
             evidence=[],
         )
         text = "\n".join(lines)
@@ -208,48 +207,11 @@ class TestRenderNews:
         fcr.render_news(lines, {"missing": ["rss_filter", "postclose_digest"]})
         assert any("新闻数据缺失" in x and "rss_filter" in x for x in lines)
 
-    def test_legacy_holding_fallback_is_not_called(self, monkeypatch):
-        monkeypatch.setattr(
-            fcr, "_digest_rows", lambda *a: pytest.fail("持仓交集筛选不得再调用")
-        )
-        monkeypatch.setattr(
-            fcr, "_evidence_fallback", lambda *a, **k: pytest.fail("持仓兜底不得再调用")
-        )
-        lines = []
-        fcr.render_news(
-            lines,
-            {"sections": {"信息": [self._industry_row("行业新闻")]}},
-            hold_codes={"600000"},
-            hold_sectors={"半导体"},
-            hold_keywords={"600000": ("浦发银行", ["浦发银行"])},
-            evidence=[],
-        )
-        assert "行业新闻" in "\n".join(lines)
+    def test_legacy_holding_filters_removed_from_render_interface(self):
+        import inspect
 
-
-class TestExecutionRows:
-    def test_retired_1445_fields_are_not_rendered(self):
-        lines = []
-        fcr.render_execution_rows(
-            lines,
-            {
-                "rows": [
-                    {
-                        "code": "600000",
-                        "name": "浦发银行",
-                        "premarket_action": "观察",
-                        "premarket_reference_action": "条件持有",
-                        "tail_priority": "P0",
-                        "tail_action": "历史尾盘建议不得展示",
-                        "actual_trades": [],
-                        "execution_reason": "无成交",
-                    }
-                ]
-            },
-        )
-        text = "\n".join(lines)
-        assert "600000" in text and "观察" in text and "无成交" in text
-        assert "历史尾盘建议不得展示" not in text and "P0" not in text
+        params = inspect.signature(fcr.render_news).parameters
+        assert not {"hold_codes", "hold_sectors", "hold_keywords"} & params.keys()
 
 
 class TestExtractedUnits:
@@ -407,16 +369,6 @@ class TestExtractedUnits:
             and "电力" in text
             and "-1.50%" in text
         )
-
-    def test_render_next_day_returns_plan(self):
-        """§6 要把 `next_plan` 交回 main —— 落盘 payload 还要用它。"""
-        lines = []
-        plan = fcr.render_next_day(
-            lines,
-            {"next_day_plan": {"total_position_range": "0%-20%", "holding_plans": []}},
-        )
-        assert plan["total_position_range"] == "0%-20%"
-        assert any("## 6." in x for x in lines)
 
 
 def _revalued_row(code, b1=None, close=9.0, cost=10.0, pnl_pct=-0.01):

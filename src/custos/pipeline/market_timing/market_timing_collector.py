@@ -10,9 +10,8 @@ Phase 1 collector (08:50, pre-open):
 The old TDX TQ snapshot path was removed: tqcenter is deprecated and the
 TqSession stub raised unconditionally, leaving breadth/sentiment/turnover
 permanently missing. Intraday index snapshots are not collected here (none
-exist at 08:50); the 14:45 chain's collect_intraday_snapshot backfills
-``a_share_indices[*].intraday`` — and this collector applies the same-day
-snapshot itself when rerun after 14:45.
+exist at 08:50). A manually collected same-day snapshot, when present, is
+applied to ``a_share_indices[*].intraday``; no automatic intraday producer remains.
 
 Usage:
 python market_timing_collector.py --date 2026-07-09 --amv 1.2
@@ -203,7 +202,7 @@ def derive_market_fields(target_date: str) -> tuple[dict, dict, dict, dict]:
     quality: dict[str, Any] = {
         "notes": [
             "market_breadth/sentiment/turnover 来自本地 vipdoc 880 系列前一交易日 EOD 数据；08:50 盘前无当日盘中数据。",
-            "指数盘中涨跌幅由 14:45 链 collect_intraday_snapshot 回填 a_share_indices[*].intraday。",
+            "盘中快照无自动生产者；仅存在手工采集文件时回填 a_share_indices[*].intraday。",
         ],
         "sources": ["vipdoc_880_series"],
         "expected_data_date": expected,
@@ -446,7 +445,7 @@ def main():
             "available": False,
             # 08:50 盘前采集时盘中未发生，available=False 是正常状态而非缺数；
             # 14:45 链 collect_intraday_snapshot 落盘后由它回填真实盘中涨跌幅。
-            "note": "盘前采集无盘中数据；14:45 链 collect_intraday_snapshot 回填。",
+            "note": "盘前采集无盘中数据；仅手工快照存在时回填。",
         }
         data["a_share_indices"][name] = item
 

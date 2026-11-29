@@ -56,7 +56,7 @@ flowchart TB
         COL["collect/ 持仓/指数报价 · 资金流 · 增量行情"]
         NEWS["news/ RSS 采集过滤"]
         KMI["kimiwork_data + kimiwork_agent_gw<br/>内置 Yahoo / 东财 / Wind / CLS"]
-        ADP["顶层适配：trading_calendar · breadth_basis<br/>refresh_eod_klines · sync_compass_amv 等"]
+        ADP["顶层适配：trading_calendar · breadth_basis<br/>refresh_eod_klines · sync_compass_amv（仅研究/回填）等"]
     end
 
     subgraph L0["L0 · core/ 基建（contracts 零内部依赖）"]
@@ -143,6 +143,7 @@ uv run --with mypy==2.4.0 mypy --config-file scripts/mypy.linux.ini src/   # 0 �
 - **17:00 飞书预补收**（v0.559）：主管线前独立超时子进程先查交易日再补收一次；补收异常只 WARN，
   主链仍受 confirmed 0AMV 硬门控。合并回复「无/有交易」外仅剩一个纯数字可按 0AMV；
   15:15 轮询阶段日志落 `artifacts/logs/feishu_postclose_reminder.log`，不得记凭据或聊天正文。
+  飞书凭据、游标、inbox 与下载文件统一位于 gitignored 的 `data/feishu_bridge/`，不再依附旧轮询任务目录。
 - **16:50 投资账本自动同步**（v0.579）：`automation_214f37e1-33f2-417f-8919-82a7f6b7c79e`
   交易日检查 lastSyncTime，覆盖 15:00 且有成交才走 `incremental_ledger`；零成交不写 no_trades，
   未覆盖仅 waiting_sync。不能触发 PC 同步；每个交易日调用插件消耗 credits，无聊天、无看板。
@@ -192,7 +193,7 @@ stock_pool / 研究 provenance / holdout 月报都落当时的版本表。
 | 台账 | 唯一写入口 | 要点 |
 |---|---|---|
 | `data/market/0amv_observations.jsonl` | `amv_state.append_observation`（或 `>>` 追加） | 0AMV 全链方向主过滤器的历史 |
-| `data/trades/plan_shadow_observations.jsonl` | `plan_shadow_ledger.append_shadow_safe` | 幂等 (date, code, stage)；写入点=review_core / final_close_review 重估流程（主批不传 plan）；default 计划视同无计划；**旁路隔离**：任何异常只 WARN，绝不打死主报告 |
+| `data/trades/plan_shadow_observations.jsonl` | `plan_shadow_ledger.append_shadow_safe` | 幂等 (date, code, stage)；现行写入点=final_close_review 重估流程（主批不传 plan）；1445 仅历史行；default 计划视同无计划；**旁路隔离**：任何异常只 WARN，绝不打死主报告 |
 | `governance/research/window_usage.jsonl` | `window_usage.record_use` | **入库**，只由生产机写入提交；注入件非 None ⇒ `synthetic=True` 不写（入口快照判定，生产方向有钉测） |
 | `data/trades/pick_practice.jsonl` | `pick_practice.append_picks` | 选股练习（TODO #101）；同 (date, code) 幂等；live 跟踪不作研究判据 |
 

@@ -2,10 +2,10 @@
 """持仓止盈/止损计划持久化（v0.82，「因子×止盈×止损」架构 Phase B）。
 
 **补的是哪条断裂链**：1800 选股时每只候选都算了 `stop_loss_ref`（止损参考价，
-见 score_candidates），但买入成交导入后这个点位就丢了——持仓侧三处判定点
-（b1_holding_state / review_core / portfolio_review_report）只能按 −7%/−10%
+见 score_candidates），但买入成交导入后这个点位就丢了——持仓侧两处通用判定点
+（b1_holding_state / portfolio_review_report）只能按 −7%/−10%
 的通用阈值现算。本模块在**买入成交导入时**把该持仓的止损/止盈计划落盘到
-`data/trades/position_plans.json`，Phase C 的 14:45/17:00 影子判定从这里读。
+`data/trades/position_plans.json`，Phase C 的 17:00 影子判定从这里读（14:45 仅历史台账）。
 
 ## 文件结构
 

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""14:45 盘中市场快照采集（TQ-Local HTTP get_market_snapshot）。
+"""手工/历史盘中市场快照采集；14:45 自动链已于 v0.616 删除。
 
 抓取 999999.SH / 880005.SH / 880006.SH / 880001.SH 四个指数的实时快照，
 写入 ``data/market/{date}_intraday_snapshot.json`` 并打印一行 JSON 摘要；
@@ -8,7 +8,7 @@
 market_timing_scorer 的盘中腿与 final_close_review 的盘中优先分支都吃该字段。
 
 best-effort 语义：TdxW 未运行或任一指数失败都不会 raise、exit 恒为 0；
-失败体现在 error / quality 字段（quality=unavailable），绝不让 run_1445 挂。
+失败体现在 error / quality 字段（quality=unavailable），不让调用方中断。
 
 CLI::
 

@@ -37,21 +37,10 @@ def num_text(value, digits: int = 2, missing: str = "待确认") -> str:
 
 
 def pct_text(value, digits: int = 2, missing: str = "unavailable") -> str:
-    """**带符号**百分比文本；缺失 / 非有限值渲染 `missing`。
+    """带符号百分比文本；缺失 / 非有限值渲染 `missing`。
 
-    ⚠️ 这个函数是「同一逻辑两份实现、只有一份修过 bug」的实例。收敛前：
-
-        final_close_review.pct_text  用 optional_finite ⇒ 缺数渲染 unavailable ✅
-        review_core.pct_text         只判 `is None` ⇒ **NaN 渲染成 `+nan%`**、
-                                     字符串直接抛 ValueError ⛔
-
-    `final_close_review` 那份的 docstring 记着它修过什么：
-    「此前用 finite(value)（缺失回落 0.0）直接格式化，指数涨跌缺数据会渲染成
-    +0.00%，**把「不知道」伪装成「平盘」**」——这是最坏的一种错，
-    因为读报告的人看不出区别。`review_core` 那份没跟上这个修复。
-
-    `review_core` 的 5 个调用点都恰好在外层包了 `optional_finite`，所以没爆出来 ——
-    但那意味着安全性依赖**每个调用者都记得包**，加第 6 个调用点就会漏。
+    不得用默认 0 参与格式化：那会把「不知道」伪装成「平盘」。占位文本由调用方
+    按所在报告语境选择，数值有限性判断统一由本模块负责。
     """
     number = _finite_or_none(value)
     return missing if number is None else f"{number:+.{digits}f}%"

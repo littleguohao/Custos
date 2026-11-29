@@ -1,8 +1,6 @@
-"""`final_close_review.main` 与 `review_core.main` —— 两份报告的**编排层**。
+"""`final_close_review.main` 编排层契约测试。
 
-覆盖率清点（2026-08-07）：`final_close_review` 33%（`main` 210 行占大头）、
-`review_core` 62%（`main` 125 行）。两者都是硬失败 stage
-（`run_1700` / `run_1445` 里一挂就没有报告）。
+盘后终审是 17:00 硬失败 stage：强制输入缺失不得产出貌似完整的报告。
 
 编排层最该测的不是文案，而是**契约**：
 ① 强制输入缺失必须硬失败（而不是产出一份缺内容的报告）
@@ -21,7 +19,6 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 from custos.pipeline.close_review import final_close_review as fcr  # noqa: E402
-from custos.pipeline.close_review import review_core as rc  # noqa: E402
 
 DAY = "2026-08-07"
 
@@ -203,160 +200,6 @@ class TestFinalCloseReviewInputContract:
         assert "无交易" in body or "no_trades" in plain
 
 
-# ── review_core（14:45）
-@pytest.fixture()
-def rc_env(tmp_path, monkeypatch):
-    for name, sub in [
-        ("TRADES", "data/trades"),
-        ("HOLDINGS", "data/holdings"),
-        ("RISK", "data/risk"),
-        ("MARKET", "data/market"),
-        ("QUALITY", "data/quality"),
-        ("PLANS", "artifacts/reports/daily"),
-        ("LOGS", "artifacts/logs"),
-    ]:
-        d = tmp_path / sub
-        d.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setattr(rc, name, d)
-    _write(
-        tmp_path,
-        "data/trades/current_positions.json",
-        [{"代码": "600000", "名称": "浦发银行", "持有数量": 1000, "单位成本": 10.0}],
-    )
-    _write(
-        tmp_path,
-        "data/market/2026-08-07_holding_quotes.json",
-        {
-            "date": DAY,
-            "as_of": f"{DAY} 14:45:00",
-            "quotes": [
-                {"code": "600000", "price": 11.0, "change_pct": 1.5, "date": DAY}
-            ],
-        },
-    )
-    _write(
-        tmp_path,
-        "data/holdings/2026-08-07_holding_technical_summary.json",
-        [
-            {
-                "code": "600000",
-                "trend_state": "上涨",
-                "box20_position": "箱体上半区",
-                "latest_date": DAY,
-            }
-        ],
-    )
-    _write(
-        tmp_path,
-        "data/market/2026-08-07_market_timing_input.json",
-        {"date": DAY, "amv_0": {"effective_state": "中性"}},
-    )
-    _write(
-        tmp_path,
-        "data/quality/2026-08-07_runtime_gate.json",
-        {"date": DAY, "market_quality": {"status": "pass"}},
-    )
-    return tmp_path
-
-
-def _run_rc(monkeypatch, extra=()):
-    monkeypatch.setattr(sys, "argv", ["x", "--date", DAY, *extra])
-    rc.main()
-
-
-class TestReviewCoreMain:
-    def test_writes_report(self, rc_env, monkeypatch):
-        _run_rc(monkeypatch)
-        assert list((rc_env / "artifacts/reports/daily").glob("*/*.md")), (
-            "应产出 14:45 报告"
-        )
-
-    def test_missing_risk_decision_flagged_not_crashed(self, rc_env, monkeypatch):
-        """⚠️ 无 risk_decision 时不崩，但报告里必须写明「按无风控依据处理」——
-        14:45 常态就是当日 risk_decision 还没产出（它 17:00 才跑）。"""
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        assert "风控依据数据日" in body
-        assert "缺失" in body or "非当日" in body
-
-    def test_stale_risk_decision_marked_non_current(self, rc_env, monkeypatch):
-        """回退到旧 risk_decision 必须打「⚠️非当日」并写明不得据此放宽权限。"""
-        _write(
-            rc_env,
-            "data/risk/2026-08-05_risk_decision.json",
-            {"date": "2026-08-05", "stock_risks": []},
-        )
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        assert "2026-08-05" in body and "非当日" in body
-        assert "不得据此放宽" in body
-
-    def test_emit_digest_prints_bounded_summary(self, rc_env, monkeypatch, capsys):
-        _run_rc(monkeypatch, extra=["--emit-digest"])
-        out = capsys.readouterr().out
-        assert out.strip(), "--emit-digest 应输出摘要供投递"
-
-    def test_emit_report_prints_body(self, rc_env, monkeypatch, capsys):
-        _run_rc(monkeypatch, extra=["--emit-report"])
-        assert "##" in capsys.readouterr().out, "--emit-report 应输出报告正文"
-
-    def test_missing_quotes_does_not_produce_actions_from_stale_price(
-        self, rc_env, monkeypatch
-    ):
-        """⚠️ 当日行情缺失时，持仓动作必须是「等待当日行情」而非用旧价算出的动作。"""
-        (rc_env / "data" / "market" / f"{DAY}_holding_quotes.json").unlink()
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        assert "等待当日行情" in body
-
-    def test_manual_candidate_amv_labeled_not_upgraded(self, rc_env, monkeypatch):
-        """v0.378（TODO #96）：manual 手工读数计入「0AMV 可用」展示，但带
-        source/quality 标签——manual 标签不得冒充自动源真值（candidate 为 v0.378 当天历史形态）。"""
-        _write(
-            rc_env,
-            "data/market/2026-08-07_market_timing_input.json",
-            {
-                "date": DAY,
-                "amv_0": {
-                    "effective_state": "中性",
-                    "amv_change_pct": 1.2,
-                    "source": "manual",
-                },
-            },
-        )
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        assert "+1.20%（manual·未确认）" in body
-
-    def test_auto_amv_has_no_manual_label(self, rc_env, monkeypatch):
-        """非 manual 来源的读数不加标签（默认夹具即自动源形态）。"""
-        _write(
-            rc_env,
-            "data/market/2026-08-07_market_timing_input.json",
-            {
-                "date": DAY,
-                "amv_0": {
-                    "effective_state": "中性",
-                    "quality": "confirmed",
-                    "amv_change_pct": 1.2,
-                },
-            },
-        )
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        assert "+1.20%" in body and "manual" not in body
-
-
 class TestReportAuditBlock:
     """可审计块（原待办 #29，已实现）：`report_id` / 策略版本 / 数据截止 / 输入清单。
 
@@ -412,22 +255,6 @@ class TestReportAuditBlock:
             report_audit.build("2026-08-07", "1445", [present])["report_id"]
             != a1["report_id"]
         )
-
-    def test_1445_md_and_log_json_carry_audit(self, rc_env, monkeypatch):
-        _run_rc(monkeypatch)
-        body = next((rc_env / "artifacts/reports/daily").glob("*/*.md")).read_text(
-            encoding="utf-8"
-        )
-        # v0.181：输入清单行进 JSON 不进 MD（全部报告统一）
-        assert "report_id" in body and "策略版本" in body and "输入清单" not in body
-        log = json.loads(
-            next((rc_env / "artifacts/logs").glob("*_1445_review.json")).read_text(
-                encoding="utf-8"
-            )
-        )
-        audit = log["audit"]
-        assert audit["report_id"].startswith(f"{DAY}_1445_")
-        assert audit["strategy_version"] and audit["data_as_of"] and audit["inputs"]
 
     def test_final_review_md_and_json_carry_audit(self, fcr_env, monkeypatch):
         _run_fcr(monkeypatch)

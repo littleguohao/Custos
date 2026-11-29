@@ -17,7 +17,7 @@
   **一致性统计只用这个**）+ ``report_priority``（报告自身列：14:45=
   classify() 输出，只留痕不参与统计）。
 
-写入点 = 两份报告的重估流程（``review_core`` / ``final_close_review``）。
+现行写入点 = ``final_close_review`` 收盘重估；1445 行仅为历史证据。
 ⚠️ 不是主批：``b1_holding_state.main`` 调 evaluate **不传 plan**，落盘的
 shadow 恒为 plan_missing——写主批永远采不到事件（v0.310 核实）。
 """

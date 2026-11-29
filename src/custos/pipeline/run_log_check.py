@@ -1,29 +1,12 @@
 # -*- coding: utf-8 -*-
-"""四个现行 runner 的 run_log 例行核对（TODO #53 的例行化缺口）。
+"""四个现行 runner 的 run_log 例行核对（TODO #53）。
 
-每交易日盘后（建议 cron 18:30）对当天 `artifacts/logs/{date}_{tag}_run_log.json`
-四份日志做一次机械核对：**该在不在、stage 失败是预期内还是意外**。
-v0.612 起 1445 报告停用，其日志不再纳入现行核对；下方历史豁免仅供旧诊断函数兼容。
+每交易日盘后（建议 cron 18:30）机械核对 08:50、09:05、17:00、18:00 四份日志：
+应否存在、runner 状态是否一致、stage 失败是否属于带 best-effort note 的设计内降级。
+14:45 已于 v0.616 删除代码与任务；遗留旧日志不参与现行核对。
 
-## 退出码语义（cron/人工告警只用它）
-
-- 0：全部正常，或只有**预期内**失败（见下），或当天非交易日（日志天然不存在，跳过）。
-- 1：意外——交易日缺日志（runner 没跑成）、status=failed/calendar_failed、
-  交易日日志却写 closed、或有意料之外的 stage 失败。
-- 交易日历判定本身失败：fail-closed，报错误并 exit 1（不猜「今天是交易日」，
-  否则 runner 全挂的那天会被当成休市静默跳过）。
-
-## 「预期内」失败的识别规则（TODO #53 记录的既有事实）
-
-1. **note 含 `best-effort` 的 stage**（如 17:00 的 `collect_fund_flow` 网络失败、
-   14:45 的 `collect_intraday_snapshot`）：设计上就不阻断，失败记 tolerated。
-2. **历史日期复现 14:45 的盘中快照类 stage**（`close_review` /
-   `collect_intraday_snapshot` / `collect_holding_quotes`，且核对日期 < 今天）：
-   盘中快照的 fresh 校验（captured_at 必须是当日）对历史日期必然失败——
-   这是校验在正确工作，不是回归。
-
-⚠️ 第二条刻意**只覆盖 1445 的快照类 stage**：其他 runner 用历史日期复现失败
-不在 #53 的记录里，放宽会吞掉真回归。
+退出码：0=全部正常/预期内失败/非交易日；1=交易日缺日志、状态异常或意外 stage 失败。
+交易日历判定本身失败同样 exit 1，不把未知猜成休市。
 """
 
 from __future__ import annotations
@@ -40,13 +23,6 @@ from custos.core.runtime_guards import trading_day_status
 # v0.612：1445 报告停用，不再要求或读取其新增 run log。
 RUNNER_TAGS = ["0850", "0905", "1700", "1800"]
 
-# 14:45 的盘中快照类 stage（历史日期复现时时新鲜度校验必然失败，见模块 docstring）
-_1445_SNAPSHOT_STAGES = {
-    "close_review",
-    "collect_intraday_snapshot",
-    "collect_holding_quotes",
-}
-
 # 模块级常量便于测试 monkeypatch（同 run_* 的 LOG_DIR 惯例）
 LOG_DIR = LOGS
 
@@ -56,11 +32,6 @@ def _classify_stage(tag: str, stage: dict, target: str, today: str) -> tuple[boo
     note = stage.get("note") or ""
     if "best-effort" in note:
         return True, f"best-effort stage（{note}），失败不阻断是设计"
-    if tag == "1445" and stage.get("name") in _1445_SNAPSHOT_STAGES and target < today:
-        return (
-            True,
-            "历史日期复现：盘中快照 fresh 校验（captured_at 非目标日）必然失败，非回归",
-        )
     return False, ""
 
 

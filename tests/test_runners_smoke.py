@@ -30,7 +30,6 @@ from custos.core.paths import LOGS
 RUNNERS = {
     "pipeline/run_0850.py": "休市",
     "pipeline/run_0905.py": "休市",
-    "pipeline/run_1445.py": "休市",
     "pipeline/run_1700.py": "休市",
     "pipeline/run_1800.py": "休市",
 }

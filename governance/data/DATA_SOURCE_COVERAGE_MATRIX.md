@@ -32,7 +32,7 @@
 | 涨跌家数 | ✅ | 880005 | `collect_incremental_market.py`（mootdx Reader 本地） | 盘后 EOD | up_count / down_count |
 | 停板家数 | ✅ | 880006 | 同上 | 盘后 EOD | 涨停/跌停/炸板 |
 | 平均股价 | ✅ | 880001 | 同上 | 盘后 EOD | ⚠️ 成交额口径曾修（2b8936a） |
-| 0AMV 活跃市值 | ⚠️ | 指南针 `day.vdat` | `compass_amv.py` + `sync_compass_amv.py` | 盘后 | **决定 regime 的单点**。vdat 自 2026-07-17 停更，此后每日靠手工录入 `market_timing_collector --amv`（v0.378 起：source=manual、不自动升 confirmed，`--confirm` 才生效、绝对值超 15% 需 `--confirm-extreme` 二次确认）；`amv_state` 仅在 `quality=='confirmed'` 时切换 |
+| 0AMV 活跃市值 | ⚠️ | **人工确认**；指南针 `day.vdat` 仅历史研究/回填 | `market_timing_collector --amv` + `amv_state` | 盘后 | **决定 regime 的单点**。vdat 自 2026-07-17 停更，2026-11-29 实测 Permission denied，v0.616 起不再进入 1700；手工录入即 confirmed，绝对值超 15% 需 `--confirm-extreme`。同日同值跨来源去重，不同值旧记录标 superseded；仅 confirmed 驱动 regime |
 | 涨跌停对比 | ❌ | ~~tdx_screener~~ | — | — | LLM 工具，纯脚本模式未接入 |
 | 连板梯队 | ❌ | ~~tdx_screener~~ | — | — | `collect_incremental_market.py:197` 只留了一句 `note: "collected via tdx_screener in post-close enrichment"`，**是占位不是采集** |
 | 炸板率 | ❌ | ~~tdx_screener~~ | — | — | 同上 |

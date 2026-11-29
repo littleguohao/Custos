@@ -303,6 +303,13 @@ class RealFileTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        # 文件存在不等于可读：指南针运行时可能独占锁定 day.vdat。环境不可读应明确
+        # skip；一旦可读，解析空记录、字段漂移或真值不符仍必须由下方断言判失败。
+        try:
+            with REAL_PATH.open("rb") as handle:
+                handle.read(1)
+        except OSError as exc:
+            raise unittest.SkipTest(f"真实 day.vdat 不可读: {exc}") from exc
         cls.out = compass_amv.parse_amv_daily(since="2024-01-01")
         cls.by_date = {r["date"]: r for r in cls.out["records"]}
 

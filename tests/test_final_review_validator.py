@@ -47,6 +47,25 @@ class FinalReviewValidatorTests(unittest.TestCase):
         errors = validate("2026-07-15", "", valid_payload())
         self.assertTrue(any(x.startswith("markdown section missing") for x in errors))
 
+    def test_current_v0613_shape_does_not_require_retired_headings(self):
+        current = [
+            "当日交易记录 review",
+            "新闻热度与行业影响",
+            "大盘、资金与市场许可",
+            "板块题材涨跌幅榜",
+            "持仓逐只诊断与仓位审计",
+        ]
+        self.assertEqual(REQUIRED_SECTIONS, current)
+        self.assertEqual(
+            validate("2026-07-15", "\n".join(current), valid_payload()), []
+        )
+        for retired in (
+            "今日计划、14:45建议与实际执行",
+            "板块题材涨跌幅榜与市场温度",
+            "下一交易日条件化交易计划",
+        ):
+            self.assertNotIn(retired, REQUIRED_SECTIONS)
+
 
 class TestArtifactNameFallback:
     """旧名回退钉测（2026-08-31 review 低优先项）：v0.141 起报告文件名带 1700

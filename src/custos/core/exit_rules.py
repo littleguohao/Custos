@@ -3,15 +3,13 @@
 
 ## 为什么单独一个模块
 
-−10% 硬止损 / −7% 减仓阈值原先有三份硬编码拷贝：
+−10% 硬止损 / −7% 减仓阈值原先散落在持仓状态机、历史 14:45 报告和组合复盘。
+14:45 代码删除后，现行 live 判定点为：
 
     pipeline/holdings/b1_holding_state.py        _pnl_signals       pnl <= -0.10 / -0.07
-    pipeline/close_review/review_core.py         _hard_risk_signal  pnl <= -0.07
     pipeline/holdings/portfolio_review_report.py classify           pnl <= -0.10 / -0.07
 
-三处都是 **L3**（holdings / close_review，彼此不能互相 import），共享常量只能
-上提到 L0 —— 与 `b1_thresholds`（反转 K 阈值，2026-08-07 收敛）同一个理由：
-「可配置」只覆盖一半的链，另一半就在谎报自己的阈值。
+两处都是 **L3**，共享常量上提到 L0，避免可配置覆盖只作用于其中一条链。
 
 ## 目录内容
 
@@ -22,7 +20,7 @@
 
 每个方案 ``{rule_id, enabled, params}``；**默认 enabled/params == 当前 live
 实际行为**：hard_loss / loss_reduction / scale_out_two_bull 在跑（enabled=True，
-live 三处判定点直接消费本模块常量）；breakeven_stop / trailing_stop /
+live 两处判定点直接消费本模块常量）；breakeven_stop / trailing_stop /
 cost_zone_flat / time_stop 只在研究侧 `research/backtest_factors.py`
 （``_update_dynamic_stop`` / ``_cost_zone_flat`` 等），live 本就不跑 ⇒
 enabled=False，params 记录研究侧默认值（键名与 `simulate_b1_trade` 形参一致，
@@ -70,7 +68,7 @@ DEFAULT_STOP_RULES: dict[str, dict[str, Any]] = {
     "loss_reduction": {
         "rule_id": "loss_reduction",
         "enabled": True,
-        # 持有盈亏 <= -7% 减仓（P1），live：上述两处 + review_core._hard_risk_signal
+        # 持有盈亏 <= -7% 减仓（P1），live：上述两处持仓判定点
         "params": {"pnl_pct": -0.07},
     },
     "breakeven_stop": {
@@ -164,7 +162,7 @@ def load_exit_rule_overrides(path: Path | None = None) -> dict[str, Any]:
 # 对已导入的模块无效，必须 importlib.reload。
 _EFFECTIVE = resolve_exit_rules(load_exit_rule_overrides())
 
-# live 三处判定点直接消费的生效值（默认值 == 原硬编码字面量，输出逐字节不变）
+# live 两处判定点直接消费的生效值（默认值 == 原硬编码字面量，输出逐字节不变）
 HARD_LOSS_ENABLED = bool(_EFFECTIVE["stop_rules"]["hard_loss"]["enabled"])
 HARD_LOSS_PCT = float(_EFFECTIVE["stop_rules"]["hard_loss"]["params"]["pnl_pct"])
 LOSS_REDUCTION_ENABLED = bool(_EFFECTIVE["stop_rules"]["loss_reduction"]["enabled"])

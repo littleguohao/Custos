@@ -1,7 +1,7 @@
 {
   "version": "v1",
   "date": "2026-08-19",
-  "purpose": "止盈/止损规则目录的可配覆盖层（v0.81）。代码默认值在 src/custos/core/exit_rules.py（L0，live 唯一来源），本文件与其一致；改任一方案参数即覆盖 live 三处判定点（b1_holding_state / review_core / portfolio_review_report，模块导入时求值）。未知方案/参数键被忽略。enabled=false 的方案（breakeven_stop/trailing_stop/cost_zone_flat/time_stop）现网本就不跑，仅供研究侧对照与后续 Phase B/C/E 接线；params 键名与 research/backtest_factors.simulate_b1_trade 形参一致（研究→live 回流通道）。",
+  "purpose": "止盈/止损规则目录的可配覆盖层（v0.81）。代码默认值在 src/custos/core/exit_rules.py（L0，live 唯一来源），本文件与其一致；改任一方案参数即覆盖 live 两处判定点（b1_holding_state / portfolio_review_report，模块导入时求值）。未知方案/参数键被忽略。enabled=false 的方案（breakeven_stop/trailing_stop/cost_zone_flat/time_stop）现网本就不跑，仅供研究侧对照与后续 Phase B/C/E 接线；params 键名与 research/backtest_factors.simulate_b1_trade 形参一致（研究→live 回流通道）。",
   "stop_rules": {
     "hard_loss": {
       "rule_id": "hard_loss",

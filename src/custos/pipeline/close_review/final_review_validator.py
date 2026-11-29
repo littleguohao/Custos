@@ -14,14 +14,13 @@ REV = REVIEWS / "daily"
 # monkeypatch 改道 tmp，理由同 final_close_review.REVIEW_JSON_DIR。
 REVIEW_JSON_DIR = REVIEW_DIR
 REQUIRED_SECTIONS = [
-    "今日计划、14:45建议与实际执行",
+    # v0.613 现行正文：交易复核 + 新闻 + 大盘 + 板块榜 + 持仓诊断。
+    # 计划/执行对账表与次日预案正文已删除；next_day_plan 仍由下方 JSON 键硬校验。
+    "当日交易记录 review",
     "新闻热度与行业影响",
     "大盘、资金与市场许可",
-    # v0.136：§4 整节替换为客观事实节（原「主线生命周期」判定口径随 #26 撤下）；
-    # §7 纪律偏差 / §8 数据时效 / §9 数据来源 三节同版删除（审计块在报告头部）。
-    "板块题材涨跌幅榜与市场温度",
+    "板块题材涨跌幅榜",
     "持仓逐只诊断与仓位审计",
-    "下一交易日条件化交易计划",
 ]
 REQUIRED_JSON_KEYS = [
     "date",

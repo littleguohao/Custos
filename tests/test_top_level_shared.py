@@ -24,7 +24,6 @@ T = ROOT / "src" / "custos"
 RUNNERS = [
     "pipeline/run_0850.py",
     "pipeline/run_0905.py",
-    "pipeline/run_1445.py",
     "pipeline/run_1700.py",
     "pipeline/run_1800.py",
 ]
@@ -342,7 +341,6 @@ class TestToolsPathSingleSource:
     AFTER_PATHS = [
         "pipeline/run_0850.py",
         "pipeline/run_0905.py",
-        "pipeline/run_1445.py",
         "pipeline/run_1700.py",
         "pipeline/run_1800.py",
         "pipeline/daily_pipeline.py",

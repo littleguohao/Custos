@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""同步指南针(Compass) 0AMV 数据到台账与 market_timing_input。
+"""历史研究/回填工具：同步指南针 0AMV；v0.616 起不进入 1700 live。
 
 两件事（均 best-effort，任何失败打印 WARN 并 exit 0，绝不中断管线）：
 

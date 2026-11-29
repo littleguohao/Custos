@@ -341,33 +341,12 @@ def _collect_sector_rank(target: str, stages_log: list[dict]) -> None:
         print(f"[OK] {tail or 'sector daily rank collected'}")
 
 
-def _sync_and_merge_amv(target: str, stages_log: list[dict]) -> None:
-    # 3b. 同步指南针 0AMV → 写 confirmed 观测 + 填 amv_0day（best-effort）。
-    #     必须在 merge_incremental_market 之前：merge 据 amv_0day/confirmed观测 自动把
-    #     amv_0.quality 置 confirmed，随后 daily_pipeline 的 amv_state 才能据真值切换 regime
-    #     （单日 >+4% 自动进多头 / <-2.3% 进空头，无需人工确认）。此前该脚本未接线，
-    #     导致 0AMV 长期停留 candidate、regime 被锁定。
-    r = _run_stage(
-        stages_log,
-        [
-            "uv",
-            "run",
-            "python",
-            str(TOOLS / "datasource" / "sync_compass_amv.py"),
-            "--date",
-            target,
-        ],
-        "sync_compass_amv",
-        note="best-effort，失败不中断",
-    )
-    if not r["ok"]:
-        print(f"[WARN] sync_compass_amv failed: {r['out'][:200]}")
-    elif r["stdout"]:
-        sys.stdout.write(r["stdout"])
+def _merge_amv(target: str, stages_log: list[dict]) -> None:
+    """合并当日增量行情与已确认 0AMV；日常真值只来自人工录入。
 
-    # 4. Merge incremental data into market_timing_input.json + auto-confirm 0AMV quality
-    #    (best-effort: the script prints the [OK]/[WARN] lines, echoed here verbatim;
-    #    a hard failure of the script itself only warns and never aborts the pipeline)
+    指南针 day.vdat 自 2026-07-17 停更，且 2026-11-29 实测读取 Permission denied。
+    历史解析/回填工具仍保留在 datasource，但不再进入每日 live 主链。
+    """
     r = _run_stage(
         stages_log,
         [
@@ -529,7 +508,7 @@ def main(argv=None) -> int:
     # 板块榜在 aux 之后：资金流快照(collect_fund_flow)与 EOD K线(refresh_eod_klines)
     # 都是它的可选/必需输入；又必须在硬失败链之前，final_close_review §4 才读得到。
     _collect_sector_rank(target, stages_log)
-    _sync_and_merge_amv(target, stages_log)
+    _merge_amv(target, stages_log)
 
     rc = _run_hard_stages(target, run_started, t0, stages_log)
     if rc is not None:

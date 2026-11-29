@@ -178,10 +178,7 @@ class TestNoRefork:
         "clean_code": {"core/code_utils.py"},
         "fnum": {"core/code_utils.py"},
         "pct_change": {"core/indicators.py"},
-        "pct_text": {
-            "core/fmt.py",
-            "pipeline/close_review/review_core.py",
-        },  # 后者是 1 行措辞适配器
+        "pct_text": {"core/fmt.py"},
         "num_text": {"core/fmt.py"},
         "optional_finite": set(),  # 已全部改为 code_utils.fnum
         # ── 指标序列级入口（2026-08-09 收敛：QSX/MACD 曾各有 3~4 份逐位相同的实现）──
