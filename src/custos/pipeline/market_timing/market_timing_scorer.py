@@ -195,7 +195,8 @@ def score_indices(d: dict) -> tuple[float, str]:
     idx = d.get("a_share_indices", {})
     items = []
     for name, x in idx.items():
-        if not x.get("available"):
+        # 科创综指自 v0.613 起只增加 1700 展示，不改变原四指数评分口径。
+        if name == "科创综指" or not x.get("available"):
             continue
         items.append((name, *_score_one_index(x)))
     if not items:

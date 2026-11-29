@@ -434,6 +434,20 @@ class TestScoreIndices:
         _, note = ms.score_indices(d)
         assert "强指" in note and "弱指" in note
 
+    def test_star_composite_is_report_only_and_does_not_change_score(self):
+        data = self._one(change_20d_pct=0.5)
+        baseline = ms.score_indices(data)
+        data["a_share_indices"]["科创综指"] = {
+            "available": True,
+            "change_20d_pct": 99.0,
+            "above_ma25": True,
+            "above_ma60": True,
+            "above_ma144": True,
+            "above_ma240": True,
+            "intraday": {"intraday_change_pct": 9.9},
+        }
+        assert ms.score_indices(data) == baseline
+
 
 class TestSentimentAndTurnover:
     """⚠️ 补齐 v0.40 那次**声称过但只测了 breadth** 的两段。

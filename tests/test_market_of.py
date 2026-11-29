@@ -30,6 +30,7 @@ from custos.datasource.collect.collect_holding_quotes import get_market
         # 错成 30.97/-8.64%。000001 有歧义（平安银行 vs 上证指数），保留 SZ。
         ("000688", "SH"),
         ("000300", "SH"),
+        ("000680", "SH"),  # 科创综指，不再误路由到深市同名个股
         ("000905", "SH"),
         ("000852", "SH"),
         ("000016", "SH"),

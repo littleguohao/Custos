@@ -400,7 +400,7 @@ class TestExtractedUnits:
             "sector_daily_rank 采集器产物",
         )
         text = "\n".join(lines)
-        assert "## 4. 板块题材涨跌幅榜与市场温度" in text
+        assert "## 4. 板块题材涨跌幅榜" in text
         assert (
             "半导体" in text
             and "+2.50%" in text
@@ -700,7 +700,7 @@ class TestHabitCheck:
 
 
 class TestSectorBoard:
-    """§4 v0.136：板块题材涨跌幅榜与市场温度（客观事实展示，非主线判定）。"""
+    """§4 v0.136：板块题材涨跌幅榜（客观事实展示，非主线判定）。"""
 
     def test_collector_product_rendered(self):
         """采集器当日榜在 ⇒ 直接用其 TOP10 涨/跌幅（#26 口径复用；v0.166 起 TOP5→TOP10）。"""
@@ -719,7 +719,7 @@ class TestSectorBoard:
         lines = []
         fcr.render_sector_board(lines, {}, rank, "sector_daily_rank 采集器产物")
         text = "\n".join(lines)
-        assert "板块题材涨跌幅榜与市场温度" in text
+        assert "板块题材涨跌幅榜" in text
         assert "客观事实展示，非主线判定" in text
         assert "涨幅 TOP10" in text and "跌幅 TOP10" in text
         assert "涨板块0" in text and "电力" in text and "-2.00%" in text
@@ -813,7 +813,7 @@ class TestSectorBoard:
     def test_temperature_formula_and_render(self):
         """温度 = (涨−跌)÷跌×100%：(3000−2000)/2000 = +50% ⇒ 不达标。"""
         lines = []
-        fcr.render_sector_board(
+        fcr.render_market_temperature(
             lines,
             {
                 "market_breadth": {
@@ -822,10 +822,9 @@ class TestSectorBoard:
                     "as_of": "2026-08-28",
                 }
             },
-            None,
-            None,
         )
         text = "\n".join(lines)
+        assert "市场温度（CZ 波段战法口径）" in text
         assert (
             "+50.0%" in text and "不达标" in text and "涨 3000 家 / 跌 2000 家" in text
         )
@@ -833,12 +832,82 @@ class TestSectorBoard:
     def test_temperature_missing_down_count_degrades(self):
         """⚠️ 880005 只给涨家数、跌家数无真实来源 ⇒ 温度 unavailable，不编造、不冒充冰点。"""
         lines = []
-        fcr.render_sector_board(
+        fcr.render_market_temperature(
             lines,
             {"market_breadth": {"up_count": 3013, "down_count": None}},
-            None,
-            None,
         )
         text = "\n".join(lines)
         assert "unavailable" in text and "不编造" in text
         assert "温度 **" not in text, "缺跌家数不得给出温度读数"
+
+
+class TestMarketFacts:
+    def test_real_values_replace_auto_quality_labels(self):
+        lines = []
+        fcr.render_market(
+            lines,
+            {
+                field: {"quality": "auto", "as_of": "2026-11-27"}
+                for field in ("market_breadth", "turnover", "sentiment")
+            },
+            {"new_position_permission": "禁止", "total_position_range": "0%-30%"},
+            [],
+            market={
+                "market_breadth": {
+                    "up_count": 5382,
+                    "down_count": 182,
+                    "flat_count": 13,
+                    "suspended_count": 11,
+                    "up_down_ratio": 29.5714,
+                    "as_of": "2026-11-27",
+                },
+                "turnover": {
+                    "total_turnover": 2017282228224.0,
+                    "turnover_change_pct": 52.1344,
+                    "as_of": "2026-11-27",
+                },
+                "sentiment": {
+                    "limit_up_count": 426,
+                    "once_limit_up_count": 436,
+                    "limit_down_count": 1,
+                    "blowup_rate": 0.0229,
+                    "as_of": "2026-11-27",
+                },
+            },
+        )
+        text = "\n".join(lines)
+        assert "上涨 5382 家 / 下跌 182 家 / 平盘 13 家 / 停牌 11 家" in text
+        assert "涨跌比 29.57" in text
+        assert "2.0173 万亿元，环比 +52.13%" in text
+        assert "涨停 426 家 / 跌停 1 家 / 盘中曾涨停 436 家；炸板率 2.29%" in text
+        assert "**auto**" not in text
+        assert "### 3.2 宽度、成交与情绪（含市场温度）" in text
+
+
+class TestPositionSummary:
+    def test_null_weights_never_sum_to_zero(self):
+        quotes_current, actual, text = fcr._position_summary(
+            [{"close": 10.0, "price_date": "2026-11-27", "position_pct": None}],
+            "2026-11-27",
+        )
+        assert quotes_current is True and actual is None
+        assert text.startswith("待确认") and "0.0%" not in text
+
+    def test_complete_weights_sum_normally(self):
+        _, actual, text = fcr._position_summary(
+            [
+                {"close": 10.0, "price_date": "2026-11-27", "position_pct": 0.2},
+                {"close": 8.0, "price_date": "2026-11-27", "position_pct": 0.3},
+            ],
+            "2026-11-27",
+        )
+        assert actual == pytest.approx(0.5) and text == "50.0%"
+
+    def test_pending_snapshot_old_fields_cannot_estimate_equity(self):
+        pending = {
+            "snapshot_status": "pending_close_revaluation",
+            "持有金额": 1000.0,
+            "仓位占比": 0.1,
+        }
+        assert fcr._total_assets([pending]) is None
+        assert fcr._total_assets([{"持有金额": 1000.0, "仓位占比": 0.1}]) == 10000.0

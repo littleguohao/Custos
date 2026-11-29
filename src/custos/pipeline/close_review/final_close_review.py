@@ -373,8 +373,56 @@ def render_execution_rows(lines, execution):
         )
 
 
-def render_market(lines, checks, chief, indices):
-    """§3 大盘、资金与市场许可。"""
+def _market_fact_texts(market: dict) -> list[tuple[str, str, str]]:
+    """§3.2 展示真实读数；auto 是质量标记，不得冒充指标值。"""
+    breadth = market.get("market_breadth") or {}
+    up = optional_finite(breadth.get("up_count"))
+    down = optional_finite(breadth.get("down_count"))
+    flat = optional_finite(breadth.get("flat_count"))
+    suspended = optional_finite(breadth.get("suspended_count"))
+    breadth_text = "unavailable"
+    if up is not None and down is not None:
+        parts = [f"上涨 {int(up)} 家", f"下跌 {int(down)} 家"]
+        if flat is not None:
+            parts.append(f"平盘 {int(flat)} 家")
+        if suspended is not None:
+            parts.append(f"停牌 {int(suspended)} 家")
+        ratio = optional_finite(breadth.get("up_down_ratio"))
+        breadth_text = " / ".join(parts)
+        if ratio is not None:
+            breadth_text += f"；涨跌比 {ratio:.2f}"
+
+    turnover = market.get("turnover") or {}
+    amount = optional_finite(turnover.get("total_turnover"))
+    turnover_text = "unavailable"
+    if amount is not None:
+        turnover_text = f"{amount / 1e12:.4f} 万亿元"
+        change = optional_finite(turnover.get("turnover_change_pct"))
+        if change is not None:
+            turnover_text += f"，环比 {pct_text(change)}"
+
+    sentiment = market.get("sentiment") or {}
+    limit_up = optional_finite(sentiment.get("limit_up_count"))
+    limit_down = optional_finite(sentiment.get("limit_down_count"))
+    sentiment_text = "unavailable"
+    if limit_up is not None and limit_down is not None:
+        sentiment_text = f"涨停 {int(limit_up)} 家 / 跌停 {int(limit_down)} 家"
+        once_up = optional_finite(sentiment.get("once_limit_up_count"))
+        if once_up is not None:
+            sentiment_text += f" / 盘中曾涨停 {int(once_up)} 家"
+        blowup = optional_finite(sentiment.get("blowup_rate"))
+        if blowup is not None:
+            sentiment_text += f"；炸板率 {blowup:.2%}"
+    return [
+        ("market_breadth", "市场宽度", breadth_text),
+        ("turnover", "全市场成交额", turnover_text),
+        ("sentiment", "涨跌停与情绪", sentiment_text),
+    ]
+
+
+def render_market(lines, checks, chief, indices, market=None):
+    """§3 大盘、真实市场读数与许可；温度并入 3.2。"""
+    market = market or {}
     lines += [
         "",
         "## 3. 大盘、资金与市场许可",
@@ -386,16 +434,14 @@ def render_market(lines, checks, chief, indices):
     ]
     for row in indices:
         lines.append(render_index_row(row))
-    lines += ["", "### 3.2 宽度、成交与情绪", ""]
-    for field, label in (
-        ("market_breadth", "市场宽度"),
-        ("turnover", "全市场成交额"),
-        ("sentiment", "涨跌停与情绪"),
-    ):
-        check = checks.get(field, {})
-        lines.append(
-            f"- {label}：**{check.get('quality', 'unavailable')}**，数据日 {check.get('as_of') or 'unavailable'}；过期或缺失值不参与当日权限放宽。"
-        )
+    lines += ["", "### 3.2 宽度、成交与情绪（含市场温度）", ""]
+    for field, label, value in _market_fact_texts(market):
+        section = market.get(field) or {}
+        check = checks.get(field) or {}
+        as_of = section.get("as_of") or check.get("as_of") or "unavailable"
+        lines.append(f"- {label}：**{value}**，数据日 {as_of}。")
+    lines.append("- 过期或缺失值不参与当日权限放宽。")
+    render_market_temperature(lines, market)
     lines += [
         f"- 市场许可：新开仓 **{chief.get('new_position_permission')}**，总仓位建议 **{chief.get('total_position_range')}**。"
     ]
@@ -470,12 +516,34 @@ def _temperature_verdict(pct: float) -> str:
     return "警惕冲顶（仅超短线或观望）"
 
 
+def render_market_temperature(lines, market: dict) -> None:
+    """在 §3.2 内展示 CZ 温度；不再单列为板块榜子节。"""
+    lines += ["", "**市场温度（CZ 波段战法口径）**", ""]
+    breadth = market.get("market_breadth") or {}
+    up = optional_finite(breadth.get("up_count"))
+    down = optional_finite(breadth.get("down_count"))
+    if up is None or down is None or down == 0:
+        lines.append(
+            "- `unavailable`：涨/跌家数不齐（880005 只给涨家数，跌家数无真实来源时不编造）"
+            " —— 温度不算，不等于冰点。"
+        )
+        return
+    pct = (up - down) / down * 100
+    lines.append(
+        f"- 涨 {int(up)} 家 / 跌 {int(down)} 家（涨家数=880005 官方，跌/平/停=vipdoc 自算四桶，"
+        f"数据日 {breadth.get('as_of') or 'unavailable'}）："
+        f"温度 **{pct:+.1f}%** —— {_temperature_verdict(pct)}。"
+    )
+    lines.append(
+        "- 六档：<0 冰点 / 0~65% 不达标 / 65%+ 及格 / 80%+ 强势 / 130~150% 较佳 / >150% 警惕冲顶。"
+    )
+
+
 def render_sector_board(lines, market: dict, rank, rank_source) -> None:
-    """§4 板块题材涨跌幅榜与市场温度（v0.136 整节替换）：**客观事实展示，非主线判定**
-    —— 原「主线生命周期与持续性」判定口径不准（#26 待重设计），本节只摆事实。"""
+    """§4 只展示板块榜；市场温度已由 render_market 并入 §3.2。"""
     lines += [
         "",
-        "## 4. 板块题材涨跌幅榜与市场温度",
+        "## 4. 板块题材涨跌幅榜",
         "",
         "> 客观事实展示，非主线判定。",
         "",
@@ -486,51 +554,36 @@ def render_sector_board(lines, market: dict, rank, rank_source) -> None:
             "板块榜采集器（sector_daily_rank，#26）已接入 17:00 链（refresh_sector_index + sector_daily_rank，"
             "两个 best-effort stage，v0.158）——unavailable 即当日两个 stage 均未产出。"
         )
-    else:
-        lines.append(f"- 板块榜数据来源：{rank_source}。")
-        for title, key in (("涨幅 TOP10", "gainers_top"), ("跌幅 TOP10", "losers_top")):
-            lines += [
-                "",
-                f"### 板块{title}",
-                "",
-                "| 排名 | 板块 | 当日涨跌幅 |",
-                "|---:|---|---:|",
-            ]
-            for e in (rank.get(key) or [])[:10]:
-                pct = optional_finite(e.get("pct"))
-                pct_text_ = "unavailable" if pct is None else f"{pct:+.2f}%"
-                lines.append(
-                    f"| {e.get('rank') or ''} | {e.get('name')}（{e.get('code')}） | {pct_text_} |"
-                )
-    lines += ["", "### 市场温度（CZ 波段战法口径）", ""]
-    breadth = market.get("market_breadth") or {}
-    up, down = breadth.get("up_count"), breadth.get("down_count")
-    if (
-        not isinstance(up, (int, float))
-        or not isinstance(down, (int, float))
-        or not down
-    ):
-        lines.append(
-            "- `unavailable`：涨/跌家数不齐（880005 只给涨家数，跌家数无真实来源时不编造）"
-            " —— 温度不算，不等于冰点。"
-        )
-    else:
-        pct = (up - down) / down * 100
-        lines.append(
-            f"- 涨 {int(up)} 家 / 跌 {int(down)} 家（涨家数=880005 官方，跌/平/停=vipdoc 自算四桶，"
-            f"数据日 {breadth.get('as_of') or 'unavailable'}）："
-            f"温度 **{pct:+.1f}%** —— {_temperature_verdict(pct)}。"
-        )
-        lines.append(
-            "- 六档：<0 冰点 / 0~65% 不达标 / 65%+ 及格 / 80%+ 强势 / 130~150% 较佳 / >150% 警惕冲顶。"
-        )
+        return
+    lines.append(f"- 板块榜数据来源：{rank_source}。")
+    for title, key in (("涨幅 TOP10", "gainers_top"), ("跌幅 TOP10", "losers_top")):
+        lines += [
+            "",
+            f"### 板块{title}",
+            "",
+            "| 排名 | 板块 | 当日涨跌幅 |",
+            "|---:|---|---:|",
+        ]
+        for e in (rank.get(key) or [])[:10]:
+            pct = optional_finite(e.get("pct"))
+            pct_text_ = "unavailable" if pct is None else f"{pct:+.2f}%"
+            lines.append(
+                f"| {e.get('rank') or ''} | {e.get('name')}（{e.get('code')}） | {pct_text_} |"
+            )
 
 
-def render_holdings(lines, enrichment, revalued, day):
-    """§5 持仓逐只诊断与仓位审计。"""
+def render_holdings(lines, enrichment, revalued, day, position_text="待确认"):
+    """§5 持仓诊断；缺账户权益时展示市值，但不做虚假的仓位/超限结论。"""
+    market_values = [optional_finite(x.get("market_value")) for x in revalued]
+    if revalued and all(x is not None for x in market_values):
+        market_value_text = f"{sum(x for x in market_values if x is not None):,.2f} 元"
+    else:
+        market_value_text = "待确认（部分持仓缺行情）"
     lines += [
         "",
         "## 5. 持仓逐只诊断与仓位审计",
+        "",
+        f"- 收盘持仓市值合计：**{market_value_text}**；总仓位：**{position_text}**。",
         "",
         "| 代码 | 名称 | 收盘/成本 | 盈亏 | 仓位 | MFE/MAE | 主力净流入 | 走势 | BBI/N型 | B1动作 | 原始逻辑/相对板块 |",
         "|---|---|---|---:|---:|---|---:|---|---|---|---|",
@@ -561,14 +614,18 @@ def render_holdings(lines, enrichment, revalued, day):
         lines.append(
             f"| {row['code']} | {row['name']} | {close_text} | {pnl_text} | {pos_text} | {mfe_text} | {ff_text} | {row['trend']}/{row['box']} | {row['bbi']['signal']}/{row['n_structure']['signal']} | {b1['final_priority']} {b1['final_action']}：{b1['final_reason']} | {diagnosis.get('original_holding_logic', 'B1策略')}/{diagnosis.get('relative_to_sector', 'unavailable')} |"
         )
-    lines.append(
-        "\n- 单票20%审计："
-        + "；".join(
-            f"{x['name']} {x['position_pct']:.1%}{'，超限' if x['position_pct'] > 0.2 else ''}"
-            for x in revalued
-            if x["position_pct"] is not None
+    weighted = [(x, optional_finite(x.get("position_pct"))) for x in revalued]
+    available = [(x, weight) for x, weight in weighted if weight is not None]
+    if available:
+        audit_text = "；".join(
+            f"{x['name']} {weight:.1%}{'，超限' if weight > 0.2 else ''}"
+            for x, weight in available
         )
-    )
+        if len(available) < len(revalued):
+            audit_text += f"；其余 {len(revalued) - len(available)} 只待确认"
+    else:
+        audit_text = "待确认（缺可信账户权益或有效仓位快照，未执行超限判定）"
+    lines.append("\n- 单票20%审计：" + audit_text)
 
     # 持仓计划影子对比（v0.83 Phase C，观察期：只展示不生效）——
     # 计划判定 vs 现行 B1 判定，不一致行内标注；无计划（早于机制落地）如实呈现。
@@ -693,8 +750,8 @@ def _habit_hits(
 
 
 def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap=None):
-    """§1 延伸小节「今日纪律检查」（owner 2026-08-28 定稿，v0.136 三类判读）：
-    旧错误习惯当日复发点名。
+    """§1 当日交易记录 review（v0.613 改名并提升为独立节）：
+    保留原今日纪律检查的三类判读，不重复计划/执行对账表。
 
     判读口径：
     - **扛单不止损**：持仓亏损**越过止损线**（持仓计划 stop.price 优先，无计划用
@@ -703,10 +760,10 @@ def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap
       ② 买入日 J≥13（非 B1 买点）；
     - **应止盈未止盈**：双中大阳/影子计划止盈信号命中但当日无卖出。
     数据缺失 fail-closed 如实降级，不冒充「无复发」；
-    计划外交易等执行对账归 §1 表（execution_review），本节不重复判定。"""
+    计划外交易等执行对账保留在 execution_review 数据层，本节不重复判定。"""
     lines += [
         "",
-        "### 今日纪律检查（旧错误习惯当日复发点名）",
+        "## 1. 当日交易记录 review",
         "",
         "> 判读口径：扛单=亏损越过止损线（计划止损价优先，无计划按 −7% 减仓线）且当日未卖出；"
         "买入违规=空头期买入 / 买入日 J≥13；应止盈未止盈=止盈信号命中且当日未卖出。"
@@ -899,14 +956,17 @@ def _side_maps(day: str):
     return mfe_map, ff_map, mfe_path, ff_path
 
 
-def _total_assets(positions: list) -> float:
-    """用「持有金额/仓位占比」样本的中位数估计总资产。"""
-    asset_samples = [
-        finite(x.get("持有金额")) / finite(x.get("仓位占比"))
-        for x in positions
-        if finite(x.get("仓位占比")) > 0
-    ]
-    return sorted(asset_samples)[len(asset_samples) // 2] if asset_samples else 0
+def _total_assets(positions: list) -> float | None:
+    """仅从完整快照估计账户权益；待重估行里的旧金额/比例一律不可用。"""
+    asset_samples = []
+    for row in positions:
+        if row.get("snapshot_status") == "pending_close_revaluation":
+            continue
+        amount = optional_finite(row.get("持有金额"))
+        weight = optional_finite(row.get("仓位占比"))
+        if amount is not None and amount > 0 and weight is not None and weight > 0:
+            asset_samples.append(amount / weight)
+    return sorted(asset_samples)[len(asset_samples) // 2] if asset_samples else None
 
 
 def _news_interest(pmap: dict, today: list, sectors: list):
@@ -931,16 +991,24 @@ def _news_interest(pmap: dict, today: list, sectors: list):
 
 
 def _position_summary(revalued: list, day: str):
-    """收盘重估仓位：当日全持仓行情完整（日期对齐）才有总仓位，否则「缺失」。"""
+    """总仓位须同时满足行情完整、逐票比例完整；空集合绝不合成为 0。"""
     quotes_current = bool(revalued) and all(
-        x["close"] is not None and x["price_date"] == day for x in revalued
+        optional_finite(x.get("close")) is not None and x.get("price_date") == day
+        for x in revalued
     )
+    weights = [optional_finite(x.get("position_pct")) for x in revalued]
+    weights_complete = bool(revalued) and all(x is not None for x in weights)
     actual_position = (
-        sum(x["position_pct"] for x in revalued if x["position_pct"] is not None)
-        if quotes_current
+        sum(x for x in weights if x is not None)
+        if quotes_current and weights_complete
         else None
     )
-    position_text = "缺失" if actual_position is None else f"{actual_position:.1%}"
+    if actual_position is not None:
+        position_text = f"{actual_position:.1%}"
+    elif quotes_current:
+        position_text = "待确认（缺可信账户权益或有效仓位快照）"
+    else:
+        position_text = "待确认（当日持仓行情不完整）"
     return quotes_current, actual_position, position_text
 
 
@@ -1062,10 +1130,14 @@ def main():
     )
     # ⚠️ 标题区角色行必须留在 main 本体：test_daily_report 用 inspect.getsource(main) 钉住它。
     _amv_alert = _amv_crossing_alert(value)  # 越线提示（不阻断，v0.378）
+    freshness_reason = (
+        str(freshness.get("reason") or "").split("，持仓已按增量成交更新", 1)[0]
+        or "无补充说明"
+    )
     lines = [
         f"# {day} 最终盘后复盘",
         "",
-        "> 角色（v0.612 owner 定版）：**盘后=复盘纠错 + 条件化预案主产地** ｜ "
+        "> 角色（v0.613 owner 定版）：**盘后=复盘纠错 + 条件化预案主产地** ｜ "
         "盘前=信息处理 + 核心结论。",
         f"> 生成时间：{cn_now().strftime('%Y-%m-%d %H:%M:%S')}",
         *report_audit.render_md(audit),
@@ -1073,33 +1145,25 @@ def main():
         f"> 0AMV当日变动：**{float(value):+.2f}%**{_amv_source_label(amv)}；有效状态：**{regime}**",
         *([_amv_alert] if _amv_alert else []),
         f"> 今日实际交易：**{'无交易动作' if not today else str(len(today)) + '笔'}**",
-        f"> 持仓确认：**{freshness.get('status')}** — {freshness.get('reason')}",
+        f"> 持仓确认：**{freshness.get('status')}** — {freshness_reason}",
         "",
-        "## 1. 今日计划与实际执行",
-        "",
-        f"- 市场状态：**{chief.get('market_state')}**，建议仓位 **{chief.get('total_position_range')}**，收盘重估仓位 **{position_text}**。",
-        f"- 执行对账质量：**{execution.get('status', 'unavailable')}**；成交记录 {execution.get('recorded_trade_count', 0)} 笔。",
-        "",
-        "| 代码 | 名称 | 盘前动作 | 实际动作 | 对账结论 |",
-        "|---|---|---|---|---|",
     ]
-    render_execution_rows(lines, execution)
-    # §1 延伸小节「今日纪律检查」（v0.136 三类判读）：扛单不止损（亏损越过止损线）/
-    # 买入不符合策略买点（空头期 / J≥13）/ 应止盈未止盈 的当日复发点名。
+    # v0.613：删除计划/执行对账表，原纪律检查提升为「当日交易记录 review」。
     render_habit_check(
         lines, revalued, execution, plans=plan_positions, regime=regime, tmap=tmap
     )
     render_news(lines, news, evidence=rss_evidence)
 
-    render_market(lines, checks, chief, indices)
+    render_market(lines, checks, chief, indices, market=market)
 
-    # §4（v0.136 整节替换）：板块涨跌幅榜 + 市场温度——客观事实展示，非主线判定。
+    # §4 只保留板块榜；市场温度已并入 §3.2。
     rank, rank_source = _sector_rank(day)
     render_sector_board(lines, market, rank, rank_source)
 
-    render_holdings(lines, enrichment, revalued, day)
+    render_holdings(lines, enrichment, revalued, day, position_text=position_text)
 
-    next_plan = render_next_day(lines, enrichment)
+    # 预案仍写入机器接口供其他链路使用，但 v0.613 起不在 1700 正文展示。
+    next_plan = enrichment.get("next_day_plan") or {}
 
     unavailable = list(
         dict.fromkeys(

@@ -218,6 +218,10 @@ def compute_positions(new: pd.DataFrame, current_rows: list[dict]) -> list[dict]
             if pos["持有数量"] <= 0:
                 del by[code]
     for pos in by.values():
+        # 增量成交改变数量/成本后，旧市值与仓位比例立即失效；不得留给
+        # final_close_review._total_assets 继续估算账户权益（v0.613 假 0/旧值修复）。
+        pos.pop("持有金额", None)
+        pos.pop("仓位占比", None)
         pos["snapshot_status"] = SNAPSHOT_PENDING
         pos["snapshot_note"] = SNAPSHOT_NOTE
     return list(by.values())

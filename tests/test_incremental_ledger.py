@@ -171,6 +171,37 @@ class TestApplyPositions:
         assert p["单位成本"] == pytest.approx((100 * 10.0 + 5.0) / 100)  # 费用摊入成本
         assert p["snapshot_status"] == "pending_close_revaluation"
 
+    def test_incremental_trade_invalidates_old_value_and_weight(self):
+        current = [
+            {
+                "代码": "000001",
+                "名称": "平安",
+                "持有数量": 100.0,
+                "单位成本": 10.0,
+                "持有金额": 1100.0,
+                "仓位占比": 0.1,
+            }
+        ]
+        rows = il.compute_positions(
+            self._trades(
+                [
+                    {
+                        "成交日期": "2026-07-20",
+                        "代码": "000001",
+                        "名称": "平安",
+                        "交易类别": "买入",
+                        "成交数量": 100,
+                        "成交价格": 12.0,
+                        "费用": 0.0,
+                    }
+                ]
+            ),
+            current,
+        )
+        assert rows[0]["持有数量"] == 200
+        assert "持有金额" not in rows[0] and "仓位占比" not in rows[0]
+        assert rows[0]["snapshot_status"] == "pending_close_revaluation"
+
     def test_apply_positions_archives_snapshot(self):
         """#49：直接调用方路径也要归档当日快照（entities(date) 历史回填依赖）。"""
         il.apply_positions(

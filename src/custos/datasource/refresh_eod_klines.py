@@ -26,8 +26,15 @@ from custos.core.code_utils import norm_code, is_a_share_position  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data as ltd  # type: ignore  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # type: ignore  # noqa: E402
 
-# 指数：上证 / 深成指 / 创业板指 / 科创50 / 北证50
-INDEX_CODES = ["999999.SH", "399001.SZ", "399006.SZ", "000688.SH", "899050.BJ"]
+# 指数：上证 / 深成指 / 创业板指 / 科创50 / 科创综指 / 北证50
+INDEX_CODES = [
+    "999999.SH",
+    "399001.SZ",
+    "399006.SZ",
+    "000688.SH",
+    "000680.SH",  # 科创综指：仅展示，不进四指数评分
+    "899050.BJ",
+]
 
 # 880 系列：全市场成交额 / 涨家数 / 涨跌停 / 细分指数
 BREADTH_880_CODES = ["880001.SH", "880005.SH", "880006.SH", "880390.SH", "880863.SH"]

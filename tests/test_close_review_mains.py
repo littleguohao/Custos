@@ -133,7 +133,7 @@ class TestFinalCloseReviewInputContract:
 
     def test_sections_7_to_9_removed_and_section_4_replaced(self, fcr_env, monkeypatch):
         """v0.136：§7 纪律偏差 / §8 数据时效 / §9 数据来源三节整删（审计块在报告头部）；
-        §4 整节替换为「板块题材涨跌幅榜与市场温度」（客观事实，非主线判定）。"""
+        §4 整节替换为「板块题材涨跌幅榜」（客观事实，非主线判定）。"""
         _run_fcr(monkeypatch)
         body = (
             fcr_env
@@ -142,7 +142,7 @@ class TestFinalCloseReviewInputContract:
             / DAY
             / f"{DAY}_1700_final_review.md"
         ).read_text(encoding="utf-8")
-        assert "## 4. 板块题材涨跌幅榜与市场温度" in body
+        assert "## 4. 板块题材涨跌幅榜" in body
         for gone in (
             "## 7.",
             "## 8.",
@@ -153,6 +153,29 @@ class TestFinalCloseReviewInputContract:
             "判定口径待重设计",
         ):
             assert gone not in body, gone
+
+    def test_v0613_trade_review_replaces_plan_and_next_day_sections(
+        self, fcr_env, monkeypatch
+    ):
+        _run_fcr(monkeypatch)
+        body = (
+            fcr_env
+            / "artifacts/reports"
+            / "daily"
+            / DAY
+            / f"{DAY}_1700_final_review.md"
+        ).read_text(encoding="utf-8")
+        assert "## 1. 当日交易记录 review" in body
+        assert "今日计划与实际执行" not in body
+        assert "今日计划、14:45建议与实际执行" not in body
+        assert "### 今日纪律检查" not in body
+        assert "## 6. 下一交易日条件化交易计划" not in body
+        payload = json.loads(
+            (fcr_env / "data" / "review" / f"{DAY}_final_review.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        assert "next_day_plan" in payload, "正文删除不得删掉机器接口预案"
 
     def test_json_artifact_is_valid_json(self, fcr_env, monkeypatch):
         """产物必须是合法 JSON（NaN/Infinity 都不是）—— 下游要能解析。"""
