@@ -58,7 +58,7 @@ def main() -> None:
     ap.add_argument(
         "--src",
         required=True,
-        help="path to xlsx file, e.g. C:/Users/gh/Downloads/交易记录3.xlsx",
+        help="path to xlsx file, e.g. path/to/交易记录.xlsx",
     )
     args = ap.parse_args()
     src = Path(args.src)

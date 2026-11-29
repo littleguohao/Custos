@@ -47,14 +47,15 @@ CRED_PATH = (
     BASE_DIR / "feishu_cred.json"
 )  # 本地凭据（2026-10-24：openclaw 通道下线后改从这里读）
 
-REPO = Path(r"C:\Users\gh\.openclaw-tdxclaw\workspace\strategy_team")
+REPO = Path(__file__).resolve().parents[2]
 CONFIRM_PATH = REPO / "data" / "trades" / "position_confirmations.json"
 OPENCLAW_CFG = Path(
-    os.environ.get("OPENCLAW_CONFIG") or r"C:\Users\gh\.openclaw-tdxclaw\openclaw.json"
+    os.environ.get("OPENCLAW_CONFIG")
+    or str(Path.home() / ".openclaw-tdxclaw" / "openclaw.json")
 )
-DEFAULT_CHAT_ID = (
-    "oc_3806ae837d66587a23d9061dbfb5a59c"  # 与 owner 的单聊（2026-10-23 联调实测）
-)
+# 既有运行沿用本地 bridge_state.json 中的 chat_id；首次初始化必须显式配置，
+# 不把个人聊天标识写进公开仓库。
+DEFAULT_CHAT_ID = os.environ.get("FEISHU_CHAT_ID", "").strip()
 
 TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
 MESSAGES_URL = "https://open.feishu.cn/open-apis/im/v1/messages"
@@ -262,7 +263,9 @@ def _handle_file(token: str, day: str, m: dict) -> str:
 def _load_state() -> dict:
     if STATE_PATH.exists():
         return json.loads(STATE_PATH.read_text(encoding="utf-8"))
-    # 首轮：游标置为当前（不回放历史消息），chat_id 用联调实测值
+    if not DEFAULT_CHAT_ID:
+        raise RuntimeError("首次初始化入站桥需要显式设置 FEISHU_CHAT_ID")
+    # 首轮：游标置为当前（不回放历史消息）；后续 chat_id 只读本地状态文件。
     now_ms = str(int(datetime.now(CST).timestamp() * 1000))
     return {"chat_id": DEFAULT_CHAT_ID, "last_seen_ms": now_ms, "seen_ids": []}
 

@@ -1,6 +1,6 @@
-# strategy_team
+# Custos Strategy Team
 
-确定性脚本驱动的 A 股交易策略系统：择时、选股、持仓研判、卖出风控、总控决策、复盘。
+Custos 是一套以风控为先的 A 股策略研究与交易辅助系统。确定性 Python 管线负责数据采集、因子计算、择时选股、持仓诊断和复盘；LLM 仅用于消息分析与研究，不参与实盘交易决策。项目强调规则可复现、过程可审计、敏感数据留在本地。
 
 **核心原则：数据采集和因子计算全部由 Python 脚本完成，LLM 参与数据和消息分析、市场信息判断、因子研究。**
 
@@ -61,7 +61,7 @@ LLM 不进 live 交易决策与执行链路——live 保持纯脚本（研究�
 
 本文件只保留思想框架；一切操作细节的去处：
 
-- **运行与调度**（交易日五时点 cron、手动执行、报告体系）：
+- **运行与调度**（交易日四时点 cron、手动执行、报告体系）：
   [`governance/contracts/MASTER_WORKFLOW.md`](governance/contracts/MASTER_WORKFLOW.md)
 - **运行门控**（改任何判定前先读）：[`contracts/RUNTIME_GATE.md`](governance/contracts/RUNTIME_GATE.md)
 - **策略规则**：[`governance/strategy/`](governance/strategy/)
@@ -74,3 +74,11 @@ LLM 不进 live 交易决策与执行链路——live 保持纯脚本（研究�
 - **开发操作**：环境用 uv（`uv sync`），测试 `uv run pytest -q`，
   静态检查 `scripts/audit.sh` / `scripts/audit.ps1`，代码风格 `ruff format`——
   细节见各脚本自身与 `pyproject.toml`
+
+## 数据与隐私边界
+
+本仓库只公开代码、合成测试数据和治理文档。真实持仓、成交台账、账户权益、个人或聊天标识、访问令牌、本机私有配置及每日报告不得提交，由 `.gitignore` 与仓库卫生测试共同约束。首次配置入站桥时通过 `FEISHU_CHAT_ID` 指定聊天，后续只读本地 `bridge_state.json`，个人聊天 ID 不写入代码。若历史中出现真实凭据，应先吊销或轮换，再清理历史；仅删除当前文件并不足以消除暴露。
+
+## License
+
+代码与公开文档采用 [MIT License](LICENSE)。MIT 不延伸至上述私有数据、第三方行情或数据内容及其原始知识产权；使用各类数据源时须遵守其对应条款。

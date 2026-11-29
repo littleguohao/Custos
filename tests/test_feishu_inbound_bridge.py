@@ -36,6 +36,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(bridge, "STATE_PATH", tmp_path / "bridge_state.json")
     monkeypatch.setattr(bridge, "INBOX_PATH", tmp_path / "inbox.jsonl")
     monkeypatch.setattr(bridge, "REPO", tmp_path)
+    monkeypatch.setattr(bridge, "DEFAULT_CHAT_ID", "oc_test")
     monkeypatch.setattr(
         bridge, "CONFIRM_PATH", tmp_path / "position_confirmations.json"
     )
@@ -268,3 +269,27 @@ def test_stdout_json_accepts_pretty_printed_audit():
     )
 
     assert bridge._stdout_json(result, "投资账本入库")["appended_rows"] == 25
+
+
+def test_source_has_no_personal_chat_id():
+    import re
+
+    source = (ROOT / "scripts" / "automation" / "feishu_inbound_bridge.py").read_text(
+        encoding="utf-8"
+    )
+    assert re.search(r"oc_[a-f0-9]{32}", source) is None
+
+
+def test_first_state_requires_explicit_chat_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(bridge, "STATE_PATH", tmp_path / "missing.json")
+    monkeypatch.setattr(bridge, "DEFAULT_CHAT_ID", "")
+    with pytest.raises(RuntimeError, match="FEISHU_CHAT_ID"):
+        bridge._load_state()
+
+
+def test_first_state_uses_explicit_chat_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(bridge, "STATE_PATH", tmp_path / "missing.json")
+    monkeypatch.setattr(bridge, "DEFAULT_CHAT_ID", "oc_test")
+    state = bridge._load_state()
+    assert state["chat_id"] == "oc_test"
+    assert state["seen_ids"] == []

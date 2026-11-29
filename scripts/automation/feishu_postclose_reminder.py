@@ -19,9 +19,10 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-REPO = Path(r"C:\Users\gh\.openclaw-tdxclaw\workspace\strategy_team")
+REPO = Path(__file__).resolve().parents[2]
 OPENCLAW_CFG = Path(
-    os.environ.get("OPENCLAW_CONFIG") or r"C:\Users\gh\.openclaw-tdxclaw\openclaw.json"
+    os.environ.get("OPENCLAW_CONFIG")
+    or str(Path.home() / ".openclaw-tdxclaw" / "openclaw.json")
 )
 BRIDGE_CRED = Path(
     r"E:\KimiData\daimon-share\daimon\agents\main\blueprint\automations"

@@ -91,3 +91,17 @@ data/zge_kb/**
 
 # 台账每日首写自动快照（append-only 台账的本地保命备份，不入库）
 *.bak_*
+
+# 本地凭据、个人聊天状态与下载内容（任意目录均不得入库）
+**/.env
+**/.env.local
+**/.env.*.local
+**/*oauth*.local.json
+**/openclaw.json
+**/feishu_cred.json
+**/bridge_state.json
+**/inbox.jsonl
+**/inbox_files/
+**/*.pem
+**/*.p12
+**/*.pfx

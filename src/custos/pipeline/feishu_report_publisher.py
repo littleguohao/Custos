@@ -36,7 +36,7 @@ TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/intern
 FILES_URL = "https://open.feishu.cn/open-apis/im/v1/files"
 MESSAGES_URL = "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=open_id"
 
-DEFAULT_OPENCLAW_CONFIG = r"C:\Users\gh\.openclaw-tdxclaw\openclaw.json"
+DEFAULT_OPENCLAW_CONFIG = str(Path.home() / ".openclaw-tdxclaw" / "openclaw.json")
 
 HTTP_TIMEOUT = 15
 TRUNCATE_MARKER = "\n...(完整报告见附件)"
