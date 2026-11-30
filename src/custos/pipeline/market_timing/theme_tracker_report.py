@@ -27,7 +27,6 @@ import argparse
 import json
 import math
 import sys
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -39,6 +38,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 from custos.core.paths import (  # noqa: E402
+    read_json_or,
     HOLDINGS_DIR,
     SECTORS_DIR,
 )
@@ -51,10 +51,9 @@ SECTOR_DIR = SECTORS_DIR
 from custos.pipeline.market_timing import technical_monitor as tm  # noqa: E402
 
 
-def load_json(path: Path, default: Any = None) -> Any:
-    if not path.exists():
-        return default
-    return json.loads(path.read_text(encoding="utf-8"))
+load_json = (
+    read_json_or  # v0.622 读 JSON 唯一实现；🔄 原实现文件损坏时抛异常，现返回 default
+)
 
 
 def latest_holding_summary(date: str) -> list[dict[str, Any]]:
@@ -404,7 +403,7 @@ def _fit_pool_sectors(
         s
         for s in (sector_map.get("sectors") or [])
         if s.get("category") in ("concept", "sub_industry")
-        and code6 in {str(x).split(".")[0] for x in s.get("stocks") or []}
+        and code6 in {bare_code(x) for x in s.get("stocks") or []}
     ]
     if industry_sector is not None and all(
         str(s.get("code")) != industry_sector["code"] for s in pool

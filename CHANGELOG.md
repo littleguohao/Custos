@@ -629,6 +629,8 @@
 | 2026-11-30 | v0.619 | 持仓只看 BBI / 均线（owner）：持仓状态机删 N 型 L1 破位（P0）、L2 回踩失守（P1）、下降 N 确认（P0）；technical_monitor.analyze 不再输出 N 结构，收盘复盘持仓表「BBI/N型」列改为「BBI」；删 b1_structure.check_n_structure / check_descending_n_structure、N_STALE_BREACH_BARS 与 calib_probe n_structure 模块。b1_structure v10、technical_monitor v6 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.620 | 重复实现合并（owner）：S 形态的 J<13、振幅 ≤7 改读 b1_thresholds（B1_* 覆盖从此一起生效，默认输出逐位不变）；持仓板块映射、在线行情的北交所判断改调 market_of（全部本地代码核对：只有 880 / 881 板块指数不同，两处结果不变）；周报交易日改走 runtime_guards.trading_day_status（人工覆盖、通达信缓存生效；官方休市区间缺键容错移入统一实现） | owner 2026-11-30 | — |
 | 2026-11-30 | v0.621 | 写法重复合并（owner，输出不变）：indicators 加 ma / candle_body / body_pct / upper_shadow / cross_up / cross_down，pct_change 加 digits=None / default，18 个因子与持仓趋势改调（新旧代码 190 根对拍逐位一致，--refactor）；strip_suffix、read_json_or、台账每日快照、JSONL 合并写、TDX 重连重试、账本数值校验、周月报成交切分各收成一份；指标包版本 3 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.622 | 统一四处（owner）：周报、主题追踪 load_json 改 read_json_or（主题追踪读到损坏文件不再抛错）；最后 5 处日涨跌幅改 pct_change（启动长阳 2,017,606 根 0 翻转）；周线 180 突破、资金占比穿越改 cross_up / cross_down（cross 支持阈值）。周线 180 判法变为「前周 ≤ 线、当周 > 线」，216,446 周线根 1 根翻转，qn_weekly180_setup v2 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.622 | 代码规范化统一：bare_code 改为去空白、转大写、切后缀（并入 strip_suffix）；新增 code6_of（再去 SH/SZ/BJ 前缀、纯数字补 6 位、空值为空串），17 个文件的手写 split / zfill / [-6:] 全部改调，全部本地 9,452 个代码 × 5 种写法核对一致；钉测：code_utils 外 split('.')[0] / zfill(6) 与内联上穿下穿为 0 | owner 2026-11-30 | — |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

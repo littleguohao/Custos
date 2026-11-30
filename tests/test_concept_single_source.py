@@ -50,7 +50,8 @@ REGISTRY = {
     "上影线": ("core/indicators.py", "upper_shadow"),
     "上穿（金叉）": ("core/indicators.py", "cross_up"),
     "下穿（死叉）": ("core/indicators.py", "cross_down"),
-    "去后缀大写裸码": ("core/code_utils.py", "strip_suffix"),
+    "去后缀裸码": ("core/code_utils.py", "bare_code"),
+    "6 位代码": ("core/code_utils.py", "code6_of"),
     "读 JSON（缺失 / 损坏 ⇒ 默认值）": ("core/paths.py", "read_json_or"),
     "append-only 台账每日快照": ("core/paths.py", "backup_ledger_daily"),
     "JSONL 去重合并写": ("core/paths.py", "merge_write_jsonl"),
@@ -73,7 +74,7 @@ NAME_PAT = re.compile(
     r"|candle_side|vol_ratio|vol_ma_prev|top_bear|price_limit|trend_state|big_bear|large_bear"
     r"|is_ashare_stock|is_bj|market_of|to_float|latest_tq_sector_map"
     r"|resolve_(numeric|capital|tech)_weights|page_done"
-    r"|backup_ledger|merge_write|reconnect|client_call|client_retry|strip_suffix|load_json"
+    r"|backup_ledger|merge_write|reconnect|client_call|client_retry|strip_suffix|code6|load_json"
     r"|cross_up|cross_down|golden|death_cross|candle_body|upper_shadow|trading_day",
     re.I,
 )
@@ -88,14 +89,6 @@ ALLOWED = {
         "pipeline/close_review/holdout_tracking.py",
         "_load_jsonl",
     ): "JSONL 读松（坏行跳过），与读单个 JSON 不是一回事",
-    (
-        "pipeline/close_review/weekly_review.py",
-        "load_json",
-    ): "⚠️ 口径差异未合并：解码错误会抛（read_json_or 返回默认值），留待 owner 定",
-    (
-        "pipeline/market_timing/theme_tracker_report.py",
-        "load_json",
-    ): "⚠️ 口径差异未合并：损坏文件会抛（read_json_or 返回默认值），留待 owner 定",
     (
         "pipeline/close_review/weekly_review.py",
         "next_trading_day",
@@ -128,11 +121,11 @@ ALLOWED = {
     (
         "datasource/local_tdx/local_tdx_data.py",
         "_strip_suffix",
-    ): "strip_suffix + zfill(6)",
+    ): "委托 code6_of（保留模块内名）",
     (
         "pipeline/screening/formula_screen.py",
         "_strip_suffix",
-    ): "strip_suffix + zfill(6)",
+    ): "委托 code6_of（保留模块内名）",
     (
         "core/factors/qn_kdj_neg_day.py",
         "_find_death_cross",
@@ -271,7 +264,7 @@ RAW_VR = re.compile(
 RAW_MA_MAX = 6  # .rolling(N).mean()（indicators.py 之外）：剩下的是量均线、典型价均线等非收盘 MA，只减不增（v0.621）
 RAW_MA = re.compile(r"\.rolling\(\s*\w+\s*\)\.mean\(\)")
 # 内联日涨跌幅 close[t] / close[t−1] − 1：剩下的没有「前收为 0」守卫（b1_dual_factor、b2 ×2、wave_type、hot_sectors），合并会改 0 前收时的行为；只减不增（v0.621）
-RAW_CHG_MAX = 5
+RAW_CHG_MAX = 0  # v0.622 owner「涨跌幅统一」：日涨跌幅全部走 indicators.pct_change
 RAW_CHG = re.compile(
     r"\b(close|c)\[(-1|\w+)\]\s*/\s*(close|c)\[(-2|\w+ - 1)\]\s*-\s*1\b"
 )
@@ -445,3 +438,56 @@ def test_shared_helpers_bitwise_semantics_v0621():
 
     c = pd.Series([1.0, 2, 3, 4])
     assert ma(c, 2).equals(c.rolling(2).mean())
+
+
+RAW_CODE = re.compile(
+    r"zfill\(\s*6\s*\)|\.split\(\s*[\"']\.[\"']\s*\)\s*\[\s*0\s*\]|\.str\.split\(\s*[\"']\.[\"']\s*\)\.str\[0\]"
+)
+RAW_CROSS = re.compile(
+    r"\[\s*(-\s*2|i\s*-\s*1)\s*\]\s*[<>]=?\s*\w+\s*\[\s*(-\s*2|i\s*-\s*1)\s*\]\s*and\s*\w+\s*\[\s*(-\s*1|i)\s*\]\s*[<>]"
+)
+
+
+def test_code_and_cross_single_writing_v0622():
+    """owner 2026-11-30「代码规范化写法统一」「上穿条件统一」：手写的 split(".")[0] / zfill(6) 与内联上穿 / 下穿在 code_utils / indicators 之外为 0。"""
+    skip = ("core/code_utils.py", "core/indicators.py")
+    assert _count_outside(RAW_CODE, skip) == 0, (
+        "代码规范化请调 code_utils.bare_code / code6_of"
+    )
+    assert _count_outside(RAW_CROSS, skip) == 0, (
+        "上穿 / 下穿请调 indicators.cross_up / cross_down"
+    )
+
+
+def test_code6_of_semantics_v0622():
+    from custos.core.code_utils import bare_code, code6_of
+
+    got = [
+        code6_of(x)
+        for x in (
+            "600000.SH",
+            "SH600000",
+            600000,
+            "1.0",
+            " 2158 ",
+            None,
+            float("nan"),
+            "",
+            "abc",
+        )
+    ]
+    assert got == ["600000", "600000", "600000", "000001", "002158", "", "", "", "ABC"]
+    assert bare_code(" 880431.sh") == "880431" and bare_code(None) == ""
+
+
+def test_cross_with_threshold_v0622():
+    import numpy as np
+
+    from custos.core.indicators import cross_down, cross_up
+
+    fr = np.array([0.4, 0.6, 0.5])
+    assert cross_up(fr, 0.5, 1) and not cross_up(fr, 0.5, 2) and cross_down(fr, 0.55, 2)
+    wc, m = np.array([9.0, 10.0]), np.array([10.0, 10.0])
+    assert not cross_up(
+        wc, m
+    )  # 前周 < 线、当周 = 线：v0.622 起不算上穿（🔄 原「当周 ≥ 线」算）

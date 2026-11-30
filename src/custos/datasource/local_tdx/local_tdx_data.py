@@ -41,7 +41,7 @@ from custos.core.paths import (
     snapshot_bar_violation,
 )  # noqa: E402
 from custos.core.code_utils import (
-    strip_suffix,
+    code6_of,
     ASHARE_STOCK_PREFIXES,
     SH_INDEX_BARE,
     market_of,
@@ -223,7 +223,7 @@ def normalize_code(code: str) -> str:
 
 def _strip_suffix(code: str) -> str:
     """Return pure 6-digit code without suffix."""
-    return strip_suffix(code).zfill(6)  # v0.621 去后缀唯一写法
+    return code6_of(code)  # v0.622 6 位代码唯一写法
 
 
 def _get_market_code(code: str) -> int:
@@ -885,7 +885,7 @@ def get_stock_name_map(pool_type: str = "5") -> dict[str, str]:
             continue
         if stocks is None or stocks.empty or "code" not in stocks.columns:
             continue
-        codes = stocks["code"].astype(str).str.split(".").str[0].str.zfill(6)
+        codes = stocks["code"].map(code6_of)  # v0.622 6 位代码唯一写法
         names = (
             stocks.get("name", pd.Series(dtype=str))
             .astype(str)

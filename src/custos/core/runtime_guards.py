@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
+from custos.core.code_utils import bare_code
 from custos.core.paths import CN_TZ, CONTRACTS_DIR, cn_now, DATA
 from custos.core.paths import read_json as load_json
 from custos.core.contracts import require
@@ -580,9 +581,9 @@ def _quote_gate_inputs(
     from custos.core.code_utils import is_a_share_position  # noqa: PLC0415
 
     a_positions = [x for x in positions if is_a_share_position(x)]
-    position_codes = {str(x.get("代码", "")).split(".")[0] for x in a_positions}
+    position_codes = {bare_code(x.get("代码", "")) for x in a_positions}
     quote_codes = {
-        str(x.get("code", "")).split(".")[0]
+        bare_code(x.get("code", ""))
         for x in quotes
         if x.get("date") == day and x.get("price") is not None
     }
@@ -593,7 +594,7 @@ def _quote_gate_inputs(
     # 先跑几个交易日校准,README 记着 2026-07-30 悄悄收紧硬闸导致盘后复盘失败的教训。
     unverified = sorted(
         {
-            str(x.get("code", "")).split(".")[0]
+            bare_code(x.get("code", ""))
             for x in quotes
             if x.get("date") == day and x.get("date_verified") is False
         }

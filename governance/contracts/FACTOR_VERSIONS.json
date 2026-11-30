@@ -36,12 +36,17 @@
     },
     "b1_dual_factor": {
       "version": 1,
-      "source_digest": "d1bd19eea71ba3839409",
+      "source_digest": "eb2cf295e58a23d91338",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
@@ -164,7 +169,7 @@
     },
     "b2_surge_factor": {
       "version": 1,
-      "source_digest": "92298940153f09baada9",
+      "source_digest": "f3d5df70ca11b5ac9b76",
       "history": [
         {
           "version": 1,
@@ -180,6 +185,11 @@
           "version": 1,
           "date": "2026-11-30",
           "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
@@ -330,12 +340,17 @@
     },
     "fundamentals": {
       "version": 1,
-      "source_digest": "70ac16b545742da88ff0",
+      "source_digest": "1b0445f6a3652ca92aff",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
@@ -461,7 +476,7 @@
     },
     "main_rally_factor": {
       "version": 1,
-      "source_digest": "57c3b0721ef61e7a5b3c",
+      "source_digest": "6cd73efc2d75cba00a70",
       "history": [
         {
           "version": 1,
@@ -472,6 +487,11 @@
           "version": 1,
           "date": "2026-11-10",
           "refactor": "v0.505 三条件改按「序列+下标」判定、新增 main_rally_series/_arr 预计算通道（研究提速）；判定逻辑同一组函数，逐前缀等价钉测，语义不变"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
@@ -696,8 +716,8 @@
       ]
     },
     "qn_weekly180_setup": {
-      "version": 1,
-      "source_digest": "1155876d0bdd18f7b68f",
+      "version": 2,
+      "source_digest": "3e15c2a630724ec6ca72",
       "history": [
         {
           "version": 1,
@@ -708,6 +728,11 @@
           "version": 1,
           "date": "2026-11-30",
           "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "change": "周线 180 均线突破改用 indicators.cross_up（前周 ≤ 线、当周 > 线；原「前周 < 线、当周 ≥ 线」），owner 2026-11-30「上穿条件统一」；挖掘段 216,446 周线根 1 根翻转"
         }
       ]
     },
@@ -818,18 +843,23 @@
     },
     "sector_mainstream": {
       "version": 1,
-      "source_digest": "b20ee25b26db7f0014e1",
+      "source_digest": "53f8b73393f0dbc8c4c2",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
     "sector_phase": {
       "version": 2,
-      "source_digest": "12c154397c23a34b0c1b",
+      "source_digest": "a555c33a4720b557c3e6",
       "history": [
         {
           "version": 1,
@@ -840,6 +870,11 @@
           "version": 2,
           "date": "2026-11-25",
           "change": "价格高低点改用 MACD 平台点、MACD 背离统一走 macd_divergence_v2_arrays；删分型摆点与旧背离 / 旧 ①② 实现（owner 2026-11-25）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },
@@ -881,7 +916,7 @@
     },
     "wave_type": {
       "version": 5,
-      "source_digest": "ee65791836f8977edd2c",
+      "source_digest": "c0ce83d0df9b1934f0f0",
       "history": [
         {
           "version": 1,
@@ -912,6 +947,11 @@
           "version": 5,
           "date": "2026-11-26",
           "change": "二次启动窗口回到近 60 根（owner 2026-11-26），不随平台点段左界伸缩"
+        },
+        {
+          "version": 5,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
         }
       ]
     },

@@ -30,7 +30,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.paths import DATA, SCREEN_FORMULA_REGISTRY_FILE  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
-from custos.core.code_utils import bare_code, is_ashare_stock, market_of, strip_suffix  # noqa: E402
+from custos.core.code_utils import bare_code, code6_of, is_ashare_stock, market_of  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # noqa: E402
 from custos.datasource.local_tdx.tq_sector import is_tdxw_running  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
@@ -60,7 +60,7 @@ def load_registry(path: Optional[Path] = None) -> dict:
 
 
 def _strip_suffix(code: str) -> str:
-    return strip_suffix(code).zfill(6)  # v0.621 去后缀唯一写法
+    return code6_of(code)  # v0.622 6 位代码唯一写法
 
 
 def _is_bj(code: str) -> bool:

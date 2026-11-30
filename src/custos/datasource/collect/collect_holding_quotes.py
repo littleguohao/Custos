@@ -41,7 +41,7 @@ from custos.core.net_retry import call_with_reconnect  # noqa: E402
 from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR, TRADES_DIR  # noqa: E402
 from custos.core.indicators import pct_change
 from custos.core.code_utils import norm_code, fnum as _fnum  # noqa: E402
-from custos.core.code_utils import market_of, is_a_share_position  # noqa: E402
+from custos.core.code_utils import code6_of, market_of, is_a_share_position  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # noqa: E402
 from custos.datasource.collect import online_quotes  # noqa: E402
@@ -580,7 +580,7 @@ def main(argv=None) -> int:
 
     holding_quotes = []
     for h in holdings:
-        code = str(h.get("代码", h.get("code", ""))).zfill(6)
+        code = code6_of(h.get("代码", h.get("code", "")))
         name = h.get("名称", h.get("name", ""))
         # 非 A 股持仓（如港股 02158）跳过 A 股取价链路：裸码会被 market_of
         # 误判为深市个股（深市 002158 是汉钟精机），取到张冠李戴的价格。

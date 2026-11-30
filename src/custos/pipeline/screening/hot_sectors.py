@@ -16,6 +16,8 @@ from __future__ import annotations
 import sys
 from typing import Any, Callable, Optional
 
+from custos.core.indicators import pct_change  # v0.622 涨跌幅唯一写法
+
 WINDOW = 10
 TOP_N = 10
 MIN_MEMBERS = 5
@@ -76,7 +78,7 @@ def _load_daily(codes: list[str], n: int) -> dict[str, dict[str, float]]:
         c = df["close"].astype(float).to_numpy()
         ds = [str(x)[:10] for x in df["date"]]
         out[code] = {
-            ds[k]: (c[k] / c[k - 1] - 1) * 100
+            ds[k]: pct_change(c[k], c[k - 1], digits=None)
             for k in range(1, len(ds))
             if c[k - 1] > 0
         }

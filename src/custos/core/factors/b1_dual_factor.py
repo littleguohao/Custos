@@ -34,7 +34,11 @@ import pandas as pd
 # 原先的 screening/market_timing 两项已于 2026-08-08 删除：本模块只依赖
 # src 根与同目录（s_shape / platform_pullback，扁平 import 惯例见 factors/__init__.py）。
 
-from custos.core.indicators import dks_series as _dks_series, qsx_series as _qsx_series  # noqa: E402
+from custos.core.indicators import (
+    dks_series as _dks_series,
+    pct_change,
+    qsx_series as _qsx_series,
+)  # noqa: E402
 from custos.core.b1_thresholds import J_LOW_THRESHOLD  # noqa: E402  L0 唯一来源；见下方常量区注释
 
 from custos.core.factors.s_shape import (
@@ -106,7 +110,9 @@ def detect_launch_segment(
         prev_ma20 = float(vol[t - 20 : t].mean())
         if not prev_ma20 or not close[t - 1]:
             continue
-        gain = (close[t] / close[t - 1] - 1) * 100
+        gain = pct_change(
+            close[t], close[t - 1], digits=None
+        )  # v0.622 涨跌幅唯一写法（上方已守卫前收）
         vr = vol[t] / prev_ma20
         if gain >= LAUNCH_GAIN_PCT and vr >= LAUNCH_VOL_MULT:
             if best is None or vr > best["vol_ratio"]:

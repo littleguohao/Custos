@@ -35,6 +35,7 @@ FACTOR: dict[str, Any] = {
 }
 
 
+from custos.core.code_utils import bare_code  # noqa: E402  v0.622 去后缀唯一写法
 from custos.core.paths import MARKET_DIR  # noqa: E402
 
 EXCLUDE_TDX_TYPES = {
@@ -68,7 +69,7 @@ def invert_members(
     code2secs: dict[str, list[str]] = {}
     for sec, codes in members.items():
         if exclude_types and name_map:
-            t = name_map.get(str(sec).split(".")[0], {}).get("tdx_type")
+            t = name_map.get(bare_code(sec), {}).get("tdx_type")
             if t in EXCLUDE_TDX_TYPES:
                 continue
         for cc in codes:
@@ -93,7 +94,7 @@ def sector_name(sec: str, name_map: Optional[dict] = None) -> str:
             name_map = tq_sector.load_sector_names()
         except Exception:  # noqa: BLE001
             name_map = {}
-    return name_map.get(str(sec).split(".")[0], {}).get("name", sec)
+    return name_map.get(bare_code(sec), {}).get("name", sec)
 
 
 def _tagged_trades(

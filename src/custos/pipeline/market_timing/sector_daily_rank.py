@@ -27,7 +27,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from custos.core.code_utils import price_limit_pct, strip_suffix
+from custos.core.code_utils import bare_code, price_limit_pct
 from custos.core.factors.sector_mainstream import invert_members
 from custos.core.paths import (
     MARKET_DIR,
@@ -183,7 +183,7 @@ def discover_universe(index_dir: Path, name_map: dict, include_types) -> list:
     types = set(include_types)
     out = []
     for p in Path(index_dir).glob("*.csv"):
-        code = p.name.split(".")[0]
+        code = bare_code(p.name)  # 文件名 880431.csv → 880431
         if str((name_map.get(code) or {}).get("tdx_type") or "") in types:
             out.append(code)
     return sorted(set(out))
@@ -411,7 +411,7 @@ def normalize_member_keys(members: dict) -> dict:
     涨跌停家数恒 0（2026-09-04 榜一猪肉 +6.01% limit_up_count=0 即此 bug）。
     """
     return {
-        strip_suffix(k): v for k, v in (members or {}).items()
+        bare_code(k): v for k, v in (members or {}).items()
     }  # v0.621 去后缀唯一写法
 
 

@@ -31,7 +31,7 @@ from __future__ import annotations
 from typing import Any
 import numpy as np
 import pandas as pd
-from custos.core.indicators import cci, rsi  # noqa: E402  指标唯一实现
+from custos.core.indicators import cci, cross_down, cross_up, rsi  # noqa: E402  指标唯一实现
 
 # 原先的 screening/market_timing 两项已于 2026-08-08 删除：本模块只依赖
 # src 根与同目录（`from rsi_state import rsi`，扁平 import 惯例见 factors/__init__.py）。
@@ -89,8 +89,12 @@ def _flow_cross_state(
     if cur_f != cur_f or prev_f != prev_f:
         return None
     cur_f, prev_f = float(cur_f), float(prev_f)
-    cross_below = bool(prev_f >= flow_threshold > cur_f)  # 主升跌破（源码口径）
-    cross_above = bool(prev_f <= flow_threshold < cur_f)  # 主升突破（文字口径）
+    cross_below = cross_down(
+        fr, flow_threshold, i
+    )  # 主升跌破（源码口径）；v0.622 下穿唯一写法
+    cross_above = cross_up(
+        fr, flow_threshold, i
+    )  # 主升突破（文字口径）；v0.622 上穿唯一写法
     flow_ok = {
         "below": cross_below,
         "above": cross_above,

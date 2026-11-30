@@ -29,7 +29,12 @@ import numpy as np
 import pandas as pd
 
 from custos.core.factors._util import resample_ready
-from custos.core.indicators import ma as _ma, macd_series, resample
+from custos.core.indicators import (
+    cross_up as _cross_up,
+    ma as _ma,
+    macd_series,
+    resample,
+)
 
 FACTOR: dict[str, Any] = {
     "id": "qn_weekly180_setup",
@@ -83,8 +88,8 @@ def _legs(close, vol, ma180, dv: float, ev: float) -> tuple[dict[str, Any], int]
         "vol_max_in_suspension": round(susp_vol_max, 1),
         "vol_ma_all": round(vol_ma, 1),
     }
-    # 腿③ 突破：前周收 < 线、当周收 ≥ 线，且当周量 ≥ 前周 ×QN_BREAK_SURGE
-    cross_up = bool(close[-2] < ma180[-2] and close[-1] >= ma180[-1])
+    # 腿③ 突破：周收上穿 180 周线（v0.622 统一为 indicators.cross_up：前周 ≤ 线、当周 > 线；🔄 原「前周 < 线、当周 ≥ 线」），且当周量 ≥ 前周 ×QN_BREAK_SURGE
+    cross_up = _cross_up(close, ma180)
     surge = bool(vol[-2] and vol[-1] >= vol[-2] * QN_BREAK_SURGE)
     leg_break = {
         "hit": bool(cross_up and surge),

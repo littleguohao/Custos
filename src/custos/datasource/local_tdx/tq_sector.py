@@ -33,7 +33,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-from custos.core.code_utils import strip_suffix  # noqa: E402
+from custos.core.code_utils import bare_code  # noqa: E402
 from custos.core.paths import SECTORS_DIR, TDX_PYPLUGINS, TDX_ROOT  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 
@@ -104,7 +104,7 @@ def is_tdxw_running() -> bool:
     return "TdxW.exe" in proc.stdout
 
 
-_strip_suffix = strip_suffix  # v0.621 去后缀唯一写法（code_utils）
+_strip_suffix = bare_code  # v0.622 去后缀唯一写法（code_utils.bare_code）
 
 
 def load_sector_names(path: Optional[Path] = None) -> dict:

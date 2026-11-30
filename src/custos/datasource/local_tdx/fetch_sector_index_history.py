@@ -18,7 +18,7 @@ from typing import Any
 
 
 from custos.datasource.local_tdx import tq_sector  # noqa: E402  复用其 TdxW 探测 + tqcenter 惰性导入
-from custos.core.code_utils import strip_suffix  # noqa: E402
+from custos.core.code_utils import bare_code, code6_of  # noqa: E402
 from custos.core.paths import MARKET_DIR, TDX_ROOT  # noqa: E402
 
 # TQ 的周期串是 "1d"(探针 governance/data/TDX_LOCAL_INTERFACES.md「周期串是 1d」:缺省或写错报
@@ -42,9 +42,7 @@ def _suffixed(code: str) -> str:
     return c if "." in c else f"{c}.SH"
 
 
-_bare = (
-    strip_suffix  # 裸码归一(880431.SH → 880431)；v0.621 去后缀唯一写法（code_utils）
-)
+_bare = bare_code  # 裸码归一(880431.SH → 880431)；v0.622 去后缀唯一写法
 
 
 def build_universe(tq_codes: list, name_map: dict) -> list:
@@ -129,9 +127,9 @@ def _payload_to_df(obj: Any, pd: Any) -> Any:
 
 def _pick_close_col(cols: list, code: str) -> Any:
     """收盘价列:优先代码列(带/不带市场后缀),其次 close 字段,单列时兜底;多列皆不匹配 → None。"""
-    c6 = str(code).split(".")[0]
+    c6 = bare_code(code)
     return next(
-        (c for c in cols if c == str(code) or c.split(".")[0] == c6),
+        (c for c in cols if c == str(code) or bare_code(c) == c6),
         next(
             (c for c in cols if c.lower() == "close"),
             cols[0] if len(cols) == 1 else None,
@@ -439,7 +437,7 @@ def _fetch_members(tq, code: str, members: dict, local: dict | None = None) -> N
     except Exception as mexc:  # noqa: BLE001
         print(f"[WARN] members {key}: {mexc}", file=sys.stderr)
         return
-    stocks = [str(x).split(".")[0][-6:].zfill(6) for x in mem]
+    stocks = [code6_of(x) for x in mem]  # v0.622 6 位代码唯一写法
     if not stocks and local:
         stocks = list(local.get(_bare(code)) or [])
     members[key] = stocks

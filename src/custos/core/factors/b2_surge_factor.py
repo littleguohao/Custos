@@ -47,6 +47,7 @@ from custos.core.indicators import (  # noqa: E402
     candle_body,
     j_series as _j_canonical,
     ma as _ma,
+    pct_change,
     upper_shadow,
 )
 from custos.core.b1_thresholds import J_LOW_THRESHOLD  # noqa: E402  L0 唯一来源；见 B2_J_LOW 注释
@@ -142,7 +143,7 @@ def _prior_b1(j, t: int, b1_within: int):
 
 def _b2_core_conditions(close, vol, j, t: int):
     """② 涨幅 > 4% / ③ 比前一交易日放量 / ④ J < 55。"""
-    gain = float((close[t] / close[t - 1] - 1) * 100)
+    gain = float(pct_change(close[t], close[t - 1], digits=None))
     gain_ok = bool(gain > B2_GAIN_PCT)
     vol_up = bool(vol[t] > vol[t - 1])
     j_now = float(j[t]) if j[t] == j[t] else None
@@ -256,7 +257,7 @@ def detect_bottom_surge(
             if not prev_ma20 or not close[t - 1]:
                 continue
             vr = float(vol[t] / prev_ma20)
-            gain = float((close[t] / close[t - 1] - 1) * 100)
+            gain = float(pct_change(close[t], close[t - 1], digits=None))
             # ① 巨量点火 + 量随价升
             if not (vr >= SURGE_VOL_MULT and gain >= SURGE_GAIN_PCT):
                 continue

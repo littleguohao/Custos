@@ -105,14 +105,25 @@ def bare_code(code) -> str:
 
     2026-08-07 从 6 份逐字相同的私有 `bare()` 收敛而来
     （close_review 三份 + generate_risk_and_sectors + chief_decision_report + rss_filter）。
+    v0.622（owner 2026-11-30「代码规范化写法统一」）：并入 v0.621 的 ``strip_suffix``，统一为先去空白、转大写再切后缀
+    （``" 880431.sh"`` → ``"880431"``；数字代码结果不变）。
     """
-    return str(code or "").split(".")[0]
+    return str(code or "").strip().upper().split(".")[0]
 
 
-def strip_suffix(code) -> str:
-    """去后缀的大写裸码（v0.621 唯一写法）：``str(code).strip().upper().split(".")[0]``——``"880431.sh "`` → ``"880431"``。
-    与 ``bare_code`` 的区别：这里先 strip / upper、None 变 ``"NONE"``；``bare_code`` 原样切、None 变 ``""``。需要 6 位时调用方再 ``.zfill(6)``。"""
-    return str(code).strip().upper().split(".")[0]
+def code6_of(code) -> str:
+    """6 位 A 股代码（**全项目唯一写法**，v0.622）：去后缀（``bare_code``）、去 ``SH`` / ``SZ`` / ``BJ`` 前缀，纯数字且 ≤6 位才左补 0。
+
+    ``"600000.SH"`` / ``"SH600000"`` / ``600000`` / ``"1.0"`` → ``"600000"`` / ``"600000"`` / ``"600000"`` / ``"000001"``；
+    None / NaN / 空串 ⇒ ``""``；非数字原样返回（不再补成 ``"000ABC"``）。
+    🔄 取代各处手写的 ``str(x).split(".")[0].zfill(6)``、``[-6:].zfill(6)``、``pandas .str.split(".").str[0].str.zfill(6)``。
+    台账语义（去 ``.0``）仍用 ``clean_code``。"""
+    if code is None or (isinstance(code, float) and code != code):
+        return ""
+    s = bare_code(code)
+    if s[:2] in ("SH", "SZ", "BJ") and s[2:].isdigit():
+        s = s[2:]
+    return s.zfill(6) if s.isdigit() and len(s) <= 6 else s
 
 
 def is_index(code: str) -> bool:

@@ -66,6 +66,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from custos.core.code_utils import code6_of
 from custos.core.contracts import require
 from custos.core.paths import cn_now, write_json
 from custos.pipeline.close_review.weekly_review import fifo_pair, parse_ledger
@@ -230,7 +231,7 @@ def _closing_rows(
         return [], f"成交台账缺失：{ledger_path}"
     by_code: dict[str, list[dict]] = {}
     for c in fifo_pair(trades):
-        by_code.setdefault(str(c.get("code") or "").zfill(6), []).append(c)
+        by_code.setdefault(code6_of(c.get("code")), []).append(c)
     rows: list[tuple[float, str, str]] = []
     for code, crows in by_code.items():
         crows.sort(key=lambda c: c["sell_date"])
@@ -274,7 +275,7 @@ def _b1_flags(base: Path) -> dict[tuple[str, str], Optional[bool]]:
         for e in rep.get("episodes") or []:
             if e.get("instrument", "stock") != "stock":
                 continue
-            k = (str(e.get("code") or "").zfill(6), str(e.get("entry_date") or "")[:10])
+            k = (code6_of(e.get("code")), str(e.get("entry_date") or "")[:10])
             b = e.get("b1_entry")
             out[k] = b if isinstance(b, bool) else None
     return out

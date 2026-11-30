@@ -17,6 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
+from custos.core.code_utils import bare_code  # noqa: E402
 from custos.core.paths import BASE, HOLDINGS_DIR, TRADES_DIR  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
@@ -37,7 +38,7 @@ def clear_analysis_cache() -> None:
 
 
 def pos_to_row(p):
-    code = str(p.get("代码", "")).split(".")[0]
+    code = bare_code(p.get("代码", ""))
     return {
         "code": code,
         "name": p.get("名称", ""),
@@ -213,7 +214,7 @@ def build_summary(
     """按持仓列表构建技术面 summary 行（同一代码只算一次）。"""
     summary = []
     for it in items:
-        code = str(it["code"]).split(".")[0]
+        code = bare_code(it["code"])
         name = it.get("name", "")
         an = _analysis_for(code, name, date, use_subprocess)
         summary.append(_row_from_analysis(it, code, an))

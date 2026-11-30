@@ -58,7 +58,7 @@ for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(encoding="utf-8", errors="replace")
 
-from custos.core.code_utils import market_of  # noqa: E402
+from custos.core.code_utils import code6_of, market_of  # noqa: E402
 from custos.core.paths import DATA, cn_today  # noqa: E402
 
 CACHE = DATA / "market" / "stock_name_map.json"
@@ -136,7 +136,7 @@ def _secid(code6: str) -> str:
     表现为该票取不到名称、ST 状态未知）。这与审计 B11（881xxx 细分行业指数被判成北交所）
     是同一类错误——代码段规则散落多处必然漂移。
     """
-    c = str(code6).strip().split(".")[0].zfill(6)
+    c = code6_of(code6)
     return f"1.{c}" if market_of(c) == "SH" else f"0.{c}"
 
 
@@ -183,9 +183,7 @@ def fetch_names_for(codes, session=None, batch: int = EM_BATCH) -> dict[str, str
     只查传入的代码，请求数 = ceil(len(codes)/200)。返回里缺失的代码说明东财没有该
     标的（已退市/非 A 股），调用方据此判断覆盖率——**不要**把缺失当作"名称为空"。
     """
-    wanted = sorted(
-        {str(c).split(".")[0].zfill(6) for c in codes if str(c).split(".")[0].strip()}
-    )
+    wanted = sorted({code6_of(c) for c in codes if code6_of(c)})
     if not wanted:
         return {}
     s = session or _new_session()
@@ -535,9 +533,7 @@ def resolve_names_for(codes, session=None) -> tuple[dict[str, str], dict[str, An
 
     调用方**必须**消费 st_filter：ok 之外都意味着不能声称已排除 ST。
     """
-    wanted = sorted(
-        {str(c).split(".")[0].zfill(6) for c in codes if str(c).split(".")[0].strip()}
-    )
+    wanted = sorted({code6_of(c) for c in codes if code6_of(c)})
     diag: dict[str, Any] = {"requested": len(wanted)}
     if not wanted:
         diag.update(st_filter="ok", name_map_source="empty_request", name_map_size=0)
@@ -621,10 +617,7 @@ def _local_a_share_codes() -> set[str]:
     try:
         from custos.datasource.local_tdx import local_tdx_data
 
-        return {
-            str(c).split(".")[0].zfill(6)
-            for c in local_tdx_data.list_local_vipdoc_codes()
-        }
+        return {code6_of(c) for c in local_tdx_data.list_local_vipdoc_codes()}
     except Exception:  # noqa: BLE001
         return set()
 

@@ -29,7 +29,7 @@ import pandas as pd
 
 
 from custos.core.paths import HOLDINGS_DIR, TRADES_DIR  # noqa: E402
-from custos.core.code_utils import market_of, suffix  # noqa: E402
+from custos.core.code_utils import code6_of, market_of, suffix  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx.tq_sector import TQSectorSession  # noqa: E402
 
@@ -52,16 +52,9 @@ LOCAL_SOURCE = "local_block"
 NOT_COVERED_DIMS = ["概念", "风格", "指数", "地区"]
 
 
-def norm_code(x) -> str:
-    # Local semantics: 6-digit zero-padding only, no exchange suffix.
-    # Deliberately different from code_utils.norm_code (which appends
-    # .SH/.SZ/.BJ); see code_utils.norm_code docstring. Do not merge.
-    if pd.isna(x):
-        return ""
-    s = str(x).strip()
-    if s.endswith(".0"):
-        s = s[:-2]
-    return s.zfill(6) if s.isdigit() and len(s) <= 6 else s
+# 本模块的 norm_code = 6 位代码（不加交易所后缀，与 code_utils.norm_code 不同）；v0.622 起即 code6_of
+# （原「去末尾 .0、纯数字 ≤6 位才补 0」由 code6_of 覆盖：去后缀时 .0 一并切掉）
+norm_code = code6_of
 
 
 def init_tq() -> TQSectorSession:

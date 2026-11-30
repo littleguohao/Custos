@@ -139,7 +139,7 @@ from custos.core.paths import (
 from custos.pipeline.screening import signal_labels  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
 from custos.datasource.local_tdx import tq_sector as _tq_sector  # noqa: E402
-from custos.core.code_utils import is_ashare_stock, market_of  # noqa: E402
+from custos.core.code_utils import code6_of, is_ashare_stock, market_of  # noqa: E402
 from custos.core.factors import s_shape as s_shape_mod  # noqa: E402
 from custos.pipeline.screening import financials as financials_mod  # noqa: E402
 from custos.core.factors import sector_phase as sector_phase_mod  # noqa: E402
@@ -319,7 +319,7 @@ def load_risk_high_codes(date: str) -> set[str]:
     out = set()
     for x in data.get("stock_risks") or []:
         if str(x.get("priority", "")) == "高" and x.get("code"):
-            out.add(str(x["code"]).split(".")[0].zfill(6))
+            out.add(code6_of(x["code"]))
     return out
 
 
@@ -327,9 +327,9 @@ def load_holding_codes() -> set[str]:
     data = _load_json(TRADES_DIR / "current_positions.json", [])
     out = set()
     for x in data if isinstance(data, list) else []:
-        code = str(x.get("代码", "") or "").split(".")[0]
+        code = code6_of(x.get("代码"))
         if code.isdigit():
-            out.add(code.zfill(6))
+            out.add(code)
     return out
 
 
@@ -355,7 +355,7 @@ def build_stock_industry_map() -> dict[str, str]:
             if not name:
                 continue
             for raw in s.get("stocks") or []:
-                out.setdefault(str(raw).split(".")[0].zfill(6), name)
+                out.setdefault(code6_of(raw), name)
     except Exception:  # noqa: BLE001
         return {}
     return out
@@ -454,7 +454,7 @@ def _agg_stock_fund_flow(stock_ranks: list, cumulative_days: int) -> dict[str, d
     by_code: dict[str, dict] = {}
     for sr in stock_ranks:
         for s in sr:
-            c = str(s.get("code", "")).split(".")[0].zfill(6)
+            c = code6_of(s.get("code"))
             if not (c.isdigit() and len(c) == 6):
                 continue
             e = by_code.setdefault(
@@ -926,7 +926,7 @@ def _merge_hits(hits_data: dict) -> dict[str, dict]:
     for f in hits_data.get("formulas", []):
         for h in f.get("hits", []):
             raw_code = str(h.get("code", ""))
-            code6 = raw_code.split(".")[0].zfill(6)
+            code6 = code6_of(raw_code)
             if not (code6.isdigit() and len(code6) == 6):
                 continue
             market = str(h.get("market") or "").strip().upper()

@@ -68,6 +68,7 @@ from pathlib import Path
 
 
 from custos.core.paths import (  # noqa: E402
+    read_json_or,
     BASE,
     CALENDAR_RELPATH,
     REVIEW_WEEKLY_DIR,
@@ -124,13 +125,7 @@ def week_dates(week: dict) -> list[str]:
 # ---------------------------------------------------------------- 输入加载
 
 
-def load_json(path: Path, default):
-    if not path.exists():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return default
+load_json = read_json_or  # v0.622 读 JSON 唯一实现（缺失 / 损坏 ⇒ default）；保留模块名供调用点与测试 patch
 
 
 def parse_ledger(path: Path) -> list[dict] | None:

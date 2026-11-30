@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from custos.core.factors import b1_structure as _bs  # v0.591 上涨段唯一定位
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
-from custos.core.indicators import vol_ma_prev  # noqa: E402  量比唯一实现
+from custos.core.indicators import pct_change, vol_ma_prev  # noqa: E402  量比 / 涨跌幅唯一实现
 
 
 FACTOR: dict[str, Any] = {
@@ -106,7 +106,7 @@ def _start_bull_candle(close, vol, i_low: int, n: int) -> bool:
         if (
             base
             and close[t - 1] > 0
-            and close[t] / close[t - 1] - 1 >= WAVE_START_CANDLE_PCT / 100
+            and pct_change(close[t], close[t - 1], digits=None) >= WAVE_START_CANDLE_PCT
             and vol[t] >= base * WAVE_START_CANDLE_VOL
         ):
             return True

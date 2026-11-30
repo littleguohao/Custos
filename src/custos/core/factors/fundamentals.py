@@ -31,6 +31,8 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Any, Optional
 
+from custos.core.code_utils import code6_of  # v0.622 6 位代码唯一写法
+
 FACTOR: dict[str, Any] = {
     "id": "fundamentals",
     "name": "基本面（CZ 抄底三条件代理 + 品质档/三无标记）",
@@ -130,12 +132,10 @@ def _locate_row(fin_df, colmap: dict, code6: str):
     code_col = colmap.get("code")
     try:
         if code_col == "__index__":
-            idx = fin_df.index.astype(str).str.split(".").str[0].str.zfill(6)
+            idx = fin_df.index.map(code6_of)  # v0.622 6 位代码唯一写法
             sub = fin_df[idx.values == code6]
         elif code_col in getattr(fin_df, "columns", []):
-            sub = fin_df[
-                fin_df[code_col].astype(str).str.split(".").str[0].str.zfill(6) == code6
-            ]
+            sub = fin_df[fin_df[code_col].map(code6_of) == code6]
         else:
             return None, {"available": False, "reason": "code_col_missing"}
         if sub.empty:
@@ -226,7 +226,7 @@ def financial_factor(
         return {"available": False, "reason": "no_financials_or_colmap"}
     if any(colmap.get(f) is None for f in REQUIRED):
         return {"available": False, "reason": "required_cols_unmapped"}
-    code6 = str(code).split(".")[0].zfill(6)
+    code6 = code6_of(code)
     row, fail = _locate_row(fin_df, colmap, code6)
     if fail is not None:
         return fail

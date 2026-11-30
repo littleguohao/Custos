@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 
+from custos.core.code_utils import code6_of  # noqa: E402  6 位代码唯一写法
 from custos.core.indicators import macd_series as _macd_series  # noqa: E402  DIF/DEA 唯一实现
 
 FACTOR: dict[str, Any] = {
@@ -40,8 +41,7 @@ PHASE_LOOKBACK = 60  # 顶背离/三打回看窗口(交易日)
 
 def _norm6(code) -> str:
     """代码归一为 6 位数字:'600000'/'SH600000'/'600000.SH' → '600000'。"""
-    s = str(code)
-    return s[:6] if s[:6].isdigit() else s.split(".")[0][-6:].zfill(6)
+    return code6_of(code)  # v0.622 6 位代码唯一写法
 
 
 def _clean_close(close) -> "tuple[pd.Series, list[int]]":

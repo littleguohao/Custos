@@ -383,9 +383,9 @@ def _sector_rank_fallback(day: str, index_dir) -> dict | None:
     宇宙口径向 #26 采集器对齐（名称表可得时
     只收 行业(2)+概念(4)）；缓存无当日数据返回 None。"""
     name_map = _sector_name_map()
-    rows = []
+    rows: list[dict] = []
     for path in sorted(index_dir.glob("*.csv")):
-        code = path.name.split(".")[0]
+        code = bare(path.name)  # 文件名 880431.csv → 880431
         info = name_map.get(code) or {}
         if name_map and str(info.get("tdx_type") or "") not in {"2", "4"}:
             continue

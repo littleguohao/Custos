@@ -307,14 +307,21 @@ def upper_shadow(open_, high, close):
     return high - max(close, open_)
 
 
+def _cross_pair(b, i: int) -> tuple[Any, Any]:
+    return (b, b) if np.isscalar(b) else (b[i - 1], b[i])
+
+
 def cross_up(a, b, i: int = -1) -> bool:
-    """第 i 根 a 上穿 b（金叉，v0.621 唯一写法）：前一根 a ≤ b 且当根 a > b。a / b 为可位置索引的数组。"""
-    return bool(a[i - 1] <= b[i - 1] and a[i] > b[i])
+    """第 i 根 a 上穿 b（金叉 / 突破，v0.621 唯一写法）：前一根 a ≤ b 且当根 a > b。a 为可位置索引的数组，b 为数组或阈值。
+    v0.622（owner 2026-11-30「上穿条件统一」）：周线 180 均线突破、资金占比穿越阈值也走这里。"""
+    bp, bc = _cross_pair(b, i)
+    return bool(a[i - 1] <= bp and a[i] > bc)
 
 
 def cross_down(a, b, i: int = -1) -> bool:
-    """第 i 根 a 下穿 b（死叉，v0.621 唯一写法）：前一根 a ≥ b 且当根 a < b。"""
-    return bool(a[i - 1] >= b[i - 1] and a[i] < b[i])
+    """第 i 根 a 下穿 b（死叉 / 跌破，v0.621 唯一写法）：前一根 a ≥ b 且当根 a < b；b 为数组或阈值。"""
+    bp, bc = _cross_pair(b, i)
+    return bool(a[i - 1] >= bp and a[i] < bc)
 
 
 BIG_BEAR_DROP_PCT = 4.0  # 大阴线：跌幅 ≥ 4%，所有板块一样（owner 2026-11-30）
