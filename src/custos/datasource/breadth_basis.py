@@ -36,6 +36,7 @@ from pathlib import Path
 
 
 from custos.core.paths import MARKET_DIR  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 UNIVERSE_FILE = MARKET_DIR / "a_share_universe.json"
 ENV_KEY = "A_SHARE_TOTAL_STOCKS"
@@ -74,7 +75,7 @@ def resolve_total_stocks() -> tuple[int | None, str]:
         )
     try:
         if UNIVERSE_FILE.is_file():
-            data = json.loads(UNIVERSE_FILE.read_text(encoding="utf-8"))
+            data = read_json_strict(UNIVERSE_FILE)
             n = _sane((data or {}).get("total"))
             if n is not None:
                 return n, f"universe_file:{UNIVERSE_FILE.name}"

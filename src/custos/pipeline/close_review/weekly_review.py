@@ -85,6 +85,7 @@ from custos.pipeline.close_review.cooldowns import (  # noqa: E402
     format_cooldown_lines,
     stop_cooldowns,
 )
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # 规则阈值
 STOP_LOSS_PCT = -7.0  # b1 短线止损线：已实现亏损超过该值 = 止损偏慢
@@ -1862,9 +1863,7 @@ def main() -> None:
     json_path = WEEKLY_JSON_DIR / f"{stem}.json"
     md_path = md_dir / f"{stem}.md"
     json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(
-        json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(json_path, review)
     from custos.pipeline.close_review import trade_cf_section  # noqa: PLC0415
 
     cf = trade_cf_section.section(

@@ -633,6 +633,8 @@
 | 2026-11-30 | v0.622 | 代码规范化统一：bare_code 改为去空白、转大写、切后缀（并入 strip_suffix）；新增 code6_of（再去 SH/SZ/BJ 前缀、纯数字补 6 位、空值为空串），17 个文件的手写 split / zfill / [-6:] 全部改调，全部本地 9,452 个代码 × 5 种写法核对一致；钉测：code_utils 外 split('.')[0] / zfill(6) 与内联上穿下穿为 0 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.623 | 持仓删两条趋势信号（owner「持股依据一直是 BBI」）：b1_holding_state 的「下跌趋势 + 跌破 20 日箱体 → P0」「下跌趋势 → P1」、portfolio_review_report 回退判据的「下跌 + 破位区 → 止损」「下跌 → 减仓」「横盘上半区 → 持有」停用；走势 / 箱体只作展示。v0.19 引入时看均线，v0.589 起随走势改看 MACD 平台点。60 分钟 BBI / KDJ 提醒登记 TODO #134 | owner 2026-11-30 | TODO #134 |
 | 2026-11-30 | v0.624 | 重复逻辑再合并一轮（owner，输出不变）：paths.iter_jsonl 收 11 处逐行读 JSONL（构造坏行 / 空行 / 非 dict 对拍逐函数一致；0AMV 台账仍坏行即抛）；北京时区 / 当前时刻统一 CN_TZ / cn_now（6 处 ZoneInfo、固定 +08:00、本机时区）；runner 末行与 stage 计时、持仓 BBI 数字文案、板块名称表、s_shape OHLCV 数组、TDX reader、Yahoo 抓取、东财翻页间隔、TDX 连接时效各收成一份；钉测 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.625 | JSON 读取统一（owner 同意建议）：63 处手写读取改调 paths 三个函数——关键输入 read_json_strict（缺失 / 损坏都抛），读-改-写文件 read_json（缺失用默认、损坏抛），其余 read_json_or（都用默认）；原有容错逐处保留，只有收盘复盘的 MFE/MAE、资金流两个旁路输入改为损坏也按缺失处理。编码统一 utf-8-sig（带 BOM 的文件不再被当损坏） | owner 2026-11-30 | — |
+| 2026-11-30 | v0.625 | JSON 写入统一：41 处手写落盘 + 4 处 tmp 换名改调 write_json / write_json_atomic（allow_nan=False，NaN 当场报错）。表格来源记录（current_positions、closed_positions、持仓快照归档、持仓板块映射、选股充实）的 NaN 写成 null，持仓技术汇总读入旧文件时同样清洗。本地 1,996 个持仓技术分析样本无 NaN。钉测：paths 之外手写读写 JSON 为 0（code_freeze 自举除外） | owner 2026-11-30 | — |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

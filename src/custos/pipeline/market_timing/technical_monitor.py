@@ -68,6 +68,7 @@ from custos.core.b1_thresholds import (
     VOL_RATIO_MAX,
     change_in_range,
 )
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 OUT_DIR = MARKET_DIR
 
@@ -536,7 +537,7 @@ def main():
         else OUT_DIR / f"{args.date}_technical_{tcode.replace('.', '_')}.json"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, result)
     print(out)
     print(json.dumps(result, ensure_ascii=False, indent=2)[:4000])
 

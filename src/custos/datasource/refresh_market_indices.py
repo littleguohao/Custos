@@ -9,7 +9,6 @@ Preserves all other fields in market_timing_input.json (AMV, macro, etc.).
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 
@@ -22,6 +21,7 @@ from custos.core.code_utils import fnum  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data as ltd  # type: ignore
 
 from custos.datasource.breadth_basis import breadth_counts_real  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 INDICES = {
     "上证指数": "999999.SH",
@@ -325,7 +325,7 @@ def main():
         print(f"[SKIP] market_timing_input.json not found for {args.date}")
         return
 
-    mkt = json.loads(market_path.read_text(encoding="utf-8"))
+    mkt = read_json_strict(market_path)
 
     updated, indices_fixed = _refresh_indices(mkt, args.date)
     # 顺序敏感：先上证窄口径兜底，再由 880001 全市场口径覆盖（两段填同一个键）

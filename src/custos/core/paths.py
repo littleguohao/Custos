@@ -214,20 +214,30 @@ def read_json(path: Path, default: Any) -> Any:
     新建模块会让它们各多一个依赖；代价是 paths 从「纯路径」变成「路径 + 基础工具」
     （它此前已有 cn_today / cn_now）。
     """
+    path = Path(path)
+    return read_json_strict(path) if path.exists() else default
+
+
+def read_json_strict(path: Path) -> Any:
+    """读 JSON，缺失 / 损坏一律抛错（OSError / ValueError）——**关键输入与读-改-写的文件**用它（v0.625，owner 2026-11-30）。
+
+    三个读取函数的分工（全项目只这三种，钉测管）：
+
+        read_json_strict(p)      缺失 ⇒ 抛    损坏 ⇒ 抛      持仓 / 台账 / 当日行情输入等关键输入
+        read_json(p, d)          缺失 ⇒ d     损坏 ⇒ 抛      读-改-写的累积文件（损坏时不能静默当空再写回去）
+        read_json_or(p, d)       缺失 ⇒ d     损坏 ⇒ d      旁路 / 展示 / 缓存等坏了也能跑的输入
+
+    编码一律 ``utf-8-sig``（带不带 BOM 都能读）。"""
     import json as _json
 
-    return (
-        _json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else default
-    )
+    return _json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def read_json_or(path: Path, default: Any) -> Any:
-    """读 JSON，缺失 / 损坏（OSError / ValueError）返回 default（v0.621 从 screening 三份 ``_load_json`` 收来，逐字同）。
-    编码保持 ``utf-8``（带 BOM 的文件按损坏处理、返回 default），与 ``read_json`` 的 ``utf-8-sig`` 不同——合并时保留原行为。"""
-    import json as _json
-
+    """读 JSON，缺失 / 损坏（OSError / ValueError）返回 default（v0.621 从 screening 三份 ``_load_json`` 收来）。
+    v0.625 编码改 ``utf-8-sig``，与 ``read_json`` / ``read_json_strict`` 一致（原 ``utf-8`` 把带 BOM 的文件当损坏）。"""
     try:
-        return _json.loads(Path(path).read_text(encoding="utf-8"))
+        return read_json_strict(path)
     except (OSError, ValueError):
         return default
 
@@ -301,7 +311,28 @@ def merge_write_jsonl(path: Path, records: list[dict], key: Any, sort_key: Any) 
     return {"before": before, "after": len(rows), "added": len(rows) - before}
 
 
-def write_json(path, obj, *, indent: int = 2) -> None:
+def json_nan_to_none(obj: Any) -> Any:
+    """把对象树里的 NaN / ±inf 换成 None（JSON null）。只给**表格来源**的记录用（v0.625）：券商 / 持仓表里的空单元格
+    读进 pandas 就是 NaN，那是「没有值」而不是计算错误；其余产物里的 NaN 是 bug，照旧让 ``write_json`` 当场报错。"""
+    import math as _math
+
+    if isinstance(obj, float):
+        return obj if _math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: json_nan_to_none(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_nan_to_none(v) for v in obj]
+    return obj
+
+
+def write_json(
+    path,
+    obj,
+    *,
+    indent: int | None = 2,
+    default: Any = None,
+    nan_as_null: bool = False,
+) -> None:
     """写 JSON 产物：建父目录 + `ensure_ascii=False` + **`allow_nan=False`**。
 
     ⚠️ `allow_nan=False` 是这个函数存在的**主要理由**。收敛 3 份 `dump()` 时发现
@@ -320,14 +351,21 @@ def write_json(path, obj, *, indent: int = 2) -> None:
     """
     import json as _json
 
+    path = Path(path)
+    if nan_as_null:
+        obj = json_nan_to_none(obj)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        _json.dumps(obj, ensure_ascii=False, indent=indent, allow_nan=False),
+        _json.dumps(
+            obj, ensure_ascii=False, indent=indent, allow_nan=False, default=default
+        ),
         encoding="utf-8",
     )
 
 
-def write_json_atomic(path, obj, *, indent: int = 2) -> None:
+def write_json_atomic(
+    path, obj, *, indent: int | None = 2, nan_as_null: bool = False
+) -> None:
     """原子写 JSON：先写同目录 tmp，再 `os.replace` 换名。
 
     **只有两类写入需要它**（其余用普通 write_text 就好，别过度原子化）：
@@ -356,6 +394,9 @@ def write_json_atomic(path, obj, *, indent: int = 2) -> None:
     import json as _json
     import os as _os
 
+    path = Path(path)
+    if nan_as_null:
+        obj = json_nan_to_none(obj)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(

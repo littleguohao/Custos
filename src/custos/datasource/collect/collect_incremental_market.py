@@ -7,7 +7,7 @@ derive_northbound),CLI 只负责取数与落盘 —— 采集脚本的解析分�
 """
 
 from __future__ import annotations
-import json, sys, warnings
+import sys, warnings
 from datetime import datetime
 
 warnings.filterwarnings("ignore")
@@ -22,6 +22,7 @@ from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR
 
 
 import sys
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 BREADTH_CODES = [
     ("880001", "平均股价"),
@@ -316,9 +317,7 @@ def main(argv=None) -> int:
     # ===== Write output =====
     out_path = MARKET_DIR / f"{target}_incremental_market.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     print(f"incremental market data -> {out_path.name}")
     for k, v in result.items():

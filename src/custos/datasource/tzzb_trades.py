@@ -27,6 +27,7 @@ from typing import Any
 
 from custos.core.code_utils import clean_code
 from custos.core.paths import TRADES_DIR
+from custos.core.paths import read_json_strict, write_json_atomic  # noqa: E402  v0.625 读 JSON 唯一写法
 
 MCP_URL = "https://tzzb.10jqka.com.cn/mcp"
 TOKEN_URL = "https://tzzb.10jqka.com.cn/oauth2/token"
@@ -54,7 +55,7 @@ class TzzbError(RuntimeError):
 
 def _load_oauth(path: Path = OAUTH_FILE) -> dict[str, Any]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = read_json_strict(path)
     except (OSError, ValueError) as exc:
         raise TzzbError(f"投资账本 OAuth 配置不可读: {path}: {exc}") from exc
     if not isinstance(data, dict) or not data.get("client_id"):
@@ -63,10 +64,7 @@ def _load_oauth(path: Path = OAUTH_FILE) -> dict[str, Any]:
 
 
 def _save_oauth(data: dict[str, Any], path: Path = OAUTH_FILE) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    write_json_atomic(path, data)  # v0.625 写 JSON 唯一写法（tmp + replace）
 
 
 def _token_expired(data: dict[str, Any]) -> bool:

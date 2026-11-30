@@ -37,6 +37,7 @@ from custos.core.factors.fundamentals import (  # noqa: E402,F401  # pylint: dis
     financial_factor,
     report_age_days,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 _fin_cache: dict[str, Any] = {}
 
@@ -151,7 +152,7 @@ def main(argv=None) -> int:
     try:
         from custos.core.paths import SCREEN_FORMULA_REGISTRY_FILE  # noqa: PLC0415
 
-        reg = json.loads(SCREEN_FORMULA_REGISTRY_FILE.read_text(encoding="utf-8"))
+        reg = read_json_strict(SCREEN_FORMULA_REGISTRY_FILE)
         override = (reg.get("financials") or {}).get("columns") or {}
     except Exception:  # noqa: BLE001
         override = {}

@@ -173,6 +173,7 @@ from custos.core.b1_thresholds import (  # pylint: disable=unused-import  阈值
     VOL_PCTILE_MAX,  # noqa: E402
     VOL_RATIO_MAX,
 )
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # 默认日线加载根数（get_ohlcv_table(count=...)）。它同时是 list_days 的**上界**：
 # 加载器内部 `df.tail(count)`，所以 len(df)==OHLCV_LOAD_BARS 只说明"至少这么多根"，
@@ -1315,9 +1316,7 @@ def main(argv: Optional[list] = None) -> int:
     SCREENING_DIR.mkdir(parents=True, exist_ok=True)
     out_path = SCREENING_DIR / f"{args.date}_candidates_enriched.json"
     require("candidates_enriched", result)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
+    write_json(out_path, result, default=str, nan_as_null=True)
 
     summary = {
         "date": args.date,

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -12,6 +11,7 @@ from custos.core.code_utils import bare_code
 from custos.core.paths import CN_TZ, CONTRACTS_DIR, cn_now, DATA
 from custos.core.paths import read_json as load_json
 from custos.core.contracts import require
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 CALENDAR_CONFIG = CONTRACTS_DIR / "CN_TRADING_CALENDAR.json"
 CALENDAR_CACHE = DATA / "market" / "CN_TRADING_CALENDAR_CACHE.json"
@@ -706,5 +706,5 @@ def write_runtime_gate(day: str, expected_day: str | None = None) -> dict[str, A
     require("runtime_gate", result)
     out = DATA / "quality" / f"{day}_runtime_gate.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, result)
     return result

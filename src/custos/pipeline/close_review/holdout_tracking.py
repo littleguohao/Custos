@@ -57,7 +57,6 @@ fail-soft：任何子块失败只在报告留原因，绝不打断月报主体�
 
 from __future__ import annotations
 
-import json
 import math
 import os
 import subprocess
@@ -70,6 +69,7 @@ from custos.core.code_utils import code6_of
 from custos.core.contracts import require
 from custos.core.paths import cn_now, iter_jsonl, write_json
 from custos.pipeline.close_review.weekly_review import fifo_pair, parse_ledger
+from custos.core.paths import read_json_or, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 #: 前向 holdout 起点（研究纪律：≥2026-09-05 的数据不用于选型/判定，live 跟踪正当使用）
 HOLDOUT_START = "2026-09-05"
@@ -268,9 +268,8 @@ def _b1_flags(base: Path) -> dict[tuple[str, str], Optional[bool]]:
     if not d.is_dir():
         return out
     for p in sorted(d.glob("*.json"), key=lambda q: q.stat().st_mtime):
-        try:
-            rep = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        rep = read_json_or(p, None)
+        if not isinstance(rep, dict):
             continue
         for e in rep.get("episodes") or []:
             if e.get("instrument", "stock") != "stock":
@@ -355,7 +354,7 @@ def _run_pick_practice(base: Path, out: Path) -> tuple[Optional[dict], Optional[
         tail = (cp.stderr or "").strip().splitlines()[-1:] or ["无输出"]
         return None, f"选股练习报告不可得：{tail[0][:200]}"
     try:
-        return json.loads(out.read_text(encoding="utf-8")), None
+        return read_json_strict(out), None
     except ValueError as exc:
         return None, f"选股练习报告 JSON 解析失败（{exc}）"
 
@@ -446,7 +445,7 @@ def _run_plan_shadow_review(
         tail = (cp.stderr or "").strip().splitlines()[-1:] or ["无输出"]
         return None, tail[0][:200]
     try:
-        return json.loads(out.read_text(encoding="utf-8")), None
+        return read_json_strict(out), None
     except ValueError as exc:
         return None, f"影子打分 JSON 解析失败（{exc}）"
 
@@ -504,7 +503,7 @@ def _trade_cf_block(base: Path, stem: str, unavailable: list[str]) -> dict[str, 
         unavailable.append(reason)
         return {"available": False, "reason": reason}
     try:
-        rep = json.loads(path.read_text(encoding="utf-8"))
+        rep = read_json_strict(path)
     except ValueError as exc:
         reason = f"trade_cf 产物 JSON 解析失败（{exc}）"
         unavailable.append(reason)

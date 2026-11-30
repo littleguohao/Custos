@@ -36,6 +36,8 @@ from custos.datasource.local_tdx.tq_sector import is_tdxw_running  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
 from custos.datasource.local_tdx import stock_names  # noqa: E402
 from custos.pipeline.screening import manual_pools  # noqa: E402
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 SCREENING_DIR = DATA / "screening"
 REGISTRY_PATH = SCREEN_FORMULA_REGISTRY_FILE
@@ -50,10 +52,7 @@ FORMULA_BATCH = 1000  # 每次 formula_process_mul_xg 调用携带的最大股�
 def load_registry(path: Optional[Path] = None) -> dict:
     """加载公式注册表；文件缺失/损坏时返回空注册表（调用方据此降级）。"""
     p = Path(path) if path else REGISTRY_PATH
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"version": "", "universe": {}, "formulas": []}
+    data = read_json_or(p, None)
     if not isinstance(data, dict) or not isinstance(data.get("formulas"), list):
         return {"version": "", "universe": {}, "formulas": []}
     return data
@@ -541,9 +540,7 @@ def main(argv: Optional[list] = None) -> int:
     SCREENING_DIR.mkdir(parents=True, exist_ok=True)
     out_path = SCREENING_DIR / f"{args.date}_formula_hits.json"
     require("formula_hits", result)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     summary = {
         "date": args.date,

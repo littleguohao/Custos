@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import statistics
 import sys
 from pathlib import Path
@@ -37,6 +36,8 @@ FACTOR: dict[str, Any] = {
 
 from custos.core.code_utils import bare_code  # noqa: E402  v0.622 去后缀唯一写法
 from custos.core.paths import MARKET_DIR  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 EXCLUDE_TDX_TYPES = {
     "3",
@@ -80,7 +81,7 @@ def invert_members(
 def load_code2secs(members_path, exclude_types: bool = True) -> dict[str, list[str]]:
     """sector_members.json 反转为 code6 → [板块代码](可选剔除地区/风格)。失败返回 {}。"""
     try:
-        members = json.loads(Path(members_path).read_text(encoding="utf-8"))
+        members = read_json_strict(Path(members_path))
         return invert_members(members, exclude_types=exclude_types)
     except Exception:  # noqa: BLE001
         return {}
@@ -256,7 +257,7 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--out", default="")
     args = ap.parse_args(argv)
     try:
-        payload = json.loads(Path(args.trades).read_text(encoding="utf-8"))
+        payload = read_json_strict(Path(args.trades))
         trades = payload.get("trades") or []
         if not trades:
             print(
@@ -272,9 +273,7 @@ def main(argv: Optional[list] = None) -> int:
         print("\n=== 板块族聚合(主流 vs 分散) ===")
         print(res["text"])
         if args.out:
-            Path(args.out).write_text(
-                json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            write_json(Path(args.out), res)
             print(f"[OK] 写出 {args.out}")
         return 0
     except Exception as exc:  # noqa: BLE001

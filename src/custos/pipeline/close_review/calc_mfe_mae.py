@@ -10,7 +10,7 @@
 """
 
 from __future__ import annotations
-import json, sys
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -21,6 +21,8 @@ if hasattr(sys.stdout, "reconfigure"):
 from custos.core.paths import cn_today, HOLDINGS_DIR, TRADES_DIR  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 import sys
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 POSITIONS = TRADES_DIR / "current_positions.json"
 LEDGER = TRADES_DIR / "master_trade_ledger.csv"
@@ -338,7 +340,7 @@ def main(argv=None):
     target = args.date
     OUT = HOLDINGS_DIR / f"{target}_mfe_mae.json"
 
-    positions = json.loads(POSITIONS.read_text(encoding="utf-8"))
+    positions = read_json_strict(POSITIONS)
     from custos.core.code_utils import is_a_share_position  # noqa: PLC0415
 
     non_a = [p for p in positions if not is_a_share_position(p)]
@@ -358,7 +360,7 @@ def main(argv=None):
     # 提成变量以便落盘前校验（原为内联字面量）。
     payload = {"date": target, "coverage": coverage, "holdings": results}
     require("mfe_mae", payload)
-    OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(OUT, payload)
     # 摘要行是 run_1700 的判据:降级/失败必须以 [WARN] 开头,否则 runner 照报 [OK]
     tag = "[OK]" if coverage["status"] == "complete" else "[WARN]"
     print(

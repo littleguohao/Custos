@@ -14,7 +14,6 @@ Replaces the previous tqcenter/vipdoc binary parsing with community-maintained m
 from __future__ import annotations
 
 import atexit
-import json
 import math
 import os
 import sys
@@ -47,6 +46,7 @@ from custos.core.code_utils import (
     market_of,
     norm_code as _cu_norm_code,
 )  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # --- mootdx lazy initialization ---
 _reader = None
@@ -950,7 +950,7 @@ def list_local_vipdoc_codes(
 def save_json(path: Path, obj: Any) -> None:
     """本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, obj)
 
 
 def save_csv(path: Path, df: pd.DataFrame) -> None:

@@ -25,6 +25,7 @@ from custos.core.code_utils import norm_code, is_a_share_position  # noqa: E402
 
 from custos.datasource.local_tdx import local_tdx_data as ltd  # type: ignore  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # type: ignore  # noqa: E402
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 
 # 指数：上证 / 深成指 / 创业板指 / 科创50 / 科创综指 / 北证50
 INDEX_CODES = [
@@ -47,12 +48,7 @@ VERIFY_CODE = "999999.SH"
 
 def load_holdings_codes(positions_path: Path = POSITIONS_PATH) -> list[str]:
     """当前持仓代码（norm_code 转换，如 600150 -> 600150.SH / 920808 -> 920808.BJ）。"""
-    if not positions_path.exists():
-        return []
-    try:
-        rows = json.loads(positions_path.read_text(encoding="utf-8"))
-    except (ValueError, OSError):
-        return []
+    rows = read_json_or(positions_path, [])
     codes = []
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):

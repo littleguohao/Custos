@@ -24,7 +24,6 @@ Writes:
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import sys
 from typing import Any
@@ -49,6 +48,7 @@ from custos.datasource.local_tdx import tq_sector as _tq_sector  # noqa: E402
 SECTOR_DIR = SECTORS_DIR
 
 from custos.pipeline.market_timing import technical_monitor as tm  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 load_json = (
@@ -482,9 +482,7 @@ def main() -> None:
     # ⚠️ 落盘前校验：2 个消费者、⛔硬失败链。消费端有 **96 处 `.get("available")`**
     # —— 那个布尔是全项目最常被读的分支键，必须保证它是真布尔。
     require("sector_technical_summary", rows)
-    summary_path.write_text(
-        json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
+    write_json(summary_path, rows, default=str)
     print(summary_path)
 
 

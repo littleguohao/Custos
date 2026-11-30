@@ -31,6 +31,7 @@ import requests  # noqa: E402
 
 from custos.core.net_retry import retry_call  # noqa: E402
 from custos.core.paths import BASE, QUALITY_DIR  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal"
 FILES_URL = "https://open.feishu.cn/open-apis/im/v1/files"
@@ -65,7 +66,7 @@ def load_credentials(env=None) -> dict:
             f"缺少飞书凭据: 未设置 FEISHU_APP_ID/FEISHU_APP_SECRET 且找不到 {cfg_path}"
         )
     try:
-        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        cfg = read_json_strict(cfg_path)
         acct = cfg["channels"]["feishu"]["accounts"]["default"]
         app_id, app_secret = str(acct["appId"]), str(acct["appSecret"])
     except (KeyError, TypeError, ValueError) as exc:
@@ -92,7 +93,7 @@ def resolve_to_open_id(env=None) -> str:
     acct = {}
     if cfg_path.exists():
         try:
-            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            cfg = read_json_strict(cfg_path)
             acct = cfg["channels"]["feishu"]["accounts"]["default"]
         except (KeyError, TypeError, ValueError, OSError):
             acct = {}
@@ -307,7 +308,7 @@ def check_delivery_gate(date: str, gate_path: Path | None = None) -> dict:
             "gate": None,
         }
     try:
-        gate = json.loads(path.read_text(encoding="utf-8"))
+        gate = read_json_strict(path)
     except (OSError, ValueError) as exc:
         return {"ok": False, "reason": f"运行门控文件解析失败: {exc}", "gate": None}
     cal = (gate.get("calendar") or {}).get("is_trading_day")

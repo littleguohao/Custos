@@ -16,11 +16,10 @@
 
 from __future__ import annotations
 
-import json
-import os
 from pathlib import Path
 
-from custos.core.paths import TRADES_DIR
+from custos.core.paths import TRADES_DIR, write_json_atomic
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 # 模块级常量便于测试 monkeypatch（同 run_* 的 LOG_DIR 惯例）
 HISTORY_DIR = TRADES_DIR / "positions_history"
@@ -28,13 +27,9 @@ HISTORY_DIR = TRADES_DIR / "positions_history"
 
 def archive_snapshot(rows: list[dict], date: str) -> Path:
     """把持仓快照按日期归档（temp + os.replace，读者永远看不到半个文件）。"""
-    HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     dest = HISTORY_DIR / f"{date}.json"
-    tmp = dest.with_suffix(".json.tmp")
-    tmp.write_text(
-        json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
-    os.replace(tmp, dest)
+    # v0.625 写 JSON 唯一写法；持仓表空单元格（NaN）写成 null
+    write_json_atomic(dest, rows, nan_as_null=True)
     return dest
 
 
@@ -49,5 +44,5 @@ def load_snapshot(date: str) -> tuple[list[dict] | None, str | None]:
     if not eligible:
         return None, None
     resolved = eligible[-1]
-    rows = json.loads((HISTORY_DIR / f"{resolved}.json").read_text(encoding="utf-8"))
+    rows = read_json_strict(HISTORY_DIR / f"{resolved}.json")
     return rows, resolved

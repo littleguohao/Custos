@@ -22,7 +22,6 @@ Refresh holdings from standardized current positions:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import shutil
 from pathlib import Path
@@ -49,6 +48,8 @@ from custos.pipeline.market_timing.amv_state import (  # L4→L3，0AMV 阈值�
 from custos.pipeline.market_timing.market_timing_collector import (  # 超阈值口径单源
     EXTREME_AMV_PCT,
 )
+from custos.core.paths import read_json_or, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 PY = sys.executable
 # ⚠️ 路径**一律从 paths 导入**，不在这里重拼。
@@ -84,7 +85,7 @@ def apply_manual_market(
             "ok": False,
             "message": "market input missing",
         }
-    d = json.loads(path.read_text(encoding="utf-8"))
+    d = read_json_strict(path)
     if macro == "double_wide":
         d.setdefault("macro_policy", {}).update(
             {
@@ -141,7 +142,7 @@ def apply_manual_position_updates(date: str):
             "ok": True,
             "message": "no manual updates",
         }
-    u = json.loads(upd.read_text(encoding="utf-8"))
+    u = read_json_strict(upd)
     closed = {
         str(x.get("code")): x
         for x in u.get("updates", [])
@@ -154,7 +155,7 @@ def apply_manual_position_updates(date: str):
     ]:
         if not fname.exists():
             continue
-        data = json.loads(fname.read_text(encoding="utf-8"))
+        data = read_json_strict(fname)
         active = [x for x in data if str(x.get("code")) not in closed]
         removed = [x for x in data if str(x.get("code")) in closed]
         if removed:
@@ -166,10 +167,7 @@ def apply_manual_position_updates(date: str):
             # 两份都是读-改-写的共享文件 ⇒ 原子写
             write_json_atomic(fname, active)
             archive = fname.with_name(fname.stem + f"_removed_by_pipeline_{date}.json")
-            archive.write_text(
-                json.dumps(removed, ensure_ascii=False, indent=2, default=str),
-                encoding="utf-8",
-            )
+            write_json(archive, removed, default=str, nan_as_null=True)
             changed.append({"file": str(fname), "removed": list(closed)})
     return {"stage": "apply_manual_position_updates", "ok": True, "changed": changed}
 
@@ -202,9 +200,8 @@ def build_gate_cmd(
 def gate_status_note(date: str) -> str:
     """把门控结论摘进 stage note——不阻断也要留痕,否则"数据大面积缺失却出了报告"事后无从察觉。"""
     path = DATA / "quality" / f"{date}_runtime_gate.json"
-    try:
-        g = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    g = read_json_or(path, None)
+    if not isinstance(g, dict):
         return "gate_json_unreadable"
     mq = g.get("market_quality") or {}
     stale = [
@@ -222,10 +219,7 @@ def _write_pipeline_log(date: str, stages: list[dict]) -> Path:
     """落盘 pipeline 运行日志。抽成函数是为了让**提前退出路径**(门控阻断)也能留痕。"""
     log = LOGS / f"{date}_daily_pipeline_log.json"
     log.parent.mkdir(parents=True, exist_ok=True)
-    log.write_text(
-        json.dumps({"date": date, "stages": stages}, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    write_json(log, {"date": date, "stages": stages})
     return log
 
 
@@ -611,7 +605,7 @@ def _dedupe_data_quality(args: argparse.Namespace, stages: list[dict]) -> None:
     market_file = MARKET_DIR / f"{args.date}_market_timing_input.json"
     if market_file.exists():
         try:
-            d = json.loads(market_file.read_text(encoding="utf-8"))
+            d = read_json_strict(market_file)
             dq = d.setdefault("data_quality", {})
             for key in ["notes", "sources"]:
                 if isinstance(dq.get(key), list):

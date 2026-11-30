@@ -848,7 +848,7 @@
     },
     "sector_mainstream": {
       "version": 1,
-      "source_digest": "53f8b73393f0dbc8c4c2",
+      "source_digest": "72ae20628f7ee369df33",
       "history": [
         {
           "version": 1,
@@ -859,6 +859,11 @@
           "version": 1,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "读写 JSON 改调 core/paths 统一函数（输出逐位不变）"
         }
       ]
     },
@@ -973,7 +978,7 @@
     },
     "technical_monitor": {
       "version": 6,
-      "source_digest": "f65277b158635c17f069",
+      "source_digest": "7a5c440a474473b67b1c",
       "history": [
         {
           "version": 1,
@@ -1034,6 +1039,11 @@
           "version": 6,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "读写 JSON 改调 core/paths 统一函数（输出逐位不变）"
         }
       ]
     }

@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 from custos.core.paths import TOOLS, cn_now, is_snapshot_mode, snapshot_root
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 def resolve_numeric_weights(
@@ -514,7 +515,7 @@ def write_run_log(
     }
     log_dir.mkdir(parents=True, exist_ok=True)
     path = log_dir / f"{target}_{tag}_run_log.json"
-    path.write_text(json.dumps(log, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, log)
     return path
 
 

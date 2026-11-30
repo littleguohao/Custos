@@ -10,7 +10,6 @@ one behind.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -27,6 +26,7 @@ from custos.core.pipeline_kit import (
     calendar_gate,
     propagate_gate_code,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 LOG_DIR = LOGS
 
@@ -57,7 +57,7 @@ def _check_0850_status(target: str) -> tuple[bool, str]:
     if not path.exists():
         return False, "0850_log_missing, fallback to full collection"
     try:
-        log = json.loads(path.read_text(encoding="utf-8"))
+        log = read_json_strict(path)
     except (OSError, ValueError):
         return False, "0850_log_unreadable, fallback to full collection"
     status = log.get("status")

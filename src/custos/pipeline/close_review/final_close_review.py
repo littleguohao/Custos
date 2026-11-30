@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from custos.pipeline.holdings.b1_holding_state import evaluate as evaluate_b1_holding
@@ -48,6 +47,8 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  L3 同层�
     AMV_LONG_PCT,
     AMV_SHORT_PCT,
 )
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 REV = REVIEWS / "daily"
 # 盘后复盘 JSON 落点（v0.179 起）：.md 人读报告留 REV 下（文件名带 1700 时点标记），
@@ -833,16 +834,21 @@ def _side_maps(day: str):
     """可选旁路输入：MFE/MAE 与资金流排名（缺失即空表，不硬失败）。"""
     # Load MFE/MAE data
     mfe_path = DATA / "holdings" / f"{day}_mfe_mae.json"
-    mfe_map = {}
-    if mfe_path.exists():
-        mfe_data = json.loads(mfe_path.read_text(encoding="utf-8"))
-        mfe_map = {x["code"]: x for x in mfe_data.get("holdings", []) if "code" in x}
+    # v0.625（owner 2026-11-30「非关键输入改 read_json_or」）：旁路输入损坏也按缺失处理（原先损坏会让整份复盘报错）
+    mfe_data = read_json_or(mfe_path, {})
+    mfe_map = {
+        x["code"]: x
+        for x in (mfe_data.get("holdings", []) if isinstance(mfe_data, dict) else [])
+        if "code" in x
+    }
     # Load fund flow rank
     ff_path = DATA / "market" / f"{day}_fund_flow_rank.json"
-    ff_map = {}
-    if ff_path.exists():
-        ff_data = json.loads(ff_path.read_text(encoding="utf-8"))
-        ff_map = {x["code"]: x for x in ff_data.get("stock_rank", []) if "code" in x}
+    ff_data = read_json_or(ff_path, {})
+    ff_map = {
+        x["code"]: x
+        for x in (ff_data.get("stock_rank", []) if isinstance(ff_data, dict) else [])
+        if "code" in x
+    }
     return mfe_map, ff_map, mfe_path, ff_path
 
 
@@ -1148,10 +1154,7 @@ def main():
     json_out = REVIEW_JSON_DIR / f"{day}_final_review.json"
     json_out.parent.mkdir(parents=True, exist_ok=True)
     require("final_review", payload)
-    json_out.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    write_json(json_out, payload)
     print(out)
     print(json_out)
 

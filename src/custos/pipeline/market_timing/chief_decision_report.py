@@ -7,7 +7,7 @@ scorer 产出的 score JSON（`data/market/{date}_market_timing_score.json`）
 """
 
 from __future__ import annotations
-import argparse, json, sys
+import argparse, sys
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -17,6 +17,7 @@ from custos.core.paths import DATA, MARKET_DIR  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 def dedupe(xs):
@@ -256,9 +257,7 @@ def main():
     require("chief_decision", decision)
     out_json = DATA / "decisions" / f"{a.date}_chief_decision.json"
     out_json.parent.mkdir(parents=True, exist_ok=True)
-    out_json.write_text(
-        json.dumps(decision, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_json, decision)
     print(out_json)
 
 

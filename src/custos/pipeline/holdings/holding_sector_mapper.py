@@ -21,7 +21,6 @@ when the local industry lookup misses.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -44,6 +43,8 @@ from custos.datasource.local_tdx.tdx_block_files import (  # noqa: E402
     load_tdxhy,
     lookup_name,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 OUT_DIR = HOLDINGS_DIR
 DEFAULT_POSITIONS = TRADES_DIR / "current_positions.json"
@@ -97,7 +98,7 @@ def _load_holdings(source: Path) -> pd.DataFrame:
     # 第三方 xlsx 导出的解析只有一份实现：core/trades/standardize_trades.py ——
     # 这里曾有 xlsx 直读分支（sheet_name="持仓数据"）与它重复解析同一格式
     # （绕过 standardize 的清洗），2026-08-24 解耦审计后删除。
-    hold = pd.DataFrame(json.loads(source.read_text(encoding="utf-8")))
+    hold = pd.DataFrame(read_json_strict(source))
     hold.columns = [str(c).strip() for c in hold.columns]
     # 非 A 股持仓（如港股）不进板块映射：TDX 板块文件是 A 股口径，裸码还会被
     # 误路由（002158 会被当深市汉钟精机）。台账事实源保留，仅映射时过滤。
@@ -208,9 +209,7 @@ def _write_outputs(args, rows: list) -> None:
     out_json = OUT_DIR / f"{date}_holding_sector_mapping.json"
     out_csv = OUT_DIR / f"{date}_holding_sector_mapping.csv"
     require("holding_sector_mapping", rows)
-    out_json.write_text(
-        json.dumps(rows, ensure_ascii=False, indent=2, default=str), encoding="utf-8"
-    )
+    write_json(out_json, rows, default=str, nan_as_null=True)
     pd.DataFrame(rows).drop(columns=["raw_relation"]).to_csv(
         out_csv, index=False, encoding="utf-8-sig"
     )

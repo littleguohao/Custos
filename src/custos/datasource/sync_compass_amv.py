@@ -44,6 +44,7 @@ from custos.core.paths import (
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx import compass_amv  # noqa: E402
 from custos.core.runtime_guards import trading_day_status  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 LEDGER = MARKET_DIR / "0amv_observations.jsonl"
 DEFAULT_WINDOW_DAYS = 30
@@ -114,7 +115,7 @@ def fill_amv_0day(target: str, change_pct: float, market_dir: Path) -> bool:
     path = market_dir / f"{target}_market_timing_input.json"
     if not path.is_file():
         return False
-    mkt = json.loads(path.read_text(encoding="utf-8"))
+    mkt = read_json_strict(path)
     if (
         mkt.get("amv_0day") is not None
         and mkt.get("amv_0", {}).get("quality") == "confirmed"

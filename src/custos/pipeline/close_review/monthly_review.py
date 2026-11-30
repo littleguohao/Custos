@@ -29,7 +29,6 @@ unavailable 而不是「零」——「本月没亏」与「没算出来」必�
 from __future__ import annotations
 
 import argparse
-import json
 import statistics
 import sys
 from datetime import date, timedelta
@@ -60,6 +59,7 @@ from custos.pipeline.close_review.weekly_review import (
     portfolio_trajectory,
     sse_daily_map,
 )
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # 月报 JSON 落点（v0.179 起）：.md 人读报告留 artifacts/reports/monthly/（仍随 --base
 # 改道），.json 机器接口归 data/review/monthly/ 与报告分层（同 weekly_review 的
@@ -643,9 +643,7 @@ def main(argv=None) -> int:
     json_path = MONTHLY_JSON_DIR / f"{stem}.json"
     md_path = md_dir / f"{stem}.md"
     json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(
-        json.dumps(review, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(json_path, review)
     from custos.pipeline.close_review import trade_cf_section  # noqa: PLC0415
 
     cf = trade_cf_section.section(

@@ -581,10 +581,7 @@ def main(argv: Optional[list] = None) -> int:
     args = parser.parse_args(argv)
 
     pool_path = STOCK_POOL_DIR / f"{args.date}_stock_pool.json"
-    try:
-        pool = json.loads(pool_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        pool = None
+    pool = read_json_or(pool_path, None)
 
     if pool is None:
         audit_lines = report_audit.render_md(

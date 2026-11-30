@@ -22,7 +22,6 @@ theme 节恒为空、该腿恒按半分给分，是一条死腿（全仓零读�
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 from typing import Optional
 
@@ -31,6 +30,7 @@ from custos.core.paths import cn_now, MARKET_DIR, QUALITY_DIR, write_json_atomic
 from custos.core.code_utils import fnum  # noqa: E402
 from custos.core.contracts import SECTION_NOT_FRESH, require  # noqa: E402  section.quality 的「不新鲜」域
 from custos.core.runtime_guards import normalize_regime  # noqa: E402
+from custos.core.paths import read_json, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 
 def score_macro(d: dict) -> tuple[float, str]:
@@ -427,7 +427,7 @@ def main():
         if args.input
         else MARKET_DIR / f"{args.date}_market_timing_input.json"
     )
-    d = json.loads(inp.read_text(encoding="utf-8"))
+    d = read_json_strict(inp)
     modules = [
         ("宏观政策环境", 15, *score_macro(d)),
         ("0AMV 活跃市值", 15, *score_amv(d)),
@@ -440,9 +440,7 @@ def main():
     # tuple shape: name, weight, score, note after star expansion
     modules = [(m[0], m[1], float(m[2]), str(m[3])) for m in modules]
     gate_path = QUALITY_DIR / f"{d.get('date')}_runtime_gate.json"
-    quality_gate = (
-        json.loads(gate_path.read_text(encoding="utf-8")) if gate_path.exists() else {}
-    )
+    quality_gate = read_json(gate_path, {})
     payload = _score_payload(d, modules, quality_gate)
     # 落盘前校验：这份 JSON 是 chief_decision 的评分输入通道。
     require("market_timing_score", payload)

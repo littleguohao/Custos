@@ -30,6 +30,8 @@ from custos.core.paths import MARKET_DIR, cn_now, write_json_atomic  # noqa: E40
 from custos.core.contracts import require  # noqa: E402
 from custos.core.indicators import pct_change  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 SOURCE = "tq_http_snapshot"
 
@@ -148,7 +150,7 @@ def merge_into_market_timing_input(date: str, snapshot: dict) -> bool:
     if not market_path.exists():
         print(f"[SKIP] {market_path.name} 不存在，盘中快照无处回填")
         return False
-    mkt = json.loads(market_path.read_text(encoding="utf-8"))
+    mkt = read_json_strict(market_path)
     indices = mkt.get("a_share_indices") or {}
     merged = apply_intraday_to_indices(indices, snapshot)
     if not merged:
@@ -178,9 +180,7 @@ def main(argv: Optional[list] = None) -> int:
     MARKET_DIR.mkdir(parents=True, exist_ok=True)
     out_path = MARKET_DIR / f"{args.date}_intraday_snapshot.json"
     require("intraday_snapshot", result)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     summary = {
         "date": args.date,

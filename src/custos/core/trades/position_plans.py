@@ -77,6 +77,7 @@ from custos.core.paths import (
 )
 from custos.core import exit_rules
 from custos.core.code_utils import clean_code, finite, is_a_share_position
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 
 # 模块级常量：测试 monkeypatch 改道 tmp（同 incremental_ledger.POS 的模式）。
 PLANS_FILE = POSITION_PLANS_FILE
@@ -131,10 +132,7 @@ def _migrate_legacy_stops(positions: dict[str, Any], rules: dict[str, Any]) -> N
 def load_plans(path: Path | None = None) -> dict[str, Any]:
     """读计划文件；缺失/损坏/形状不对回落空结构（派生数据，可重建，不炸导入链）。"""
     p = Path(path) if path else PLANS_FILE
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"positions": {}, "archive": {}}
+    data = read_json_or(p, None)
     if not isinstance(data, dict):
         return {"positions": {}, "archive": {}}
     positions = data.get("positions")

@@ -12,13 +12,14 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
 from custos.core.paths import LOGS, cn_today
 from custos.core.runtime_guards import trading_day_status
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # v0.612：1445 报告停用，不再要求或读取其新增 run log。
 RUNNER_TAGS = ["0850", "0905", "1700", "1800"]
@@ -50,7 +51,7 @@ def check_run_logs(base_log_dir: Path, target: str) -> dict[str, Any]:
                 f"run_{tag}: 交易日但 run log 缺失（runner 没跑成）: {path.name}"
             )
             continue
-        log = json.loads(path.read_text(encoding="utf-8"))
+        log = read_json_strict(path)
         status = log.get("status")
         entry: dict[str, Any] = {
             "tag": tag,
@@ -163,9 +164,7 @@ def main(argv=None) -> int:
     if args.json:
         out = LOG_DIR / f"{target}_run_log_check.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
-            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        write_json(out, result)
         print(f"check written: {out}")
     return 1 if result["verdict"] == "fail" else 0
 

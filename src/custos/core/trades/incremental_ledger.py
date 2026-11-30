@@ -43,6 +43,8 @@ from custos.core.paths import cn_now, TRADES_DIR  # noqa: E402
 from custos.core.code_utils import clean_code, finite  # noqa: E402
 from custos.core import positions_history  # noqa: E402
 from custos.core.trades import position_plans  # noqa: E402
+from custos.core.paths import read_json, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 TD = TRADES_DIR
 LEDGER = TD / "master_trade_ledger.csv"
@@ -140,7 +142,7 @@ def read_input(p) -> pd.DataFrame:
     if suffix in {".xlsx", ".xls"}:
         return pd.read_excel(p, dtype={"代码": str})
     if suffix == ".json":
-        return pd.DataFrame(json.loads(p.read_text(encoding="utf-8")))
+        return pd.DataFrame(read_json_strict(p))
     raise ValueError("仅支持 csv/xlsx/json")
 
 
@@ -228,7 +230,7 @@ def compute_positions(new: pd.DataFrame, current_rows: list[dict]) -> list[dict]
 
 
 def _read_positions():
-    return json.loads(POS.read_text(encoding="utf-8")) if POS.exists() else []
+    return read_json(POS, [])
 
 
 def apply_positions(new: pd.DataFrame) -> list[dict]:
@@ -287,9 +289,7 @@ def _commit(staged: list[tuple[Path, Path]]) -> None:
 
 
 def _write_confirmation(day: str) -> None:
-    confirmations = (
-        json.loads(CONFIRM.read_text(encoding="utf-8")) if CONFIRM.exists() else {}
-    )
+    confirmations = read_json(CONFIRM, {})
     confirmations[day] = {
         "confirmed_at": cn_now().isoformat(timespec="seconds"),
         "no_trades": True,
@@ -395,12 +395,7 @@ def main(argv=None) -> dict:
             (
                 _stage(
                     POS,
-                    lambda p: p.write_text(
-                        json.dumps(
-                            positions, ensure_ascii=False, indent=2, default=str
-                        ),
-                        encoding="utf-8",
-                    ),
+                    lambda p: write_json(p, positions, default=str, nan_as_null=True),
                 ),
                 POS,
             ),

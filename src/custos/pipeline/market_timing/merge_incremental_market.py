@@ -16,7 +16,6 @@ manual 节同样适用。
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -33,6 +32,8 @@ from custos.core.paths import (
 )  # noqa: E402
 from custos.core.indicators import pct_change  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 def section_quality(as_of: str, target: str) -> str:
@@ -158,7 +159,7 @@ def _write_status(target: str, payload: dict) -> Path:
     """
     out = QUALITY_DIR / f"{target}_merge_incremental_status.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, payload)
     return out
 
 
@@ -172,8 +173,8 @@ def _merge_incremental_step(
     if not (incremental_path.exists() and market_path.exists()):
         return None
     try:
-        inc = json.loads(incremental_path.read_text(encoding="utf-8"))
-        mkt = json.loads(market_path.read_text(encoding="utf-8"))
+        inc = read_json_strict(incremental_path)
+        mkt = read_json_strict(market_path)
         mkt, stale = merge_incremental(inc, mkt, target)
         # ⚠️ 落盘前校验：这一步合并的是**宽度/情绪/成交额/海外**几节，
         # 责任范围就是它们（`setdefault` 的「只增不毁」语义 ⇒ 只会新增节）。
@@ -253,7 +254,7 @@ def _autofix_amv_quality(target: str, market_path: Path, status: dict) -> int | 
     if not market_path.exists():
         return None
     try:
-        mkt = json.loads(market_path.read_text(encoding="utf-8"))
+        mkt = read_json_strict(market_path)
         amv = mkt.get("amv_0", {})
         amv_day = mkt.get("amv_0day")
         amv_source = "amv_0day"

@@ -26,6 +26,7 @@ from custos.core.indicators import pct_change  # noqa: E402  涨跌幅判定/显
 
 
 from custos.core.net_retry import retry_call  # noqa: E402
+from custos.core.paths import read_json  # noqa: E402  v0.625 读 JSON 唯一写法
 
 SYMBOLS = {
     "dow": {
@@ -352,10 +353,7 @@ def main():
         if args.input
         else MARKET_DIR / f"{args.date}_market_timing_input.json"
     )
-    if inp.exists():
-        data = json.loads(inp.read_text(encoding="utf-8"))
-    else:
-        data = {"date": args.date}
+    data = read_json(inp, {"date": args.date})  # 读-改-写：缺失 ⇒ 新建，损坏 ⇒ 报错
 
     details: dict[str, Any] = {}
     errors: dict[str, str] = {}

@@ -18,12 +18,12 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import json
 from pathlib import Path
 from typing import Any
 
 from custos.core import code_freeze as _cf
 from custos.core.paths import CONTRACTS_DIR
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 
 VERSIONS_FILE = CONTRACTS_DIR / "FACTOR_VERSIONS.json"
 _CORE = Path(__file__).resolve().parent
@@ -109,11 +109,8 @@ def source_digest(path: Path) -> str:
 
 
 def load() -> dict[str, Any]:
-    try:
-        d = json.loads(VERSIONS_FILE.read_text(encoding="utf-8-sig"))
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    d = read_json_or(VERSIONS_FILE, {})
+    return d if isinstance(d, dict) else {}
 
 
 def versions() -> dict[str, int]:

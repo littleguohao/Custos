@@ -68,6 +68,7 @@ from custos.core.factors.capital_intent import (  # noqa: E402,F401
 # 此处 re-export（four_leg_resonance 与既有测试 `sc.fundamental_quality` 不变）。
 from custos.core.factors import fundamentals as fundamentals_mod  # noqa: E402
 from custos.core.factors.fundamentals import fundamental_quality  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 SCREENING_DIR = DATA / "screening"
 REGISTRY_PATH = SCREEN_FORMULA_REGISTRY_FILE
@@ -1343,9 +1344,7 @@ def main(argv: Optional[list] = None) -> int:
     STOCK_POOL_DIR.mkdir(parents=True, exist_ok=True)
     out_path = STOCK_POOL_DIR / f"{args.date}_stock_pool.json"
     require("stock_pool", result)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     summary = {
         "date": args.date,

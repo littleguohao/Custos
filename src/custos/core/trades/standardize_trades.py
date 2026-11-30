@@ -30,7 +30,6 @@ xlsx 必须含三个 sheet：`持仓数据` / `已清仓` / `交易记录`。
 #   data/trades/_import_meta.json      — 导入元数据 (源路径 + 时间 + 行数)
 from __future__ import annotations
 import argparse
-import json
 import sys
 import warnings
 from datetime import datetime
@@ -46,6 +45,7 @@ warnings.filterwarnings("ignore", category=UserWarning, module="openpyxl")
 from custos.core.paths import cn_now, TRADES_DIR  # noqa: E402
 from custos.core.code_utils import clean_code  # noqa: E402
 from custos.core import positions_history  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 OUT_DIR = TRADES_DIR
 
@@ -111,9 +111,8 @@ def main() -> None:
     cls["清仓日期"] = pd.to_datetime(cls["清仓日期"], errors="coerce")
     cls["建仓日期"] = pd.to_datetime(cls["建仓日期"], errors="coerce")
     cls_rows = cls.to_dict(orient="records")
-    (OUT_DIR / "closed_positions.json").write_text(
-        json.dumps(cls_rows, ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
+    write_json(
+        OUT_DIR / "closed_positions.json", cls_rows, default=str, nan_as_null=True
     )
     print(f"[trades] closed_positions.json: {len(cls_rows)} entries")
 
@@ -126,9 +125,8 @@ def main() -> None:
     pos = pos[pos["代码"].notna() & (pos["代码"] != "汇总")].copy()
     pos["代码"] = pos["代码"].apply(clean_code)
     pos_rows = pos.to_dict(orient="records")
-    (OUT_DIR / "current_positions.json").write_text(
-        json.dumps(pos_rows, ensure_ascii=False, indent=2, default=str),
-        encoding="utf-8",
+    write_json(
+        OUT_DIR / "current_positions.json", pos_rows, default=str, nan_as_null=True
     )
     print(f"[trades] current_positions.json: {len(pos_rows)} holdings")
     # #49：同步归档当日快照，供 entities(date) 历史回填
@@ -148,9 +146,7 @@ def main() -> None:
         "sheets": ["持仓数据", "已清仓", "交易记录"],
     }
     meta_path = OUT_DIR / "_import_meta.json"
-    meta_path.write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(meta_path, meta, nan_as_null=True)
     print(f"[trades] _import_meta.json: {meta_path}")
 
     # ── 5. 摘要 ──

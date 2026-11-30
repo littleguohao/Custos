@@ -64,6 +64,8 @@ from custos.core.trades.incremental_ledger import (
     compute_positions,
     norm,
 )
+from custos.core.paths import read_json, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 BASELINE_FORMAT = (
     '--baseline 期初持仓 JSON 格式：[{"代码": "600000", "名称": "浦发银行", '
@@ -189,11 +191,7 @@ def reconcile(
     ledger_path = ledger_path or LEDGER  # 同上：调用时解析
     positions_path = positions_path or POS
     rep = replay_ledger(ledger_path, baseline)
-    actual = (
-        json.loads(positions_path.read_text(encoding="utf-8"))
-        if positions_path.exists()
-        else []
-    )
+    actual = read_json(positions_path, [])
     # 持仓快照中的非 A 股（港股 market=HK）不进 A 股口径对账，与回放侧过滤一致。
     from custos.core.code_utils import is_a_share_position  # 局部导入避免环
 
@@ -234,7 +232,7 @@ def _load_baseline(path_str: str) -> list[dict]:
     if not p.is_file():
         raise SystemExit(f"--baseline 文件不存在：{p}\n{BASELINE_FORMAT}")
     try:
-        rows = json.loads(p.read_text(encoding="utf-8"))
+        rows = read_json_strict(p)
     except ValueError as e:
         raise SystemExit(f"--baseline 不是合法 JSON：{p}（{e}）\n{BASELINE_FORMAT}")
     if not isinstance(rows, list):
@@ -274,7 +272,7 @@ def main(argv=None) -> int:
     day = a.date or cn_now().strftime("%Y-%m-%d")
     out = Path(a.out) if a.out else QUALITY_DIR / f"{day}_ledger_reconcile.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, r)
 
     print(json.dumps(r, ensure_ascii=False, indent=2))
     if r["status"] != "ok":

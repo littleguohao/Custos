@@ -7,7 +7,7 @@ v0.162 起人读的 `portfolio_review.md` 停产（展示层当时并入 chief �
 """
 
 from __future__ import annotations
-import argparse, json, sys
+import argparse, sys
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -23,6 +23,7 @@ from custos.core.exit_rules import (  # noqa: E402  L0，止盈止损规则唯�
     LOSS_REDUCTION_ENABLED,
     LOSS_REDUCTION_PCT,
 )
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 def classify(r):
@@ -95,9 +96,7 @@ def main():
         )
     require("holding_review", reviews)
     out_json = DATA / "holdings" / f"{a.date}_holding_review.json"
-    out_json.write_text(
-        json.dumps(reviews, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_json, reviews)
     print(out_json)
 
 

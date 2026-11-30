@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,6 +18,8 @@ from typing import Any
 from custos.datasource.local_tdx import tq_sector  # noqa: E402  复用其 TdxW 探测 + tqcenter 惰性导入
 from custos.core.code_utils import bare_code, code6_of  # noqa: E402
 from custos.core.paths import MARKET_DIR, TDX_ROOT, cn_now  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # TQ 的周期串是 "1d"(探针 governance/data/TDX_LOCAL_INTERFACES.md「周期串是 1d」:缺省或写错报
 # ErrorId=5 periodstr error)。此前默认 "day" → 400+ 板块逐个报错、日复一日刷不到数据。
@@ -345,9 +346,7 @@ def write_fetch_status(
         "incremental": incremental,
     }
     outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "_fetch_status.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(outdir / "_fetch_status.json", payload)
     return payload
 
 
@@ -455,7 +454,7 @@ def _merge_members_file(mpath: Path, fresh: dict) -> dict:
     """
     existing: dict = {}
     try:
-        got = json.loads(mpath.read_text(encoding="utf-8"))
+        got = read_json_strict(mpath)
         if isinstance(got, dict):
             existing = got
     except (OSError, ValueError) as exc:
@@ -470,7 +469,7 @@ def _merge_members_file(mpath: Path, fresh: dict) -> dict:
         **existing,
         **{k: v for k, v in fresh.items() if k not in guarded},
     }
-    mpath.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
+    write_json(mpath, merged, indent=None)
     return merged
 
 

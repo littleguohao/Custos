@@ -28,7 +28,6 @@ xdxr 字段口径（每 **10 股**）：
 
 from __future__ import annotations
 
-import json
 import pathlib
 import sys
 import contextlib
@@ -42,6 +41,7 @@ import pandas as pd
 
 from custos.core.code_utils import market_of  # noqa: E402
 from custos.core.paths import cn_now, MARKET_DIR  # noqa: E402
+from custos.core.paths import read_json_strict, write_json_atomic  # noqa: E402  v0.625 读 JSON 唯一写法
 
 CACHE_DIR = MARKET_DIR / "xdxr"
 
@@ -77,7 +77,7 @@ def load_xdxr_cache(code: str) -> Optional[list[dict[str, Any]]]:
     if not p.exists():
         return None
     try:
-        d = json.loads(p.read_text(encoding="utf-8"))
+        d = read_json_strict(p)
     except Exception as e:  # noqa: BLE001
         print(f"[WARN] xdxr 缓存损坏 {p.name}: {e}", file=sys.stderr)
         return None
@@ -130,14 +130,12 @@ def save_xdxr_cache(
         payload["shares"] = shares
     elif p.exists():  # 别把已有的股本数据覆盖没了
         try:
-            old = json.loads(p.read_text(encoding="utf-8")).get("shares")
+            old = read_json_strict(p).get("shares")
             if isinstance(old, list):
                 payload["shares"] = old
         except Exception:  # noqa: BLE001, S110
             pass
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)  # 原子替换
+    write_json_atomic(p, payload, indent=None)  # 原子替换（v0.625 写 JSON 唯一写法）
 
 
 def _tdx_market(code: str) -> int:
@@ -323,7 +321,7 @@ def get_shares_events(
         p = _cache_path(code)
         if p.exists():
             try:
-                d = json.loads(p.read_text(encoding="utf-8"))
+                d = read_json_strict(p)
                 sh = d.get("shares")
                 if isinstance(sh, list):
                     return sh
@@ -470,7 +468,7 @@ def cache_age_days(code: str) -> Optional[float]:
     if not p.exists():
         return None
     try:
-        d = json.loads(p.read_text(encoding="utf-8"))
+        d = read_json_strict(p)
         ts = d.get("fetched_at")
         if not ts:
             return None
@@ -766,7 +764,7 @@ def _cmd_stats(max_age: float) -> int:
     n_ev = 0
     for p in files:
         try:
-            n_ev += int(json.loads(p.read_text(encoding="utf-8")).get("n") or 0)
+            n_ev += int(read_json_strict(p).get("n") or 0)
         except Exception:  # noqa: BLE001
             pass
     print(f"缓存 {len(files)} 只，累计 {n_ev} 个权息事件")

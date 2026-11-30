@@ -16,6 +16,7 @@ from typing import Any
 from custos.core.paths import BASE, CN_TZ, DATA, KIMI_WORK_CACHE, cn_now
 from custos.core.runtime_guards import previous_confirmed_trading_day
 from custos.datasource.kimiwork_data import KimiWorkDataError, call_api, csv_table
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 CST = CN_TZ  # v0.624 时区唯一定义在 core/paths（原固定 +08:00 偏移，ISO 输出相同）
 POSITIONS = DATA / "trades" / "current_positions.json"
@@ -107,7 +108,7 @@ def collect(
 ) -> dict[str, Any]:
     date_from_iso(day)
     start, end = announcement_window(day)
-    positions = json.loads(positions_path.read_text(encoding="utf-8"))
+    positions = read_json_strict(positions_path)
     if not isinstance(positions, list):
         raise TypeError("current_positions.json 顶层必须是数组")
     holdings = [

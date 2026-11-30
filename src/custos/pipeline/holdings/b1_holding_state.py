@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 from datetime import date, datetime
 from typing import Any
 
@@ -29,6 +28,8 @@ from custos.core.exit_rules import (  # noqa: E402  L0，止盈止损规则唯�
     REDUCTION_PCT_OF_HOLDING,
     SCALE_OUT_TWO_BULL_ENABLED,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 # 次新股前置排除阈值：上市日历天数 < 20 标记
@@ -457,12 +458,8 @@ def main() -> None:
     ap.add_argument("--market-regime", default="")
     args = ap.parse_args()
     technical_path = DATA / "holdings" / f"{args.date}_holding_technical_summary.json"
-    rows = json.loads(technical_path.read_text(encoding="utf-8"))
-    market = json.loads(
-        (DATA / "market" / f"{args.date}_market_timing_input.json").read_text(
-            encoding="utf-8"
-        )
-    )
+    rows = read_json_strict(technical_path)
+    market = read_json_strict(DATA / "market" / f"{args.date}_market_timing_input.json")
     # 归一化:amv_zone 写的是"空头触发",按 == "空头" 判定会让 P1 最高优先级减仓信号不发(审计 B1)
     regime = normalize_regime(
         args.market_regime
@@ -486,7 +483,7 @@ def main() -> None:
     # ChiefDecision（P0 ⇒ 清仓、P1 ⇒ 减仓），标错就直接错在交易计划里。
     require("b1_holding_state", result)
     out = DATA / "holdings" / f"{args.date}_b1_holding_state.json"
-    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, result)
     print(out)
 
 

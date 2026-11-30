@@ -60,6 +60,12 @@ REGISTRY = {
     "交易日": ("core/runtime_guards.py", "trading_day_status"),
     # v0.624（owner 2026-11-30「再看看还有哪些重复逻辑」）
     "逐行读 JSONL": ("core/paths.py", "iter_jsonl"),
+    # v0.625（owner 2026-11-30「读写 JSON 都按建议统一」）
+    "读 JSON（缺失 / 损坏都抛）": ("core/paths.py", "read_json_strict"),
+    "读 JSON（缺失 ⇒ 默认，损坏 ⇒ 抛）": ("core/paths.py", "read_json"),
+    "写 JSON（allow_nan=False）": ("core/paths.py", "write_json"),
+    "原子写 JSON": ("core/paths.py", "write_json_atomic"),
+    "表格 NaN ⇒ null": ("core/paths.py", "json_nan_to_none"),
     "北京时间当前时刻": ("core/paths.py", "cn_now"),
     "stage 输出末行": ("core/pipeline_kit.py", "last_line"),
     "跑 stage 并记计时日志": ("core/pipeline_kit.py", "run_and_log"),
@@ -590,3 +596,94 @@ def test_iter_jsonl_semantics_v0624(tmp_path):
     with pytest.raises(ValueError):
         list(iter_jsonl(p, strict=True))
     assert list(iter_jsonl(tmp_path / "missing.jsonl")) == []
+
+
+def _json_rw_sites():
+    """paths 之外手写的 json.loads(X.read_text()) / json.load / X.write_text(json.dumps()) / json.dump。"""
+
+    def is_attr(n, name):
+        return (
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == name
+            and isinstance(n.func.value, ast.Name)
+            and n.func.value.id in ("json", "_json")
+        )
+
+    out = []
+    for p in _files():
+        rel = _rel(p)
+        if rel in ("core/paths.py", "core/code_freeze.py"):
+            # code_freeze 是自举模块：在冻结生效前导入 paths 会让 paths 绕开代码冻结
+            continue
+        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            a = n.args[0] if isinstance(n, ast.Call) and n.args else None
+            if (
+                is_attr(n, "loads")
+                and isinstance(a, ast.Call)
+                and getattr(a.func, "attr", "") == "read_text"
+            ):
+                out.append(f"{rel}:{n.lineno} 读")
+            elif is_attr(n, "load") or is_attr(n, "dump"):
+                out.append(f"{rel}:{n.lineno} {n.func.attr}")
+            elif (
+                isinstance(n, ast.Call)
+                and getattr(n.func, "attr", "") == "write_text"
+                and a is not None
+                and is_attr(a, "dumps")
+            ):
+                out.append(f"{rel}:{n.lineno} 写")
+    return out
+
+
+def test_json_read_write_single_source_v0625():
+    """读 JSON 只用 read_json_strict / read_json / read_json_or，写只用 write_json / write_json_atomic（allow_nan=False）。"""
+    bad = _json_rw_sites()
+    assert not bad, "读写 JSON 请走 core/paths 的统一函数：\n  " + "\n  ".join(bad)
+
+
+def test_json_read_write_semantics_v0625(tmp_path):
+    import pytest
+
+    from custos.core.paths import (
+        read_json,
+        read_json_or,
+        read_json_strict,
+        write_json,
+        write_json_atomic,
+    )
+
+    ok, bad, bom, miss = (
+        tmp_path / n for n in ("ok.json", "bad.json", "bom.json", "miss.json")
+    )
+    ok.write_text('{"a": 1}', encoding="utf-8")
+    bad.write_text("{bad", encoding="utf-8")
+    bom.write_bytes(b"\xef\xbb\xbf[1]")
+    assert (
+        read_json_strict(ok)
+        == read_json(ok, None)
+        == read_json_or(ok, None)
+        == {"a": 1}
+    )
+    assert read_json_strict(bom) == read_json(bom, 0) == read_json_or(bom, 0) == [1]
+    with pytest.raises(OSError):
+        read_json_strict(miss)
+    with pytest.raises(ValueError):
+        read_json_strict(bad)
+    with pytest.raises(ValueError):
+        read_json(bad, {})
+    assert (
+        read_json(miss, {}) == {}
+        and read_json_or(miss, 7) == 7
+        and read_json_or(bad, 7) == 7
+    )
+    with pytest.raises(ValueError):
+        write_json(tmp_path / "n.json", {"x": float("nan")})
+    write_json(
+        tmp_path / "t.json",
+        {"x": float("nan"), "y": [float("inf"), 1.5]},
+        nan_as_null=True,
+    )
+    assert read_json_strict(tmp_path / "t.json") == {"x": None, "y": [None, 1.5]}
+    write_json_atomic(tmp_path / "c.json", {"k": "中"}, indent=None)
+    assert (tmp_path / "c.json").read_text(encoding="utf-8") == '{"k": "中"}'

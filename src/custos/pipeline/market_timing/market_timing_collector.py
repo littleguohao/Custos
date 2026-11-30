@@ -31,7 +31,6 @@ python market_timing_collector.py --date 2026-07-09 --amv 1.2
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -51,6 +50,7 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  同包同�
     AMV_LONG_PCT,
     AMV_SHORT_PCT,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 OUT_DIR = MARKET_DIR
 
@@ -454,7 +454,7 @@ def main():
     snapshot_path = MARKET_DIR / f"{args.date}_intraday_snapshot.json"
     if snapshot_path.exists():
         try:
-            snap = json.loads(snapshot_path.read_text(encoding="utf-8"))
+            snap = read_json_strict(snapshot_path)
             n = apply_intraday_to_indices(data["a_share_indices"], snap)
             if n:
                 print(f"[OK] 同日盘中快照回填 a_share_indices.intraday（{n} 只指数）")

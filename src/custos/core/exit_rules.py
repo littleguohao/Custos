@@ -51,11 +51,11 @@ enabled=False，params 记录研究侧默认值（键名与 `simulate_b1_trade` 
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 from typing import Any
 
 from custos.core.paths import EXIT_RULES_FILE
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 
 # --- 止损方案目录（默认 == 当前 live 实际行为）---
 DEFAULT_STOP_RULES: dict[str, dict[str, Any]] = {
@@ -151,10 +151,7 @@ def resolve_exit_rules(overrides: Any) -> dict[str, Any]:
 def load_exit_rule_overrides(path: Path | None = None) -> dict[str, Any]:
     """读 EXIT_RULES.json；缺失/损坏/非 dict 返回 {}（调用方回落默认表，行为不变）。"""
     p = Path(path) if path else EXIT_RULES_FILE
-    try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    data = read_json_or(p, {})
     return data if isinstance(data, dict) else {}
 
 

@@ -8,6 +8,7 @@ import json
 
 
 from custos.core.paths import REVIEW_DIR, REVIEWS, daily_report_dir  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
 REV = REVIEWS / "daily"
 # .json 自 v0.179 落 data/review/（.md 人读报告仍留 REV 下）——模块常量供测试
@@ -97,7 +98,7 @@ def main():
     if md_path is None or json_path is None:
         raise SystemExit("final review artifact missing")
     markdown = md_path.read_text(encoding="utf-8")
-    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    payload = read_json_strict(json_path)
     errors = validate(args.date, markdown, payload)
     result = {
         "date": args.date,

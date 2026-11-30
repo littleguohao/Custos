@@ -10,7 +10,7 @@ analyze_code 是模块级函数便于替换；`--subprocess` 保留旧的逐股 
 """
 
 from __future__ import annotations
-import argparse, json, os, subprocess, sys
+import argparse, os, subprocess, sys
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -19,9 +19,10 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.code_utils import bare_code  # noqa: E402
 from custos.core.paths import BASE, HOLDINGS_DIR, TRADES_DIR  # noqa: E402
-from custos.core.paths import read_json as load  # noqa: E402
+from custos.core.paths import json_nan_to_none, read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 import sys
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 PY = Path(sys.executable)
 TECH = BASE / "src" / "custos" / "pipeline" / "market_timing" / "technical_monitor.py"
@@ -105,14 +106,7 @@ def _analysis_for(code: str, name: str, date: str, use_subprocess: bool) -> dict
             an = {"available": False, "error": f"{type(e).__name__}: {e}"}
         try:
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(
-                json.dumps(
-                    {"code": code, "name": name, "analysis": an},
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
+            write_json(out, {"code": code, "name": name, "analysis": an})
         except OSError as e:
             print(f"[WARN] 单股技术面落盘失败 {code}: {e}", file=sys.stderr)
     _ANALYSIS_CACHE[code] = an
@@ -237,13 +231,15 @@ def main(argv=None):
         else HOLD / f"{a.date}_holding_sector_mapping_enriched.json"
     )
     if mapping.exists():
-        items = load(mapping, [])
+        items = json_nan_to_none(
+            load(mapping, [])
+        )  # 旧文件可能带表格 NaN：读入即清成 null（v0.625）
     else:
         from custos.core.code_utils import is_a_share_position  # noqa: PLC0415
 
         items = [
             pos_to_row(x)
-            for x in load(TRADES, [])
+            for x in json_nan_to_none(load(TRADES, []))
             if x.get("代码") and is_a_share_position(x)
         ]
     if not items:
@@ -253,7 +249,7 @@ def main(argv=None):
     dest.parent.mkdir(parents=True, exist_ok=True)
     # ⚠️ 落盘前校验：11 个消费者，其中 8 处读 latest_date 做陈旧判定。
     require("holding_technical_summary", summary)
-    dest.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(dest, summary)
     print(dest)
     return 0
 

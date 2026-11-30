@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import argparse
-import json
 
 
 from custos.core.paths import DATA  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
 def lifecycle(row: dict, event_count: int) -> dict:
@@ -204,10 +204,7 @@ def main():
     # （精确减仓量另需当日行情授权，复盘层无权给出）、
     # `permission_rule` 必须在（复盘层是解释不是裁决）。
     require("review_enrichment", result)
-    out.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    write_json(out, result)
     print(out)
 
 

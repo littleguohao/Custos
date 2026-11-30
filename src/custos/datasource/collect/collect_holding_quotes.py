@@ -26,7 +26,6 @@ CLI::
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import warnings
@@ -49,6 +48,8 @@ from custos.datasource.collect import online_quotes  # noqa: E402
 from mootdx.reader import Reader  # noqa: E402
 from mootdx.quotes import Quotes  # noqa: E402
 from mootdx.consts import MARKET_SH, MARKET_SZ  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 _reader = None  # lazy init: local .day access only when actually needed
 _client = None  # lazy init: only connect when online access is actually needed
@@ -579,9 +580,7 @@ def main(argv=None) -> int:
     target = args.date
 
     # Load positions
-    raw = json.loads(
-        (TRADES_DIR / "current_positions.json").read_text(encoding="utf-8")
-    )
+    raw = read_json_strict(TRADES_DIR / "current_positions.json")
     holdings = raw if isinstance(raw, list) else raw.get("holdings", [])
 
     holding_quotes = []
@@ -634,7 +633,7 @@ def main(argv=None) -> int:
     out_path = MARKET_DIR / f"{target}_holding_quotes.json"
     if out_path.exists():
         try:
-            prev_data = json.loads(out_path.read_text(encoding="utf-8"))
+            prev_data = read_json_strict(out_path)
             prev_map = {
                 q["code"]: q for q in prev_data.get("quotes", []) if q.get("available")
             }
@@ -656,9 +655,7 @@ def main(argv=None) -> int:
     # ⚠️ 落盘前校验：5 个消费者、⛔硬失败链。分支型 —— 取不到数的票
     # 只有 code/name/market/available/reason，所以只有普遍字段进契约。
     require("holding_quotes", output)
-    out_path.write_text(
-        json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, output)
 
     ok = sum(1 for q in holding_quotes if q.get("available"))
     print(

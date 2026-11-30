@@ -13,7 +13,6 @@ final_close_review / final_review_validator / missing review file) do.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 import time
@@ -41,6 +40,7 @@ from custos.core.pipeline_kit import (
     calendar_gate,
     propagate_gate_code,
 )
+from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 
 REVIEWS = _REVIEWS_ROOT / "daily"
 LOG_DIR = LOGS
@@ -65,12 +65,7 @@ def _no_trades_flag(target: str) -> list[str]:
     该开关永不生效。持仓快照确认（无 no_trades 键）不算无交易确认。
     """
     path = TRADES_DIR / "position_confirmations.json"
-    if not path.exists():
-        return []
-    try:
-        records = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return []
+    records = read_json_or(path, None)
     if not isinstance(records, dict):
         return []
     record = records.get(target)
@@ -85,11 +80,8 @@ _last_line = last_line  # v0.624 唯一实现在 pipeline_kit
 def _reconcile_note(target: str) -> str:
     """把对账结论摘进 run log —— 不阻断也要留痕，否则「持仓与台账脱节」事后无从察觉。"""
     path = QUALITY_DIR / f"{target}_ledger_reconcile.json"
-    try:
-        import json  # noqa: PLC0415
-
-        g = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    g = read_json_or(path, None)
+    if not isinstance(g, dict):
         return "reconcile_json_unreadable"
     return (
         f"status={g.get('status')}, 数量不一致={g.get('qty_mismatch_count')}只, "

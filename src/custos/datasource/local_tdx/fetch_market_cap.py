@@ -64,6 +64,8 @@ from custos.datasource.eastmoney_pagination import (  # noqa: E402
     is_empty_ok,
     page_done,
 )
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 API = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -646,7 +648,7 @@ def _load_samples(sp_path: Path) -> dict:
     两类都跳过重复请求 —— 空日期不重打,避免每次重跑空转。"""
     if sp_path.exists():
         try:
-            data = json.loads(sp_path.read_text(encoding="utf-8"))
+            data = read_json_strict(sp_path)
             if isinstance(data, dict):
                 return {
                     "sampled": data.get("sampled") or [],
@@ -763,18 +765,14 @@ def _sample_dates_loop(
         )
 
     sp_path.parent.mkdir(parents=True, exist_ok=True)
-    sp_path.write_text(
-        json.dumps(
-            {
-                "sampled": sorted(set(sampled)),
-                "empty": sorted(known_empty),
-                "freq": freq,
-                "mv_start": MV_START,
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
+    write_json(
+        sp_path,
+        {
+            "sampled": sorted(set(sampled)),
+            "empty": sorted(known_empty),
+            "freq": freq,
+            "mv_start": MV_START,
+        },
     )
     print(f"\n[OK] 共新增 {total} 条事件 → {out_path}")
     print(

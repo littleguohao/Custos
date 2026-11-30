@@ -35,6 +35,8 @@ if hasattr(sys.stdout, "reconfigure"):
 from custos.core.code_utils import bare_code  # noqa: E402
 from custos.core.paths import SECTORS_DIR, TDX_PYPLUGINS, TDX_ROOT, cn_now  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 SOURCE = "tq_tqcenter"
 # tdxzs3.cfg 是 tdxzs.cfg 的超集（额外含 467 个 881xxx 细分行业），优先使用
@@ -71,7 +73,7 @@ def latest_tq_sector_map(
     if not files:
         return {}
     try:
-        return json.loads(files[-1].read_text(encoding="utf-8")) or {}
+        return read_json_strict(files[-1]) or {}
     except (OSError, ValueError):
         if strict:
             raise
@@ -435,9 +437,7 @@ def main(argv: Optional[list] = None) -> int:
     out_path = SECTORS_DIR / f"{args.date}_tq_sector_map.json"
     SECTORS_DIR.mkdir(parents=True, exist_ok=True)
     require("tq_sector_map", result)
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     quality = result.get("quality") or {}
     rate = quality.get("sector_success_rate")
@@ -454,9 +454,7 @@ def main(argv: Optional[list] = None) -> int:
     else:
         status = "ok"
     result["collection_status"] = status
-    out_path.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    write_json(out_path, result)
 
     summary = {
         "date": args.date,

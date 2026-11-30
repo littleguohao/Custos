@@ -16,6 +16,8 @@ from custos.datasource.news.cls_priority import (
 from custos.core.paths import LOGS, NEWS_DIR, RSS_SOURCE_REGISTRY_FILE, cn_now  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.net_retry import retry_call  # noqa: E402
+from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 REG = RSS_SOURCE_REGISTRY_FILE
 DATA = NEWS_DIR / "rss"
@@ -552,7 +554,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=15)
     ap.add_argument("--limit-per-feed", type=int, default=100)
     a = ap.parse_args()
-    cfg = json.loads(REG.read_text(encoding="utf-8-sig"))
+    cfg = read_json_strict(REG)
     fetched = cn_now().isoformat(timespec="seconds")
     day = DATA / "raw" / a.date
     day.mkdir(parents=True, exist_ok=True)
@@ -688,22 +690,18 @@ def main():
     require("rss_evidence", unique)
     out = DATA / "normalized" / f"{a.date}_rss_evidence.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(unique, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(out, unique)
     LOG.mkdir(parents=True, exist_ok=True)
     lp = LOG / f"{a.date}_collection_log.json"
-    lp.write_text(
-        json.dumps(
-            {
-                "date": a.date,
-                "fetched_at": fetched,
-                "sources": log,
-                "item_count": len(unique),
-                "output": str(out),
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
+    write_json(
+        lp,
+        {
+            "date": a.date,
+            "fetched_at": fetched,
+            "sources": log,
+            "item_count": len(unique),
+            "output": str(out),
+        },
     )
     print(
         json.dumps(

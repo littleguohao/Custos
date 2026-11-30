@@ -11,7 +11,6 @@ v0.612 起 14:45 报告停用，不再要求新增尾盘输入；旧 `_1445_revi
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 
@@ -19,6 +18,7 @@ from custos.core.paths import DATA, LOGS  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 LOG = LOGS
 
@@ -189,10 +189,7 @@ def main():
     # ⚠️ 落盘前校验：⛔硬失败链。`behavior_checks`（纪律结论）与 `missing`
     # （数据缺口）必须都在 —— 混淆会让「缺文件」看起来像「违纪」。
     require("execution_review", result)
-    out.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False),
-        encoding="utf-8",
-    )
+    write_json(out, result)
     print(out)
 
 

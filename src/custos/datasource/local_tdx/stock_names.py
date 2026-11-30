@@ -60,6 +60,7 @@ for _s in (sys.stdout, sys.stderr):
 
 from custos.core.code_utils import code6_of, market_of  # noqa: E402
 from custos.core.paths import DATA, cn_today  # noqa: E402
+from custos.core.paths import read_json_strict, write_json_atomic  # noqa: E402  v0.625 读 JSON 唯一写法
 
 CACHE = DATA / "market" / "stock_name_map.json"
 
@@ -559,10 +560,7 @@ def save_cache(name_map: dict[str, str], source: str, path: Path | None = None) 
         "count": len(name_map),
         "names": name_map,
     }
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_suffix(out.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(out)
+    write_json_atomic(out, payload, indent=None)  # v0.625 写 JSON 唯一写法
     return out
 
 
@@ -574,7 +572,7 @@ def load_cache(path: Path | None = None) -> tuple[dict[str, str], dict[str, Any]
     """
     p = Path(path or CACHE)
     try:
-        raw = json.loads(p.read_text(encoding="utf-8"))
+        raw = read_json_strict(p)
     except (OSError, ValueError) as exc:
         return {}, {
             "available": False,

@@ -119,6 +119,8 @@
 | 台账每日快照 / JSONL 合并写 / 读 JSON 缺省 | `paths.backup_ledger_daily` / `merge_write_jsonl` / `read_json_or` | append-only 台账首写前快照；去重原子写；缺失损坏返回默认值（v0.622 周报、主题追踪也改用） |
 | TDX 重建连接重试 | `net_retry.call_with_reconnect` | 第 2 次起强制新连接 |
 | 逐行读 JSONL | `paths.iter_jsonl` | 跳空行；坏行宽松跳过（可回调计数）或 strict 抛错；按换行符切行，不在 U+2028 处断记录（v0.624） |
+| 读 JSON | `paths.read_json_strict` / `read_json` / `read_json_or` | 缺失 / 损坏：抛 / 抛（关键输入）；默认 / 抛（读-改-写的累积文件）；默认 / 默认（旁路、展示、缓存）。编码一律 utf-8-sig（v0.625） |
+| 写 JSON | `paths.write_json` / `write_json_atomic` | allow_nan=False，NaN 当场报错；表格来源（持仓、已清仓、持仓板块映射、选股充实里的财务表字段）传 nan_as_null 写成 null（v0.625） |
 | 北京时区 / 当前时刻 | `paths.CN_TZ` / `cn_now` | 不再各写 ZoneInfo / 固定 +08:00 / 取本机时区（v0.624） |
 | stage 末行 / 跑 stage 记日志 | `pipeline_kit.last_line` / `run_and_log` | runner 1700 / 1800 共用；run_and_log 接收各 runner 的 _stage（v0.624） |
 | 定点小数文本 | `fmt.num_text` / `signed_num_text` | 缺失 / 非有限值渲染「待确认」（v0.624 持仓 BBI 文案改用） |
