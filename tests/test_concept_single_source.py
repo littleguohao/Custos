@@ -76,6 +76,9 @@ REGISTRY = {
         "pipeline/market_timing/amv_context.py",
         "ledger_confirmed",
     ),
+    # v0.628
+    "0AMV 当日分区": ("pipeline/market_timing/amv_state.py", "daily_zone"),
+    "0AMV 粘滞状态转移": ("pipeline/market_timing/amv_state.py", "sticky_state"),
     "北京时间当前时刻": ("core/paths.py", "cn_now"),
     "stage 输出末行": ("core/pipeline_kit.py", "last_line"),
     "跑 stage 并记计时日志": ("core/pipeline_kit.py", "run_and_log"),
@@ -838,3 +841,43 @@ def test_jsonl_writers_semantics_v0627(tmp_path):
     write_jsonl_atomic(f, [{"k": 1, "v": [1, 2]}], compact=True)
     assert f.read_text(encoding="utf-8") == '{"k":1,"v":[1,2]}\n'
     assert not (tmp_path / "x.jsonl.tmp").exists()
+
+
+def test_amv_thresholds_compared_only_in_amv_state_v0628():
+    """0AMV 阈值比较（> AMV_LONG_PCT / < AMV_SHORT_PCT）只在 amv_state 一处；研究侧也算。"""
+    bad = []
+    for r in list(PROD) + [ROOT / "research"]:
+        for p in r.rglob("*.py"):
+            if (
+                "__pycache__" in p.parts
+                or _rel(p) == "pipeline/market_timing/amv_state.py"
+            ):
+                continue
+            for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+                if isinstance(n, ast.Compare) and any(
+                    isinstance(op, (ast.Gt, ast.Lt, ast.GtE, ast.LtE)) for op in n.ops
+                ):
+                    names = {
+                        getattr(x, "id", getattr(x, "attr", None))
+                        for x in [n.left, *n.comparators]
+                    }
+                    if names & {"AMV_LONG_PCT", "AMV_SHORT_PCT"}:
+                        bad.append(f"{_rel(p)}:{n.lineno}")
+    assert not bad, (
+        "0AMV 分区请调 amv_state.daily_zone / sticky_state：\n  " + "\n  ".join(bad)
+    )
+
+
+def test_amv_zone_semantics_v0628():
+    from custos.pipeline.market_timing.amv_state import daily_zone, sticky_state
+
+    assert [daily_zone(v) for v in (4.0, 4.01, -2.3, -2.31, 0, None)] == [
+        "中性",
+        "做多",
+        "中性",
+        "空头",
+        "中性",
+        None,
+    ]
+    assert sticky_state("空头", 3.9) == "空头" and sticky_state("空头", 4.1) == "做多"
+    assert sticky_state("做多", None) == "做多" and sticky_state("中性", -3) == "空头"

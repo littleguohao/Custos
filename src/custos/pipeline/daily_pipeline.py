@@ -41,15 +41,12 @@ from custos.core.paths import (
 )
 from custos.core.contracts import require
 from custos.core.pipeline_kit import run_stage
-from custos.pipeline.market_timing.amv_state import (  # L4→L3，0AMV 阈值唯一来源
-    AMV_LONG_PCT,
-    AMV_SHORT_PCT,
-)
 from custos.pipeline.market_timing.market_timing_collector import (  # 超阈值口径单源
     EXTREME_AMV_PCT,
 )
 from custos.core.paths import read_json_or, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 PY = sys.executable
 # ⚠️ 路径**一律从 paths 导入**，不在这里重拼。
@@ -104,11 +101,7 @@ def apply_manual_market(
         if amv_zone:
             d["amv_0"]["amv_zone"] = amv_zone
         elif amv_pct is not None:
-            d["amv_0"]["amv_zone"] = (
-                "做多"
-                if amv_pct > AMV_LONG_PCT
-                else ("空头" if amv_pct < AMV_SHORT_PCT else "中性")
-            )
+            d["amv_0"]["amv_zone"] = daily_zone(amv_pct)
     dq = d.setdefault("data_quality", {})
     dq.setdefault("sources", []).append("daily_pipeline_manual_args")
     dq.setdefault("notes", []).append(

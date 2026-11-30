@@ -26,8 +26,9 @@ def _args(tmp_path, tag="t"):
 
 
 def test_thresholds_match_live_single_source():
-    assert ar.LONG_PCT == amv_state.AMV_LONG_PCT
-    assert ar.SHORT_PCT == amv_state.AMV_SHORT_PCT
+    # v0.628：当日分区委托 live 唯一判定，不再抄阈值常量
+    assert ar.daily_zone is amv_state.daily_zone
+    assert not hasattr(ar, "LONG_PCT") and not hasattr(ar, "SHORT_PCT")
 
 
 def test_s0_matches_backtest_replay():

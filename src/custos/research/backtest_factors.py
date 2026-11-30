@@ -4538,15 +4538,12 @@ def _amv_regime_from_records(records: list[dict[str, Any]]) -> dict[str, str]:
 
     复刻 amv_state：空头/做多一旦进入则锁定，直到反向阈值触发；起始中性。
     """
+    from custos.pipeline.market_timing.amv_state import sticky_state  # noqa: PLC0415
+
     regime: dict[str, str] = {}
     state = "中性"
     for r in sorted(records, key=lambda x: x.get("date", "")):
-        v = r.get("change_pct")
-        if v is not None:
-            if v > 4:
-                state = "做多"
-            elif v < -2.3:
-                state = "空头"
+        state = sticky_state(state, r.get("change_pct"))  # v0.628 粘滞转移唯一实现
         regime[str(r.get("date"))[:10]] = state
     return regime
 

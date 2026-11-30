@@ -51,6 +51,7 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  同包同�
     AMV_SHORT_PCT,
 )
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 OUT_DIR = MARKET_DIR
 
@@ -143,13 +144,8 @@ def trend(rows: list[dict]) -> dict:
 
 
 def amv_zone(v):
-    if v is None:
-        return ""
-    if v > AMV_LONG_PCT:
-        return "做多"
-    if v < AMV_SHORT_PCT:
-        return "空头"
-    return "中性"
+    """``amv_0.amv_zone`` 字段（契约必填 str）：委托 ``amv_state.daily_zone``，缺值写空串。"""
+    return daily_zone(v) or ""
 
 
 def _vipdoc_rows(code: str, count: int = 5) -> list[dict]:
@@ -377,7 +373,7 @@ def main():
                 "二次确认，照常落盘。",
                 file=sys.stderr,
             )
-        if args.amv > AMV_LONG_PCT or args.amv < AMV_SHORT_PCT:
+        if daily_zone(args.amv) in ("做多", "空头"):
             print(
                 f"[WARN] ⚠️ 0AMV 录入值 {args.amv:+.2f}% 跨过状态机阈值"
                 f"（>{AMV_LONG_PCT:+g}% 做多 / <{AMV_SHORT_PCT:+g}% 空头）——"

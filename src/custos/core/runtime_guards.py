@@ -346,9 +346,9 @@ _REGIME_ALLOW_INCREASE = {"做多", "中性"}
 def normalize_regime(raw: str) -> str:
     """把 regime 文本归一到 {做多, 中性, 空头, 未知}。
 
-    存在三套并行词表:amv_state 写 `做多/中性/空头`;`amv_zone` 是 `做多触发/空头触发/阈值内`,
-    而 merge_incremental_market 会用 amv_zone 兜底填 effective_state;README 又写作"多头"。
-    归一后再判白名单,避免任何一套词表漏进"未知"分支被误当可加仓。
+    v0.628 起生产侧只写一套词表 `做多/中性/空头`（effective_state、amv_zone、daily_zone 都由
+    amv_state.daily_zone / _resolve_state 产出）。历史产物里还有 `做多触发/空头触发/阈值内`（旧 daily_zone）
+    与「多头」等写法，人工录入也可能用到，所以归一保留：归一后再判白名单，任何写法都不会漏进「未知」被误当可加仓。
     """
     s = str(raw or "").strip()
     if not s:

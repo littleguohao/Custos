@@ -26,14 +26,12 @@ from typing import Any, Optional
 
 from custos.core.paths import LOGS, RESEARCH_DIR
 from custos.research import load_window as lw
+from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 CRITERIA_VERSION = "v0.511"
 
 LONG, SHORT = "做多", "空头"
-LONG_PCT, SHORT_PCT = (
-    4.0,
-    -2.3,
-)  # 与 amv_state.AMV_LONG_PCT / AMV_SHORT_PCT 一致（钉测核对）
+# v0.628：阈值与当日分区只在 amv_state（daily_zone），本模块不再抄常量
 TWO_DAY_SUM = 4.0
 REV_NS = (5, 10, 20)
 POS_LOOKBACK = 60
@@ -87,9 +85,10 @@ def replay(
         trig = None
         if v is not None:
             v = float(v)
-            if v > LONG_PCT:
+            zone = daily_zone(v)  # v0.628 当日分区唯一判定
+            if zone == LONG:
                 state, trig = LONG, "single"
-            elif v < SHORT_PCT:
+            elif zone == SHORT:
                 state, trig = SHORT, "short"
             elif variant == "S1" and prev is not None and prev["chg"] is not None:
                 adjacent = pos is None or (

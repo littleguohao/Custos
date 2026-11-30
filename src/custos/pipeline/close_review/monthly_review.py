@@ -225,7 +225,7 @@ def _month_environment(
     if regimes is None:
         unavailable.append(f"0AMV 历史缺失：{amv_path}")
         regimes = {}
-    regime_counts = {"多头": 0, "震荡": 0, "空头": 0}
+    regime_counts = {"做多": 0, "中性": 0, "空头": 0}  # v0.628 状态机状态（同周报）
     for d in trading_days:
         r = regimes.get(d)
         if r:
@@ -518,8 +518,8 @@ def render_markdown(review: dict) -> str:
         "",
         "## 1. 月度市场环境和主线阶段",
         "",
-        f"- 交易日 {env['n_trading_days']} 天；0AMV regime 分布：多头 "
-        f"{env['regime_counts'].get('多头', 0)} / 震荡 {env['regime_counts'].get('震荡', 0)} / "
+        f"- 交易日 {env['n_trading_days']} 天；0AMV 状态分布：做多 "
+        f"{env['regime_counts'].get('做多', 0)} / 中性 {env['regime_counts'].get('中性', 0)} / "
         f"空头 {env['regime_counts'].get('空头', 0)} 天",
         f"- 基准（上证指数）月涨跌：{_fmt(env['benchmark_month_pct'], '%')}",
         "",

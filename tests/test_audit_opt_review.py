@@ -1204,17 +1204,41 @@ class TestWeeklyReviewLocalDegradation:
         path.write_text(
             "\n".join(
                 [
-                    json.dumps({"date": "2026-07-13", "amv_change_pct": "N/A"}),
-                    json.dumps({"date": "2026-07-14", "amv_change_pct": 5.0}),
-                    json.dumps({"date": "2026-07-15", "amv_change_pct": None}),
-                    json.dumps({"date": "2026-07-16", "amv_change_pct": "-3.1"}),
+                    json.dumps(
+                        {
+                            "date": "2026-07-13",
+                            "amv_change_pct": "N/A",
+                            "quality": "confirmed",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "date": "2026-07-14",
+                            "amv_change_pct": 5.0,
+                            "quality": "confirmed",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "date": "2026-07-15",
+                            "amv_change_pct": None,
+                            "quality": "confirmed",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "date": "2026-07-16",
+                            "amv_change_pct": "-3.1",
+                            "quality": "confirmed",
+                        }
+                    ),
                 ]
             ),
             encoding="utf-8",
         )
         got = wr.load_amv_regimes(path)
         assert set(got) == {"2026-07-14", "2026-07-16"}  # 脏值跳过，其余照用
-        assert got["2026-07-14"]["regime"] == "多头"
+        assert got["2026-07-14"]["regime"] == "做多"  # v0.628 状态机状态
         assert got["2026-07-16"]["regime"] == "空头"
 
     def test_malformed_closed_range_does_not_raise(self, tmp_path):

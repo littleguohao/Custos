@@ -59,9 +59,12 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.paths import ARTIFACT_LOGS, TRADES_DIR, cn_now  # noqa: E402
 from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.pipeline.market_timing.amv_state import (  # noqa: E402  v0.628 0AMV 分区唯一实现
+    AMV_LONG_PCT,
+    AMV_SHORT_PCT,
+    daily_zone,
+)
 
-BEAR_THRESHOLD = -2.3  # amv_change_pct < 此值当日进入空头（严格，同 live）
-BULL_THRESHOLD = 4.0  # amv_change_pct > 此值当日进入多头（严格，同 live）
 REBOUND_SELL_PCT = 0.20  # 反弹日减仓比例
 
 LEDGER_PATH = TRADES_DIR / "master_trade_ledger.csv"
@@ -108,14 +111,10 @@ def build_regime_map(records: list[dict]) -> dict[str, str]:
     regime: dict[str, str] = {}
     state = "neutral"
     for rec in records:
-        cp = rec.get("change_pct")
-        if cp is not None:
-            # 严格不等号，与 live amv_state / 引擎 _amv_regime_from_records 同口径
-            # （v0.396 owner 2026-10-16 拍板统一；原 <= / >= 在恰为 −2.30 / 4.00 的日子分叉）
-            if cp < BEAR_THRESHOLD:
-                state = "bear"
-            elif cp > BULL_THRESHOLD:
-                state = "bull"
+        # v0.628：分区委托 live 唯一判定 amv_state.daily_zone（严格不等号，v0.396 已统一）
+        state = {"做多": "bull", "空头": "bear"}.get(
+            daily_zone(rec.get("change_pct")) or "", state
+        )
         regime[rec["date"]] = state
     return regime
 
@@ -567,8 +566,8 @@ def build_report(result: dict[str, Any]) -> str:
     a(f"- 生成时间：{result['generated_at']}")
     a(f"- 台账：{result['ledger_path']}（{result['trade_count']} 条）")
     a(
-        f"- 区间定义：amv_change_pct <= {BEAR_THRESHOLD} 当日进入空头；"
-        f">= +{BULL_THRESHOLD} 当日进入多头；触发日前为 neutral（边界含当日）"
+        f"- 区间定义：amv_change_pct < {AMV_SHORT_PCT} 当日进入空头；"
+        f"> +{AMV_LONG_PCT} 当日进入多头；触发日前为 neutral（边界含当日）"
     )
     a("")
 

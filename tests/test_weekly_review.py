@@ -69,7 +69,10 @@ def write_amv(base: Path, entries: list[tuple[str, float]]) -> None:
     path = base / "data" / "market" / "0amv_observations.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        "\n".join(json.dumps({"date": d, "amv_change_pct": p}) for d, p in entries),
+        "\n".join(
+            json.dumps({"date": d, "amv_change_pct": p, "quality": "confirmed"})
+            for d, p in entries
+        ),
         encoding="utf-8",
     )
 

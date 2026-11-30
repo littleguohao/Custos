@@ -337,8 +337,7 @@ class TestDailyPipelineBypassGuard:
         from custos.pipeline import daily_pipeline as dp
 
         assert dp.EXTREME_AMV_PCT is mtc.EXTREME_AMV_PCT
-        assert dp.AMV_LONG_PCT is amv_state.AMV_LONG_PCT
-        assert dp.AMV_SHORT_PCT is amv_state.AMV_SHORT_PCT
+        assert dp.daily_zone is amv_state.daily_zone  # v0.628 当日分区唯一判定
 
     def test_confirm_extreme_forwarded_to_collector(self, monkeypatch, tmp_path):
         """--confirm-extreme 必须透传给 collector 子 stage（否则子 stage 拦死）。"""

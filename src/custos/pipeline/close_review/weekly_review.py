@@ -22,7 +22,7 @@
   （cost * (1 + mfe_pct/100)），且 mfe_date 晚于卖出日；隐含 MFE 价超过卖出价
   (1 + SELL_FLY_PCT) 记为卖飞候选。代码不在后续 mfe_mae 中 = 无法评估，不计命中。
 - 持有期分布：平仓单按持有天数 <= SHORT_HOLD_DAYS 分组，统计短持有组的亏损贡献。
-- 市场背景：0AMV > 4% = 多头，< -2.3% = 空头（与 final_review 口径一致），
+- 市场背景：0AMV 状态机状态（做多 / 中性 / 空头，>4% 进做多、<-2.3% 进空头、之间粘滞；v0.628 起与 live 同口径），
   其余为震荡。统计空头天数占比，及卖出日处于空头状态的平仓单亏损占比。
 - 持仓周度表现：价格取 final_review.revalued_positions（含权重）优先、
   holding_quotes 收盘价兜底；贡献估算 = 周初权重 × 周涨跌幅（pp）；
@@ -68,7 +68,6 @@ from pathlib import Path
 
 
 from custos.core.paths import (  # noqa: E402
-    iter_jsonl,
     read_json_or,
     BASE,
     CALENDAR_RELPATH,
@@ -95,8 +94,6 @@ STOP_LOSS_PCT = -7.0  # b1 短线止损线：已实现亏损超过该值 = 止�
 SELL_FLY_PCT = 0.03  # 后续 MFE 超卖出价 3% 以上 = 卖飞候选
 SHORT_HOLD_DAYS = 20  # 短持有分界线（天）
 PLAN_LOOKBACK_DAYS = 10  # 向前寻找计划来源 final_review 的最大自然日数
-AMV_BULL_PCT = 4.0  # 0AMV 多头阈值
-AMV_BEAR_PCT = -2.3  # 0AMV 空头阈值
 
 BUY, SELL = "买入", "卖出"
 
@@ -308,37 +305,27 @@ def fifo_pair(trades: list[dict]) -> list[dict]:
 
 
 def load_amv_regimes(path: Path) -> dict[str, dict] | None:
-    """0AMV 历史 -> {date: {amv_change_pct, regime}}，同日取最后一条记录。
+    """0AMV 台账 -> {date: {amv_change_pct, regime}}；regime 是**状态机状态**（做多 / 中性 / 空头）。
 
-    单条脏记录只跳过自己:`float(pct)` 此前无防守，一条 "N/A" 就抛 ValueError 打断
-    **整份**周报（本函数在 build_weekly_review 主路径上）。跳过的条数打 WARN。
+    v0.628（owner 2026-11-30「可统一的全部统一」）：与 live / 研究同一口径——只读 confirmed、去 superseded、
+    同日取 recorded_at 最晚（``amv_context.ledger_confirmed``），按粘滞状态机重放（``amv_context.replay``）。
+    🔄 此前按当日阈值分区（多头 / 震荡 / 空头），不粘滞、也不过滤未确认 / 作废记录。
+    单条脏记录只跳过自己并打 WARN（本函数在 build_weekly_review 主路径上，不能打断整份周报）。
     """
     if not path.exists():
         return None
-    regimes: dict[str, dict] = {}
-    bad: list[str] = []
-    skipped = 0
-    for rec in iter_jsonl(path, on_bad=bad.append):  # v0.624 JSONL 唯一写法
-        if not isinstance(rec, dict):
-            skipped += 1
-            continue
-        day = rec.get("date")
-        pct = rec.get("amv_change_pct")
-        if not day or pct is None:
-            continue
-        try:
-            pct = float(pct)
-        except (TypeError, ValueError):
-            skipped += 1
-            continue
-        regime = (
-            "多头" if pct > AMV_BULL_PCT else ("空头" if pct < AMV_BEAR_PCT else "震荡")
-        )
-        regimes[day] = {"amv_change_pct": pct, "regime": regime}
-    skipped += len(bad)
-    if skipped:
+    from custos.pipeline.market_timing import amv_context as _ac  # noqa: PLC0415
+
+    bad: list[int] = []
+    lines = path.read_text(encoding="utf-8").split("\n")
+    recs = _ac.ledger_confirmed(lines, on_bad=lambda lineno, _exc: bad.append(lineno))
+    regimes = {
+        r["date"]: {"amv_change_pct": r["chg"], "regime": r["state"]}
+        for r in _ac.replay(recs)
+    }
+    if bad:
         print(
-            f"[WARN] 0AMV 历史跳过 {skipped} 条无法解析的记录: {path}", file=sys.stderr
+            f"[WARN] 0AMV 历史跳过 {len(bad)} 条无法解析的记录: {path}", file=sys.stderr
         )
     return regimes
 

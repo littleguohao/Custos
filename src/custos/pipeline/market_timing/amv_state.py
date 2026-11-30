@@ -136,16 +136,37 @@ def _prior_state(hist: dict, day: str, initial: str | None, amv: dict) -> str:
     )
 
 
+def daily_zone(value) -> str | None:
+    """当日 0AMV 分区（**全项目唯一判定**，v0.628）：涨跌幅 > ``AMV_LONG_PCT`` ⇒ 做多，< ``AMV_SHORT_PCT`` ⇒ 空头，
+    其余 ⇒ 中性；缺值 ⇒ None。只看当日读数——跨日状态（进入后粘滞）见 ``sticky_state`` / effective_state。"""
+    if value is None:
+        return None
+    v = float(value)
+    if v > AMV_LONG_PCT:
+        return "做多"
+    if v < AMV_SHORT_PCT:
+        return "空头"
+    return "中性"
+
+
+def sticky_state(prior: str, value) -> str:
+    """0AMV 粘滞状态转移（**全项目唯一实现**，v0.628）：当日落在做多 / 空头区就切过去，其余（含缺值）维持前态。
+    live 的 ``_resolve_state`` 另加「未 confirmed 不驱动转移」；台账重放只读 confirmed 记录，所以直接用这里。"""
+    zone = daily_zone(value)
+    return zone if zone in ("做多", "空头") else prior
+
+
 def _resolve_state(prior: str, value, quality: str, confirmed: bool) -> tuple[str, str]:
     if value is None:
         return prior, "缺值，延续前态"
-    if float(value) > AMV_LONG_PCT:
+    zone = daily_zone(value)
+    if zone == "做多":
         if confirmed:
             return "做多", "单日涨幅>4%（confirmed），切换/维持做多"
         return (
             prior if prior in ("空头", "做多") else "中性"
         ), f"单日涨幅>4%但读数未确认（quality={quality}），不驱动状态转移"
-    if float(value) < AMV_SHORT_PCT:
+    if zone == "空头":
         if confirmed:
             return "空头", "单日跌幅<-2.3%（confirmed），切换/维持空头"
         return (
@@ -156,14 +177,6 @@ def _resolve_state(prior: str, value, quality: str, confirmed: bool) -> tuple[st
     if prior == "做多":
         return "做多", "做多延续；未触发空头阈值"
     return "中性", "无已知锁定前态，处于阈值之间"
-
-
-def _daily_zone(value) -> str:
-    if value is not None and float(value) > AMV_LONG_PCT:
-        return "做多触发"
-    if value is not None and float(value) < AMV_SHORT_PCT:
-        return "空头触发"
-    return "阈值内"
 
 
 def compute(day: str, initial: str | None = None):
@@ -190,7 +203,9 @@ def compute(day: str, initial: str | None = None):
     write_json_atomic(STATE, hist)
     amv.update(
         {
-            "daily_zone": _daily_zone(value),
+            "daily_zone": daily_zone(
+                value
+            ),  # v0.628 词表与 amv_zone 一致：做多 / 中性 / 空头（缺值 None）
             "prior_effective_state": prior,
             "effective_state": state,
             "state_transition_reason": transition,

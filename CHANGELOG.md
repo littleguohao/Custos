@@ -639,6 +639,8 @@
 | 2026-11-30 | v0.626 | 技术信号旧版本删除：一波流 v3、非一波流 v2、五日战法 v2 的实现与参数、calib 模块 b1_structure_v2 / v3，候选表去掉「一波流（提醒，v3 旧口径）」；b1_structure v11（detect 少 one_wave_v3，其余判定不变）。enrich_candidates 删 17 个只给测试转手的导入和已停用的板块相位传参；sector_phase 登记改 debug / none（v0.529 起 live 不再加载） | owner 2026-11-30 | — |
 | 2026-11-30 | v0.627 | 统一（owner 2026-11-30「可统一的全部统一」）：JSONL 写入收成 paths.append_jsonl / write_jsonl_atomic（0AMV 台账追加与纠错重写、影子台账、成交审计、指南针同步、公司概况、研究三本台账；allow_nan=False，行尾统一 \n，此前两处在 Windows 落 \r\n）。v0.625 漏网的 4 处 JSON 落盘（无交易确认、交易日历缓存、Wind 公告、RSS 原始响应）改调 write_json(_atomic) | owner 2026-11-30 | — |
 | 2026-11-30 | v0.627 | 持仓快照 / 0AMV 台账 / 交易日历路径只在 paths 定义（positions_file / amv_ledger_file / calendar_cache_file，24 处改调）；研究读 0AMV 台账委托 amv_context.ledger_confirmed（产物逐位不变）；fmt / 影子台账 / MFE 的可空数值改调 fnum（NaN、±inf 归 None），市值 _f 改 fnum、权息 _f 改 finite。钉测：dumps 结果进文件、手写 open("a")、三个文件名拼路径，paths 之外为 0 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.628 | 周报「空头日 / 空头期亏损占比」与月报 regime 分布改用 0AMV 状态机（只读 confirmed、去 superseded、同日取最晚，>4% 进做多、<-2.3% 进空头、之间粘滞），与 live 同口径；🔄 此前按当日阈值分区（多头 / 震荡 / 空头），不粘滞、不过滤未确认 / 作废记录。月报词表改为 做多 / 中性 / 空头。报告数字会变（空头日按状态计），开发机无台账未量化 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.628 | 0AMV 当日分区唯一判定 amv_state.daily_zone、粘滞转移 sticky_state：collector.amv_zone、daily_pipeline 手录、收盘复盘越线提示、amv_context.replay、研究三份重放（backtest_factors / backtest_0amv_bear_regime / amv_regime_study）改调，合成数据逐位一致；amv_0.daily_zone 词表由 做多触发 / 空头触发 / 阈值内 改为 做多 / 空头 / 中性（缺值 null，无消费方）。钉测：amv_state 之外不得比较 AMV 阈值 | owner 2026-11-30 | — |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

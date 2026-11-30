@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Optional
 
-from custos.pipeline.market_timing.amv_state import AMV_LONG_PCT, AMV_SHORT_PCT
+from custos.pipeline.market_timing.amv_state import sticky_state  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 LONG, SHORT = "做多", "空头"
 POS_LOOKBACK = 60
@@ -91,12 +91,8 @@ def replay(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     state = "中性"
     out = []
     for r in records:
-        v = r["chg"]
-        if v > AMV_LONG_PCT:
-            state = LONG
-        elif v < AMV_SHORT_PCT:
-            state = SHORT
-        out.append({"date": r["date"], "chg": v, "state": state})
+        state = sticky_state(state, r["chg"])  # v0.628 粘滞转移唯一实现
+        out.append({"date": r["date"], "chg": r["chg"], "state": state})
     return out
 
 

@@ -50,6 +50,7 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  L3 同层�
 from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
+from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 REV = REVIEWS / "daily"
 # 盘后复盘 JSON 落点（v0.179 起）：.md 人读报告留 REV 下（文件名带 1700 时点标记），
@@ -810,7 +811,7 @@ def _amv_crossing_alert(value) -> str | None:
     v = optional_finite(value)
     if v is None:
         return None
-    if v > AMV_LONG_PCT or v < AMV_SHORT_PCT:
+    if daily_zone(v) in ("做多", "空头"):
         return (
             f"> ⚠️ **0AMV 越线提示**：当日值 {v:+.2f}% 跨过状态机阈值"
             f"（>{AMV_LONG_PCT:+g}% 做多 / <{AMV_SHORT_PCT:+g}% 空头）——"
