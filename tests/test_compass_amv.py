@@ -122,13 +122,6 @@ class ParseFixtureTest(unittest.TestCase):
             )
         self.assertNotIn("error", out2)
 
-    def test_latest_amv(self) -> None:
-        out = compass_amv.latest_amv(root=str(self.root), truth_path=self.no_truth)
-        self.assertTrue(out["ok"])
-        self.assertEqual(out["close"], 190.0)
-        self.assertEqual(out["prev_close"], 200.0)
-        self.assertEqual(out["change_pct"], -5.0)
-
 
 class MultiBlockChainTest(unittest.TestCase):
     """多块拼接：两个 250 块 + 一个尾块（块间 36 字节间隔、对齐变化）应拼成一条系列。"""
@@ -252,16 +245,6 @@ class ErrorPathTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
 
-    def test_missing_file(self) -> None:
-        out = compass_amv.parse_amv_daily(root=str(self.root))
-        self.assertIn("error", out)
-        self.assertTrue(out["error"].startswith("file_not_found"))
-        self.assertEqual(out["records"], [])
-        self.assertEqual(out["count"], 0)
-        latest = compass_amv.latest_amv(root=str(self.root))
-        self.assertFalse(latest["ok"])
-        self.assertIn("error", latest)
-
     def test_too_small_file(self) -> None:
         _write_vdat(self.root, b"\x01" * 10)
         out = compass_amv.parse_amv_daily(root=str(self.root))
@@ -345,12 +328,6 @@ class RealFileTest(unittest.TestCase):
         for date, pct in expected.items():
             self.assertIn(date, self.by_date, f"缺少记录 {date}")
             self.assertEqual(self.by_date[date]["change_pct"], pct, date)
-
-    def test_latest_close(self) -> None:
-        latest = compass_amv.latest_amv()
-        self.assertTrue(latest["ok"])
-        self.assertAlmostEqual(latest["close"], 207162.61, places=2)
-        self.assertEqual(latest["change_pct"], -5.84)
 
     def test_full_history_since_1993(self) -> None:
         # 多块拼接后 0AMV 全历史起点 1993-01-03

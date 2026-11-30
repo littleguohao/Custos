@@ -8,15 +8,13 @@
 
 from __future__ import annotations
 
-import os
-from datetime import date, datetime
 
 import pandas as pd
 import pytest
 
 from custos.core import code_utils
 from custos.core import runtime_guards as rg
-from custos.core.paths import CN_TZ, cn_now, cn_today
+from custos.core.paths import cn_now, cn_today
 
 # 三套并行词表的全部取值(amv_state / amv_zone / README 措辞),归一后必须落到同一档
 BEAR_WORDS = ["空头", "空头触发", "0AMV空头", "空头区间"]

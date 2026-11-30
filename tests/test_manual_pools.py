@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent

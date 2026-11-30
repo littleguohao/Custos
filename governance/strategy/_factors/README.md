@@ -45,7 +45,7 @@
 | id | 名称 | 备注 |
 |---|---|---|
 | `fundamentals` | 基本面（CZ 三条件代理 + 品质档） | 四面共振基本面腿、🐂 展示 |
-| `sector_phase` | 板块相位（880 MACD） | R4 未复现，降证据层（v0.50 移出可买定义） |
+| `sector_phase` | 板块相位（880 MACD） | R4 未复现，降证据层（v0.50 移出可买定义）；v0.529 起 live 不再加载，v0.626 登记改 debug / none，只供研究 |
 | `bottom_patterns` | W 底 / 红肥绿瘦 | ⚠️ 同模块 `bull_bear_volume` 实为打分腿（见 A 配套） |
 | `rsi_state` | RSI 状态（H3） | 研究打分参考 |
 | `main_rally_factor` | 主升始发点（H4） | 原文两处矛盾，双口径由回测判定 |

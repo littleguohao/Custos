@@ -128,11 +128,6 @@ MODULES: dict[str, dict[str, Any]] = {
         "粉色竖线是检测器的切点（最高 H 或最低 L，切点两侧各 ≥4 个点），每段看首尾的 H、L：都抬高 = 上涨，都降低 = 下跌，其余 = 横盘。"
         "切点或某段判得不对，备注写在哪",
     },
-    "b1_structure_v3": {  # 一波流 v3 候选（owner 2026-11-17）
-        "defmod": "custos.core.factors.b1_structure",
-        "eval": "one_wave_v3",
-        "fields": ["one_wave_v3.status"],
-    },
     "hourglass_b1": {  # v0.535 沙漏后的 B1（owner 2026-11-17：只看沙漏形态）
         "defmod": "custos.core.factors.s_shape",
         "eval": "hourglass_b1",
@@ -146,11 +141,6 @@ MODULES: dict[str, dict[str, Any]] = {
         "fields": ["red_green_v2.status"],
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
-    },
-    "b1_structure_v2": {  # v0.520 候选对照（owner 2026-11-13 校准确认后的非一波流 v2）
-        "defmod": "custos.core.factors.b1_structure",
-        "eval": "b1_structure_v2",
-        "fields": ["non_one_wave_v2.status"],
     },
     "volume_detectors": {
         "defmod": "custos.core.factors.volume_detectors",
@@ -571,12 +561,6 @@ def evaluate(
     if spec is not None and spec["eval"] == "trend_shape":
         rd = trend_shape_readings(frames)
         return {"trend_shape.combo": _shape_combo(rd), **rd}
-    if spec is not None and spec["eval"] == "one_wave_v3":
-        from custos.core.factors import b1_structure as bsm  # noqa: PLC0415
-
-        with patched(defmod, overrides):
-            an = {"one_wave_v3": bsm.check_one_wave_v3(df.reset_index(drop=True))}
-        return {f: field_value(an, f) for f in fields}
     if spec is not None and spec["eval"] == "hourglass_b1":
         from custos.core.factors import s_shape as ssm  # noqa: PLC0415
 
@@ -591,14 +575,6 @@ def evaluate(
         with patched(defmod, overrides):
             an = {"red_green_v2": bp.detect_red_green_v2(df.reset_index(drop=True))}
         return {f: field_value(an, f) for f in fields}
-    if spec is not None and spec["eval"] == "b1_structure_v2":
-        from custos.core.factors import b1_structure as bs  # noqa: PLC0415
-
-        with patched(defmod, overrides):
-            an = {
-                "non_one_wave_v2": bs.check_non_one_wave_v2(df.reset_index(drop=True))
-            }
-            return {f: field_value(an, f) for f in fields}
     aliases = next(
         (v.get("aliases") for v in MODULES.values() if v["defmod"] == defmod), None
     )
@@ -610,8 +586,6 @@ def evaluate(
 #: 合并图集并排展示的检测器读数（键 → 中文名）
 SHAPE_READINGS: dict[str, str] = {
     "one_wave_v4": "一波流 v4",
-    "one_wave_v3": "一波流 v3",
-    "one_wave_v3_distribution": "一波流 v3 顶部出货",
     "swing_state": "走势三态",
     "trend": "趋势三态",
     "wave_type": "前置拉升波",
@@ -628,7 +602,6 @@ def trend_shape_readings(frames: tuple) -> dict[str, Any]:
 
     df, df_long, _idx, code = frames
     d = df.reset_index(drop=True)
-    ow = bsm.check_one_wave_v3(d)
     an = tm.analyze(df_long.reset_index(drop=True), code)
     dist = dm.detect_distribution(d, code)
     from custos.research import swing_state as sws  # noqa: PLC0415
@@ -637,8 +610,6 @@ def trend_shape_readings(frames: tuple) -> dict[str, Any]:
         "_readings": {
             "swing_state": sws.swing_state(df_long.reset_index(drop=True))["state"],
             "one_wave_v4": bsm.check_one_wave_v4(d).get("hit"),
-            "one_wave_v3": ow.get("status") if ow.get("available") else None,
-            "one_wave_v3_distribution": ow.get("distribution"),
             "trend": (an.get("trend") or {}).get("state"),
             "wave_type": (wt.detect_wave_type(d, code) or {}).get("wave_type"),
             "distribution": dist.get("risk_level") if dist.get("hits") else "none",
@@ -1434,9 +1405,7 @@ FIELD_DEF: dict[str, str] = {
     "@sshape_suggest": "S_shape 沙漏评分 S**（0-100）的建议档：压缩收敛 + 枢轴邻近 / 突破 + 量能 + 口袋支点 + 上方套牢 + 均线结构 + 催化 − 放量阴线惩罚；≥70 = 可买、60-69 = 观望、<60 = 不买",
     "hourglass_b1.hit": "沙漏后的 B1（只看形态）：近 60 根内出现过「先收敛、后放量突破」——突破日前 10 根相对再前 10 根日均振幅收敛到 ≤0.75 倍、均量缩到 ≤0.8 倍，突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍；当根日 J<13。图上黄线 = 突破的枢轴价（前 20 根最高），标「沙漏突破」",
     "red_green_v2.status": "红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并，owner 2026-11-16）：近 30 根剔除爆量根（量 ≥ 窗口均量 3 倍）后，阳线总量 > 阴线总量、阳线平均实体更大、阳线根数更多 = 阳占优；三项全反 = 阴占优。阶段底部（收盘距近 120 根最高回撤 ≥30%）+ 阳占优 = red_fat（红肥绿瘦）；阶段顶部（距最高 ≤5%）+ 阴占优 = green_fat（绿肥红瘦）；其余 neutral",
-    "one_wave_v3.status": "一波流判定 v3 候选（owner 2026-11-17：一波流 = 短期快速大涨后下跌，A 上 A 下）。结论三种——一波流：上涨段里 20 根内涨幅 ≥50%（A 上），且回调不缩量（回调段均量 ≥ 上涨段 0.9 倍，A 下）；健康拉升：上涨段涨幅 ≥45% 但不是一波流，且回调缩量（< 上涨段 0.7 倍）、上升 N 型结构不破（高点后收盘不跌破上涨段内最后一个回踩低点）、无出货；判断不了：没有明显上涨段（横盘 / 单边下跌 / 左侧），或回调不缩量 / 有出货。另标「出货」（高点 / 次高点前后 3 日放量大阴）",
-    "non_one_wave_v2.status": "一波流判定 v2 候选（owner 2026-11-13）：健康拉升 / 疑似一波流或出货 / 判断不了三种结论；相对 v1：放量统一为 ≥ 前 5 日均量 1.5 倍且大于区内最大阳线量，次高点放量大阴也算出货，上涨段涨幅 >50% 判断不了",
-    "non_one_wave.status": "一波流判定（B1 §四，现行 v1）：看最近一段上涨 + 回调。结论三种——健康拉升（confirmed：上涨温和放量、高点前后 3 日无放量大阴、回调缩量三条全满足）；疑似一波流 / 出货（revoked：高点附近有放量大阴，或回调中放量跌破启动位）；判断不了（insufficient：其余或找不到完整上涨 + 回调）",
+    "non_one_wave.status": "一波流判定（B1 §四）：看最近一段上涨 + 回调。结论三种——健康拉升（confirmed：上涨温和放量、高点前后 3 日无放量大阴、回调缩量三条全满足）；疑似一波流 / 出货（revoked：高点附近有放量大阴，或回调中放量跌破启动位）；判断不了（insufficient：其余或找不到完整上涨 + 回调）",
     "repair_signals.signals": "B1 修复信号（B1 §四.2）：J 拐头向上（昨日 J≤20 今日上拐）、缩量止跌（量比≤0.7 且涨跌幅在 ±2% 内）是否出现",
     "five_day_entry.hit": "五日战法入场三条件（CZ §十六，缺一不可）：①收盘 > 5 日均价 ②近 3 日量逐日放大，或 3 日都 ≥ 20 日均量 ③近 7 日内有一天量 ≥ 前一日的 1.45 倍",
     "stop_loss_ref.price": "建议止损参考位 = 近 10 个交易日（含当根）的最低价",
@@ -1496,16 +1465,6 @@ FIELD_VALUE_ZH: dict[str, dict[str, str]] = {
         "confirmed": "健康拉升",
         "revoked": "疑似一波流 / 出货",
         "insufficient": "判断不了",
-    },
-    "non_one_wave_v2.status": {
-        "confirmed": "健康拉升",
-        "revoked": "疑似一波流 / 出货",
-        "insufficient": "判断不了",
-    },
-    "one_wave_v3.status": {
-        "one_wave": "一波流",
-        "healthy": "健康拉升",
-        "unclear": "判断不了",
     },
     "distribution_confirm.revoked": {"-": "无失效信号"},
 }
@@ -1717,7 +1676,7 @@ def ingest(d: Path, labels: Optional[Path] = None) -> dict[str, Any]:
 
 
 #: owner 形态 → 各检测器的期望值（缺省 = 该形态对这个检测器不作要求，只进交叉表）。
-#: 一波流 v3 三态：一波流 / 健康拉升 / 其余都是 unclear；趋势三态：上涨 / 下跌 / 横盘震荡。
+#: 趋势三态：上涨 / 下跌 / 横盘震荡。
 SHAPE_EXPECT: dict[str, dict[str, str]] = {
     # v0.552：趋势三态对「当前」状态（转折取后段）；一波流 v3 不再有一一对应的形态，只进交叉表
     "trend": {
@@ -1744,22 +1703,13 @@ def _shape_checks(
         want,
         "无" if rd.get("distribution") in (None, "none") else "有",
     )
-    out["one_wave_v3_distribution"] = (
-        want,
-        "有" if rd.get("one_wave_v3_distribution") else "无",
-    )
     if (
-        ow is not None
-    ):  # v0.553 一波流附加项 ⇔ 一波流 v3 判 one_wave；v0.561 加 v4（live 提醒口径）
-        out["one_wave_v3"] = (
+        ow is not None and "one_wave_v4" in rd
+    ):  # v0.561 一波流附加项 ⇔ v4（live 提醒口径）；v0.626 删 v3
+        out["one_wave_v4"] = (
             "有" if ow else "无",
-            "有" if rd.get("one_wave_v3") == "one_wave" else "无",
+            "有" if rd.get("one_wave_v4") else "无",
         )
-        if "one_wave_v4" in rd:
-            out["one_wave_v4"] = (
-                "有" if ow else "无",
-                "有" if rd.get("one_wave_v4") else "无",
-            )
     if "swing_state" in rd:  # v0.553 走势三态 v2：整条标签（含转折）精确比对
         out["swing_state"] = (
             None if shape == "不确定" else shape,
@@ -2467,12 +2417,12 @@ def _extra_marks(
 
 def platform_marks(df: Any) -> list[dict[str, Any]]:
     """图窗（末 CHART_BARS 根）内的 MACD 平台点；往回匹配的三组标 L1~L3 / H1~H3（v0.512）。"""
-    from custos.pipeline.market_timing import technical_monitor as tm  # noqa: PLC0415
+    from custos.core.factors import b1_structure as bsm  # noqa: PLC0415
 
-    segs = tm.macd_platform_segments(df)
+    segs = bsm.macd_platform_segments(df)
     first = str(df["date"].iloc[max(0, len(df) - CHART_BARS)])[:10]
     # v0.512：标号与候选结构同源（往回匹配三组，同类合并取极值；L1/H1 最早、L3/H3 最新）
-    pts = tm.macd_platform_points(segs, 3)
+    pts = bsm.macd_platform_points(segs, 3)
     for kind in ("L", "H"):
         ks = [x for x in pts if x["kind"] == kind][:3]
         for n, x in enumerate(ks):

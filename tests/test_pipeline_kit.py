@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import math
 
 import pytest
 
@@ -315,7 +314,6 @@ class TestExtractJson:
 # pipeline_kit.run_stage — subprocess timeout behavior
 # ---------------------------------------------------------------------------
 
-import subprocess  # noqa: E402
 import sys  # noqa: E402
 
 

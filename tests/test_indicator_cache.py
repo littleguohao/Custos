@@ -9,7 +9,6 @@ NaN warmup 往返一致；损坏 npz 现算不报错（读松）；形状违规�
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from custos.research import backtest_factors as bf
 from custos.research import indicator_cache as ic_mod

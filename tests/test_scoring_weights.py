@@ -32,7 +32,6 @@ class TestFactorizationIsMoveNotCopy:
     def test_fundamentals_is_same_object(self):
         assert fin.financial_factor is fund.financial_factor
         assert fin.REPORT_MAX_AGE_DAYS == fund.REPORT_MAX_AGE_DAYS
-        assert sc.fundamental_quality is fund.fundamental_quality
 
     def test_factors_registered(self):
         from custos.core import factors

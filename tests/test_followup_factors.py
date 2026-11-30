@@ -720,7 +720,6 @@ def test_stop_mode_pct_gives_fixed_room():
 
 
 def test_reversal_k_gate_excludes_falling_knife():
-    import numpy as np
 
     n = 25
     dates = pd.date_range("2025-01-01", periods=n, freq="B")
@@ -743,7 +742,6 @@ def test_reversal_k_gate_excludes_falling_knife():
 def test_alpha101_prefers_strong_close():
     strong = _mk([10.0] * 5)  # helper sets open=close, high=+.05, low=-.05
     # 构造强收盘 vs 弱收盘的末根
-    import pandas as _pd
 
     base = _mk([10.0] * 6)
     base.loc[base.index[-1], ["open", "high", "low", "close"]] = [
@@ -775,7 +773,6 @@ def test_alpha_pvcorr_registered():
 
 
 def test_low_vol_and_momentum_selectors():
-    import numpy as np
 
     assert "low_vol" in bt.SCORERS and "momentum" in bt.SCORERS
     # 低波动：平稳序列得分应高于震荡序列
@@ -811,7 +808,6 @@ def test_macd_hist_and_j_macd_turn_gate():
 
 def test_reversal_quality_selector():
     assert "reversal_quality" in bt.SCORERS
-    import numpy as np
 
     n = 25
     dates = pd.date_range("2025-01-01", periods=n, freq="B")
@@ -855,7 +851,6 @@ def test_attribution_detects_robust_vs_noise():
 
 def test_reversal_quality_inv():
     assert "reversal_quality_inv" in bt.SCORERS
-    import numpy as np
 
     n = 25
     dates = pd.date_range("2025-01-01", periods=n, freq="B")

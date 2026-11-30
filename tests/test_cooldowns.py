@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pathlib
 
-import pytest
 
 from custos.pipeline.close_review import cooldowns as cd
 from custos.pipeline.close_review import weekly_review as wr

@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import random
 import sys
 from dataclasses import asdict, dataclass, field
@@ -1267,7 +1266,6 @@ def main(
     if args.budget < 1:
         ap.error("--budget ≥1")
     from custos.research.load_window import (  # noqa: PLC0415
-        reject_forward_holdout,
         resolve_count,
     )
 

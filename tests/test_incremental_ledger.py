@@ -2,7 +2,7 @@
 """trades/incremental_ledger 首批测试——台账是钱的路径，此前 0% 覆盖。
 
 覆盖:①norm 归一与非法输入拒绝;②fingerprint 稳定性/敏感性;
-③apply_positions 的买入加权成本(含费)、卖出减仓、清零删除、超卖拒绝。
+③compute_positions 的买入加权成本(含费)、卖出减仓、清零删除、超卖拒绝。
 """
 
 from __future__ import annotations
@@ -140,7 +140,7 @@ class TestApplyPositions:
     def _tmp_pos(self, tmp_path, monkeypatch):
         self.pos = tmp_path / "current_positions.json"
         monkeypatch.setattr(il, "POS", self.pos)
-        # ⚠️ apply_positions 现在同步归档快照（#49），不写进真实 data/trades/
+        # ⚠️ 防止误写真实 data/trades/ 的持仓历史归档（#49）
         self.hist = tmp_path / "hist"
         monkeypatch.setattr(positions_history, "HISTORY_DIR", self.hist)
 
@@ -150,8 +150,19 @@ class TestApplyPositions:
     def _trades(self, rows):
         return il.norm(_df(rows))
 
+    def _apply(self, trades):
+        """v0.626：apply_positions 已删（生产只走 main 的两阶段提交），这里用纯函数 compute_positions 验持仓算法。"""
+        before = (
+            json.loads(self.pos.read_text(encoding="utf-8"))
+            if self.pos.exists()
+            else []
+        )
+        rows = il.compute_positions(trades, before)
+        self.pos.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        return rows
+
     def test_buy_creates_position_with_fee_in_cost(self):
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -202,28 +213,6 @@ class TestApplyPositions:
         assert "持有金额" not in rows[0] and "仓位占比" not in rows[0]
         assert rows[0]["snapshot_status"] == "pending_close_revaluation"
 
-    def test_apply_positions_archives_snapshot(self):
-        """#49：直接调用方路径也要归档当日快照（entities(date) 历史回填依赖）。"""
-        il.apply_positions(
-            self._trades(
-                [
-                    {
-                        "成交日期": "2026-07-20",
-                        "代码": "000001",
-                        "名称": "平安",
-                        "交易类别": "买入",
-                        "成交数量": 100,
-                        "成交价格": 10.0,
-                        "费用": 0.0,
-                    }
-                ]
-            )
-        )
-        archived = list(self.hist.glob("*.json"))
-        assert len(archived) == 1, "应归档恰好一份当日快照"
-        rows = json.loads(archived[0].read_text(encoding="utf-8"))
-        assert rows[0]["代码"] == "000001"
-
     def test_second_buy_averages_cost(self):
         rows = [
             {
@@ -245,7 +234,7 @@ class TestApplyPositions:
                 "费用": 0.0,
             },
         ]
-        il.apply_positions(self._trades(rows))
+        self._apply(self._trades(rows))
         p = self._read()["000001"]
         assert p["持有数量"] == 200 and p["单位成本"] == pytest.approx(11.0)
 
@@ -263,7 +252,7 @@ class TestApplyPositions:
             ),
             encoding="utf-8",
         )
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -295,7 +284,7 @@ class TestApplyPositions:
             ),
             encoding="utf-8",
         )
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -327,7 +316,7 @@ class TestApplyPositions:
             encoding="utf-8",
         )
         with pytest.raises(ValueError, match="超过台账持仓"):
-            il.apply_positions(
+            self._apply(
                 self._trades(
                     [
                         {
@@ -345,7 +334,7 @@ class TestApplyPositions:
     def test_sell_without_position_is_rejected(self):
         self.pos.write_text("[]", encoding="utf-8")
         with pytest.raises(ValueError):
-            il.apply_positions(
+            self._apply(
                 self._trades(
                     [
                         {
@@ -362,7 +351,7 @@ class TestApplyPositions:
 
     def test_non_trade_categories_ignored(self):
         self.pos.write_text("[]", encoding="utf-8")
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -384,7 +373,7 @@ class TestApplyPositions:
         回放/增量若只见卖出不见转入 ⇒ 假超卖（2026-08-19 目标机 replay_failed）。
         """
         self.pos.write_text("[]", encoding="utf-8")
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -402,7 +391,7 @@ class TestApplyPositions:
         p = self._read()["000938"]
         assert p["持有数量"] == 3 and p["单位成本"] == pytest.approx(17.93)
         # 转入后的卖出不再超卖
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {
@@ -433,7 +422,7 @@ class TestApplyPositions:
             ),
             encoding="utf-8",
         )
-        il.apply_positions(
+        self._apply(
             self._trades(
                 [
                     {

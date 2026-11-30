@@ -228,13 +228,6 @@ def test_compute_s_shape_unavailable_when_short():
     assert ss.compute_s_shape(make_df([10.0] * 40))["available"] is False
 
 
-def test_sstar_level_thresholds():
-    assert ss.sstar_level(80) == "强"
-    assert ss.sstar_level(50) == "中"
-    assert ss.sstar_level(20) == "弱"
-    assert ss.sstar_level(None) == "弱"
-
-
 # ---------- technical_score 单一路径（v0.50 #37 阶段 A：s_shape 移出分层）----------
 
 

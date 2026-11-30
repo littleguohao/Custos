@@ -67,8 +67,8 @@
       ]
     },
     "b1_structure": {
-      "version": 10,
-      "source_digest": "1ae0f399b3e513999d57",
+      "version": 11,
+      "source_digest": "a90ad7556be902d59b64",
       "history": [
         {
           "version": 1,
@@ -164,6 +164,11 @@
           "version": 10,
           "date": "2026-11-30",
           "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 11,
+          "date": "2026-11-30",
+          "change": "v0.626 删一波流 v3 / 非一波流 v2 / 五日 v2 旧候选，detect 不再输出 one_wave_v3（其余判定不变）"
         }
       ]
     },
@@ -253,7 +258,7 @@
     },
     "distribution": {
       "version": 6,
-      "source_digest": "f7cbcfd06d9506832924",
+      "source_digest": "3bd70768c4fc2d9cb186",
       "history": [
         {
           "version": 1,
@@ -324,6 +329,11 @@
           "version": 6,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "v0.626 删无引用代码（输出逐位不变）"
         }
       ]
     },
@@ -717,7 +727,7 @@
     },
     "qn_weekly180_setup": {
       "version": 2,
-      "source_digest": "3e15c2a630724ec6ca72",
+      "source_digest": "dcf495697fceffd95b63",
       "history": [
         {
           "version": 1,
@@ -733,6 +743,11 @@
           "version": 2,
           "date": "2026-11-30",
           "change": "周线 180 均线突破改用 indicators.cross_up（前周 ≤ 线、当周 > 线；原「前周 < 线、当周 ≥ 线」），owner 2026-11-30「上穿条件统一」；挖掘段 216,446 周线根 1 根翻转"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "v0.626 删无引用代码（输出逐位不变）"
         }
       ]
     },
@@ -792,7 +807,7 @@
     },
     "s_shape": {
       "version": 3,
-      "source_digest": "9d1a0a6620d2b48eb578",
+      "source_digest": "a702a05c19609b87e223",
       "history": [
         {
           "version": 1,
@@ -843,6 +858,11 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "OHLCV 数组 / JSONL 读取改调唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "v0.626 删无引用代码（输出逐位不变）"
         }
       ]
     },
@@ -869,7 +889,7 @@
     },
     "sector_phase": {
       "version": 2,
-      "source_digest": "a555c33a4720b557c3e6",
+      "source_digest": "8fbd07f27fc49b929a2a",
       "history": [
         {
           "version": 1,
@@ -885,6 +905,16 @@
           "version": 2,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "v0.626 删 build_phase_resolver（v0.529 起 live 不再加载），stage 改 debug（输出逐位不变）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "v0.626 live_use 改 none（stage=debug，输出逐位不变）"
         }
       ]
     },
@@ -978,7 +1008,7 @@
     },
     "technical_monitor": {
       "version": 6,
-      "source_digest": "7a5c440a474473b67b1c",
+      "source_digest": "a118e41e98ef352105ec",
       "history": [
         {
           "version": 1,
@@ -1044,6 +1074,11 @@
           "version": 6,
           "date": "2026-11-30",
           "refactor": "读写 JSON 改调 core/paths 统一函数（输出逐位不变）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "v0.626 删无引用代码（输出逐位不变）"
         }
       ]
     }

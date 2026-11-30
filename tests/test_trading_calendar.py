@@ -5,14 +5,12 @@ import json
 import pathlib
 import unittest
 from datetime import date, timedelta
-from pathlib import Path
 
 from custos.datasource.trading_calendar import extract_dates, merge_range
 from custos.core.runtime_guards import (
     previous_confirmed_trading_day,
     trading_day_status,
 )
-import sys
 
 
 class TradingCalendarTests(unittest.TestCase):
@@ -72,7 +70,6 @@ class TransportConvergenceTests(unittest.TestCase):
     """
 
     def _tq_http(self):
-        import sys
         from custos.core.paths import TOOLS
 
         d = str(TOOLS / "local_tdx")

@@ -12,7 +12,6 @@ W 底的合成构造要点（实测调定，改动序列形态时先读这段）
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 
 from custos.core.factors import bottom_patterns as bp  # noqa: E402
 

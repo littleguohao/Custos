@@ -19,7 +19,6 @@
 from __future__ import annotations
 
 import pathlib
-import sys
 
 import pytest
 
@@ -137,18 +136,6 @@ class TestScoreOverseas:
         """缺的市场不参与平均 —— 用 0 填充会把缺数算成「持平」。"""
         d = {"overseas_market": {"nasdaq_change_pct": 2.0, "sp500_change_pct": None}}
         assert ms.score_overseas(d)[0] == 10
-
-
-class TestStatusFromScore:
-    def test_monotonic(self):
-        """分数→状态必须单调 —— 非单调会让「分数更高但状态更弱」这种荒谬结果出现。"""
-        seen = [ms.status_from_score(s) for s in range(0, 101, 5)]
-        order = {}
-        for i, st in enumerate(seen):
-            order.setdefault(st, i)
-        # 同一状态的出现区间不得交叉
-        idx = [order[st] for st in dict.fromkeys(seen)]
-        assert idx == sorted(idx), f"状态随分数非单调：{list(dict.fromkeys(seen))}"
 
 
 class TestStaleDetection:

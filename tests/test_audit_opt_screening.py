@@ -17,13 +17,13 @@ import math
 import pandas as pd
 import pytest
 
+from custos.core.factors import perfect_b1_fit as _f_perfect_b1_fit
 from custos.research import backtest_factors as bt
 from custos.pipeline.screening import candidate_table as ct
 from custos.pipeline.screening import enrich_candidates as ec
 from custos.research import launch_point_study as lp
 from custos.research import run_bear_to_long_study as bl
 from custos.pipeline.screening import score_candidates as sc
-from custos.core.factors import s_shape as ss
 
 
 # ---------------------------------------------------------------- helpers
@@ -92,7 +92,7 @@ def test_j_gate_still_accepts_low_j_and_rejects_high(monkeypatch):
 def test_perfect_b1_fit_nan_j_scores_zero():
     """贴合度的 J 深度分同样不得被 NaN 蒙过（NaN<0/NaN<7/NaN<13 全 False → 已是 0，钉住）。"""
     df = _bars(200)
-    fit = ec.compute_perfect_b1_fit(
+    fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
         df, daily_j=float("nan"), zx={"available": False}, pullback={"available": False}
     )
     assert fit["components"]["j_depth"]["points"] == 0.0
@@ -406,7 +406,7 @@ def test_perfect_b1_fit_dks_uses_shared_series():
     from custos.core.indicators import dks_series
 
     df = _wavy(200)
-    fit = ec.compute_perfect_b1_fit(
+    fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
         df, daily_j=5.0, zx={"available": False}, pullback={"available": False}
     )
     series = dks_series(df["close"].astype(float).reset_index(drop=True))
@@ -433,8 +433,8 @@ def test_perfect_b1_fit_macd_injection_identical():
     mt = ec.check_macd_technics(df)
     zx = {"available": False}
     pull = {"available": False}
-    a = ec.compute_perfect_b1_fit(df, 5.0, zx, pull)
-    b = ec.compute_perfect_b1_fit(df, 5.0, zx, pull, macd_state=mt)
+    a = _f_perfect_b1_fit.compute_perfect_b1_fit(df, 5.0, zx, pull)
+    b = _f_perfect_b1_fit.compute_perfect_b1_fit(df, 5.0, zx, pull, macd_state=mt)
     assert set(a["components"]) == set(b["components"])
     assert a["components"]["macd_above_zero"] == b["components"]["macd_above_zero"]
     assert a["score"] == b["score"]
@@ -583,9 +583,6 @@ def test_technical_level_thresholds_single_definition():
         _cand({"j_low": True, "volume_contraction": True})
     )  # 35 分
     assert mid[1] == "中"
-    # s_shape 模块的 sstar_level 仍存在（展示列用），但不再被 score_candidates 消费
-    assert ss.sstar_level(64.9) == "中" and ss.sstar_level(65.0) == "强"
-    assert ss.sstar_level(39.9) == "弱" and ss.sstar_level(40.0) == "中"
     out = sc.technical_score(
         {
             "code": "600000",

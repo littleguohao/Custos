@@ -11,7 +11,6 @@ from custos.research import tail_feature_study as tf
 
 @pytest.fixture(autouse=True)
 def _small(monkeypatch):
-    monkeypatch.setattr(tf, "MIN_N_HI", 50)
     monkeypatch.setattr(tf, "YEAR_MIN_HI", 10)
 
 

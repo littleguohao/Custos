@@ -480,7 +480,7 @@ class TestTdxProtocolIsPrimary:
 
 
 class TestClistCoverageGuard:
-    """fetch_name_map / resolve_name_map：clist 残缺表不得落盘覆盖完整缓存。"""
+    """fetch_name_map：clist 残缺表不得落盘覆盖完整缓存。"""
 
     def _patch_sources(self, monkeypatch, clist_exc):
         monkeypatch.setattr(sn, "fetch_from_tq", lambda *a, **kw: {})
@@ -505,41 +505,6 @@ class TestClistCoverageGuard:
         m, source = sn.fetch_name_map()
         assert source == "eastmoney_clist" and m
         assert seen.get("min_coverage") == sn.CLIST_MIN_COVERAGE
-
-    def test_partial_clist_falls_back_to_cache_without_overwrite(self, monkeypatch):
-        monkeypatch.setattr(sn, "fetch_from_tdx_protocol", lambda **kw: {})
-        """TdxW 关 + clist 覆盖率不足 → 回退旧缓存，且**绝不**调 save_cache。"""
-        self._patch_sources(
-            monkeypatch,
-            sn.NameFetchIncomplete(
-                "clist 覆盖率不足: 1000/5888 (<80%)，拒绝当全量表落盘"
-            ),
-        )
-        monkeypatch.setattr(
-            sn,
-            "load_cache",
-            lambda *a, **kw: (
-                {"600000": "浦发银行"},
-                {
-                    "available": True,
-                    "stale": False,
-                    "age_days": 2,
-                    "generated_at": "2026-08-01",
-                    "source": "tq_local",
-                },
-            ),
-        )
-        monkeypatch.setattr(
-            sn,
-            "save_cache",
-            lambda *a, **kw: (_ for _ in ()).throw(
-                AssertionError("残缺/未更新时不允许落盘覆盖缓存")
-            ),
-        )
-        names, diag = sn.resolve_name_map()
-        assert names == {"600000": "浦发银行"}
-        assert diag["st_filter"] == "ok"
-        assert diag["name_map_source"] == "tq_local"
 
 
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
@@ -648,8 +613,7 @@ class TestNameMapOverwriteGuard:
     原先门槛只加在 `fetch_all_from_clist` 上，可它在源顺序里**排最后**；
     排在前面的 `fetch_from_tdx_protocol`（沪深两市，一市失败就剩一半）与
     `fetch_from_tq`（逐只 RPC，部分失败照样返回）都没有门槛。
-    ⇒ 门槛移到**落盘边界**（`resolve_name_map` 与 `main()` 两条落盘路径的
-    `save_cache` 之前——生产每日刷新走的是 main()，只挂前者等于没挂）。
+    ⇒ 门槛移到**落盘边界**（`main()` 的 `save_cache` 之前；v0.626 起这是唯一落盘路径）。
     """
 
     @staticmethod
@@ -672,45 +636,29 @@ class TestNameMapOverwriteGuard:
         return p
 
     def _run(self, tmp_path, monkeypatch, cache_n, new_n, days_ago=0):
+        """v0.626：resolve_name_map 已删，落盘边界只剩 main()（生产每日刷新）。"""
         p = self._write_cache(tmp_path, cache_n, days_ago)
         new = {str(600000 + i): f"新{i}" for i in range(new_n)}
         monkeypatch.setattr(sn, "CACHE", p)
         monkeypatch.setattr(
             sn, "fetch_name_map", lambda session=None: (new, "tq_local")
         )
-        names, diag = sn.resolve_name_map()
-        return names, diag, json.loads(p.read_text(encoding="utf-8"))
-
-    def test_tiny_table_refused(self, tmp_path, monkeypatch):
-        """3 只不得覆盖 5000 只 —— 缓存必须原封不动。"""
-        names, diag, after = self._run(tmp_path, monkeypatch, 5000, 3)
-        assert after["count"] == 5000
-        assert len(names) == 5000, "应回退到缓存而不是用那 3 只"
-        assert "拒绝覆盖" in diag.get("name_map_rejected_reason", "")
-        assert diag.get("name_map_rejected_size") == 3
+        rc = sn.main(["--out", str(p)])
+        return rc, json.loads(p.read_text(encoding="utf-8"))
 
     def test_at_threshold_accepted(self, tmp_path, monkeypatch):
         """恰好 80%（4000/5000）放行 —— 退市会让 universe 自然缩小，
         门槛不能把正常波动也拦住。"""
-        _n, diag, after = self._run(tmp_path, monkeypatch, 5000, 4000)
-        assert after["count"] == 4000 and "name_map_rejected_reason" not in diag
+        rc, after = self._run(tmp_path, monkeypatch, 5000, 4000)
+        assert rc == 0 and after["count"] == 4000
 
     def test_just_below_threshold_refused(self, tmp_path, monkeypatch):
-        _n, _d, after = self._run(tmp_path, monkeypatch, 5000, 3999)
-        assert after["count"] == 5000
+        rc, after = self._run(tmp_path, monkeypatch, 5000, 3999)
+        assert rc != 0 and after["count"] == 5000
 
     def test_larger_table_accepted(self, tmp_path, monkeypatch):
-        _n, _d, after = self._run(tmp_path, monkeypatch, 4000, 5000)
-        assert after["count"] == 5000
-
-    def test_first_build_accepted(self, tmp_path, monkeypatch):
-        """首次构建（无缓存）一律放行 —— 否则永远建不起来。"""
-        monkeypatch.setattr(sn, "CACHE", tmp_path / "stock_name_map.json")
-        monkeypatch.setattr(
-            sn, "fetch_name_map", lambda session=None: ({"600000": "浦发"}, "tq_local")
-        )
-        names, diag = sn.resolve_name_map()
-        assert len(names) == 1 and diag["st_filter"] == "ok"
+        rc, after = self._run(tmp_path, monkeypatch, 4000, 5000)
+        assert rc == 0 and after["count"] == 5000
 
     def test_stale_but_complete_preferred_over_fresh_partial(
         self, tmp_path, monkeypatch
@@ -721,9 +669,8 @@ class TestNameMapOverwriteGuard:
         ST 名称变动不频繁，而残缺表会让大部分票**根本查不到名字**。
         陈旧本身会被 `load_cache` 判出来、`st_filter="stale"`，信息不会丢。
         """
-        names, diag, after = self._run(tmp_path, monkeypatch, 5000, 3, days_ago=99)
-        assert after["count"] == 5000 and len(names) == 5000
-        assert diag["st_filter"] == "stale", "陈旧要如实报出"
+        rc, after = self._run(tmp_path, monkeypatch, 5000, 3, days_ago=99)
+        assert rc != 0 and after["count"] == 5000
 
     def test_main_refuses_tiny_table(self, tmp_path, monkeypatch, capsys):
         """🔴 直接打 main()：生产每日刷新的实际路径，门槛必须同样挂在它的落盘前。

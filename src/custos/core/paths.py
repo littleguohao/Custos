@@ -165,7 +165,6 @@ REVIEW_MONTHLY_DIR = REVIEW_DIR / "monthly"
 # 所有配置路径**只在这里定义一次**，模块不要再自己拼 `BASE / "governance" / ...`。
 # ---------------------------------------------------------------------------
 STRATEGY_DIR = GOVERNANCE / "strategy"
-DATA_DOCS_DIR = GOVERNANCE / "data"  # 命名区别于 DATA(顶层 data/ 运行时数据)
 RESEARCH_DIR = GOVERNANCE / "research"
 CONTRACTS_DIR = GOVERNANCE / "contracts"
 
@@ -174,7 +173,6 @@ SCREEN_FORMULA_REGISTRY_FILE = CONTRACTS_DIR / "SCREEN_FORMULA_REGISTRY.json"
 EXIT_RULES_FILE = CONTRACTS_DIR / "EXIT_RULES.json"
 RSS_SOURCE_REGISTRY_FILE = CONTRACTS_DIR / "RSS_SOURCE_REGISTRY.json"
 RSS_FILTER_CONFIG_FILE = CONTRACTS_DIR / "RSS_FILTER_CONFIG.json"
-RSSHUB_ROUTES_FILE = CONTRACTS_DIR / "RSSHUB_PRIVATE_ROUTE_CANDIDATES.json"
 B1_DIR = STRATEGY_DIR / "b1"  # B1 主策略上下文
 CZ_DIR = STRATEGY_DIR / "cz"  # CZ 辅策略上下文
 FACTORS_DIR = STRATEGY_DIR / "_factors"  # 跨策略可复用因子

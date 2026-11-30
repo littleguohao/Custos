@@ -39,12 +39,9 @@ C4 换档）与 factor_exit（R39 C4 分桶）共用——禁止各终端再抄�
 from __future__ import annotations
 
 import random
-import statistics
 from datetime import date
 from typing import Any, Callable, Optional
 
-#: 合法结局四态（判定文本以各研究单元预注册为准）
-VERDICTS = ("candidate", "falsified", "untested", "provisional")
 
 #: 合法 C4 状态（provisional 池未满/indeterminate 池空=不放行不判死）
 C4_STATES = ("confirmed_pass", "confirmed_fail", "provisional", "indeterminate")

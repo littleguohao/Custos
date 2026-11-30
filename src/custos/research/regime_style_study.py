@@ -90,7 +90,6 @@ C2_SAME_SIGN_FRAC = 0.6  # C2：窗内与均值同号的段占比下限
 PSEUDO_MAX_RETRY = 100  # 伪段放不下的重试上限（超出丢弃并记数）
 
 DIRECTIONS = ("bear", "bull")  # 空头 / 多头
-STATE_OF_DIR = {"bear": "空头", "bull": "做多"}
 WINDOWS = {"A": lw.SEG_MINING_A, "B": lw.SEG_MINING_B}
 
 #: 特征矩阵 37 列（board 是静态属性不在矩阵；顺序即报告列序）

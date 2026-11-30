@@ -346,48 +346,6 @@ def get_shares_events(
     return sh
 
 
-def total_shares_at(
-    code: str, date: str, *, field: str = "total_shares"
-) -> Optional[float]:
-    """给定日期的总股本/流通股本（取**不晚于该日**的最后一条事件）。
-
-    ``field``: "total_shares"（总股本）| "float_shares"（流通股本）。
-    没有该日之前的事件时返回 None —— 这种情况必须让调用方知道，
-    不能悄悄拿一个更晚的股本去算历史市值（那是未来函数）。
-    """
-    try:
-        evs = get_shares_events(code)
-    except AdjustError:
-        return None
-    d = str(date)[:10]
-    val = None
-    for e in evs:
-        if e["date"] <= d:
-            v = e.get(field)
-            if v:
-                val = float(v)
-        else:
-            break
-    return val
-
-
-def fetch_xdxr(code: str, timeout: int = 10) -> list[dict[str, Any]]:
-    """从通达信协议取权息数据（走 mootdx bestip）。失败 raise AdjustError。"""
-    try:
-        from mootdx.quotes import Quotes
-
-        c6 = str(code)[:6]
-        q = _open_quotes(Quotes, timeout)
-        # 显式传 market —— 不走 q.xdxr() 的内部推断（它把 920xxx 判成沪市）
-        try:
-            df = q.client.get_xdxr_info(_tdx_market(c6), c6)
-        finally:
-            _dispose_quotes(q)
-    except Exception as e:  # noqa: BLE001
-        raise AdjustError(f"xdxr({code}) 取数失败: {e}") from e
-    return normalize_xdxr(df)
-
-
 def fetch_xdxr_batch(
     codes: list[str],
     *,
@@ -696,9 +654,7 @@ __all__ = [
     "compute_qfq_factors",
     "get_shares_events",
     "normalize_shares",
-    "total_shares_at",
     "event_ratio",
-    "fetch_xdxr",
     "fetch_xdxr_batch",
     "get_xdxr",
     "load_xdxr_cache",

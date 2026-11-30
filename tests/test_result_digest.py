@@ -7,7 +7,6 @@ import re
 
 import numpy as np
 import pandas as pd
-import pytest
 
 import helpers_null as hn
 from custos.core.paths import RESEARCH_DIR

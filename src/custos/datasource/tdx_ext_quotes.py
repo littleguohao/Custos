@@ -129,10 +129,6 @@ def fetch_ext_change(symbol: str, *, timeout: int = 12) -> Optional[dict[str, An
     }
 
 
-def supported() -> list[str]:
-    return sorted(EXT_MAP)
-
-
 def fetch_ext_change_bounded(symbol: str, *, wall_timeout: float = 30.0, **kwargs: Any):
     """fetch_ext_change 的硬墙钟超时封装。
 
@@ -172,4 +168,4 @@ def fetch_ext_change_bounded(symbol: str, *, wall_timeout: float = 30.0, **kwarg
     return box.get("result")
 
 
-__all__ = ["EXT_MAP", "fetch_ext_change", "fetch_ext_change_bounded", "supported"]
+__all__ = ["EXT_MAP", "fetch_ext_change", "fetch_ext_change_bounded"]

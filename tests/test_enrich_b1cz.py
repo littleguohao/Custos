@@ -7,6 +7,8 @@
 import pandas as pd
 import pytest
 
+from custos.core.factors import volume_detectors as _f_volume_detectors
+from custos.core.factors import b1_structure as _f_b1_structure
 from custos.pipeline.screening import enrich_candidates as ec
 from helpers_rally import fixed_rally  # noqa: F401  v0.591 合成序列无平台点，固定上涨段
 
@@ -127,7 +129,7 @@ def _now_base_df(pull_vols, top_drop=None):
 
 
 def test_non_one_wave_confirmed(fixed_rally):
-    r = ec.check_non_one_wave(_now_base_df([500.0] * 5))
+    r = _f_b1_structure.check_non_one_wave(_now_base_df([500.0] * 5))
     assert r["available"] and r["status"] == "confirmed"
     assert r["conditions"]["mild_volume"]["hit"] is True
     assert r["conditions"]["no_top_big_bear"]["hit"] is True
@@ -145,20 +147,20 @@ def test_non_one_wave_revoked_by_top_big_bear(fixed_rally):
     lows[59] = 9.8
     df = make_df(closes, vols=vols, lows=lows)
     df.loc[70, "open"] = closes[69]  # 高开低走的阴线
-    r = ec.check_non_one_wave(df)
+    r = _f_b1_structure.check_non_one_wave(df)
     assert r["status"] == "revoked"
     assert r["conditions"]["no_top_big_bear"]["hit"] is False
     assert r["conditions"]["no_top_big_bear"]["top_bear_kind"] == "顶部"
 
 
 def test_non_one_wave_insufficient_when_pullback_not_shrinking(fixed_rally):
-    r = ec.check_non_one_wave(_now_base_df([900.0] * 5))
+    r = _f_b1_structure.check_non_one_wave(_now_base_df([900.0] * 5))
     assert r["status"] == "insufficient"
     assert r["conditions"]["pullback_shrink"]["hit"] is False
 
 
 def test_non_one_wave_unavailable_without_segment():
-    r = ec.check_non_one_wave(make_df([10.0] * 50))
+    r = _f_b1_structure.check_non_one_wave(make_df([10.0] * 50))
     assert r["available"] is False and r["status"] == "insufficient"
 
 
@@ -176,13 +178,13 @@ def _five_day_df(last_close_drop=False):
 
 
 def test_five_day_entry_hit():
-    r = ec.check_five_day_entry(_five_day_df())
+    r = _f_b1_structure.check_five_day_entry(_five_day_df())
     assert r["hit"] is True
     assert all(c["hit"] for c in r["conditions"].values())
 
 
 def test_five_day_entry_miss_when_below_ma5():
-    r = ec.check_five_day_entry(_five_day_df(last_close_drop=True))
+    r = _f_b1_structure.check_five_day_entry(_five_day_df(last_close_drop=True))
     assert r["hit"] is False
     assert r["conditions"]["close_above_ma5"]["hit"] is False
 
@@ -192,7 +194,7 @@ def test_five_day_entry_miss_when_below_ma5():
 
 def test_volume_sustain_mainline_confirmed():
     vols = [100.0] * 7 + [1000.0] + [600.0] * 12  # 峰值12日前，后续均值60%≥55%
-    r = ec.check_volume_sustain(make_df([10.0] * 20, vols=vols))
+    r = _f_volume_detectors.check_volume_sustain(make_df([10.0] * 20, vols=vols))
     assert r["status"] == "mainline_confirmed"
     assert r["days_since_peak"] == 12
     assert len(r["vol_ratios_last13"]) == 13
@@ -200,13 +202,13 @@ def test_volume_sustain_mainline_confirmed():
 
 def test_volume_sustain_retreat():
     vols = [100.0] * 7 + [1000.0] + [600.0] * 9 + [400.0, 400.0, 400.0]
-    r = ec.check_volume_sustain(make_df([10.0] * 20, vols=vols))
+    r = _f_volume_detectors.check_volume_sustain(make_df([10.0] * 20, vols=vols))
     assert r["status"] == "retreat"
 
 
 def test_volume_sustain_neutral_when_peak_too_recent():
     vols = [100.0] * 16 + [1000.0] + [600.0, 600.0, 600.0]  # 峰值仅3日前
-    r = ec.check_volume_sustain(make_df([10.0] * 20, vols=vols))
+    r = _f_volume_detectors.check_volume_sustain(make_df([10.0] * 20, vols=vols))
     assert r["status"] == "neutral"
 
 
@@ -215,9 +217,12 @@ def test_volume_sustain_neutral_when_peak_too_recent():
 
 def test_leader_volume_hit_and_miss():
     vols = [100.0] * 22 + [200.0, 200.0, 200.0]
-    assert ec.check_leader_volume(make_df([10.0] * 25, vols=vols))["hit"] is True
+    assert (
+        _f_volume_detectors.check_leader_volume(make_df([10.0] * 25, vols=vols))["hit"]
+        is True
+    )
     vols[-3:] = [200.0, 150.0, 200.0]
-    r = ec.check_leader_volume(make_df([10.0] * 25, vols=vols))
+    r = _f_volume_detectors.check_leader_volume(make_df([10.0] * 25, vols=vols))
     assert r["hit"] is False and r["available"] is True
 
 
@@ -245,15 +250,15 @@ def test_three_lows_miss_when_drawdown_shallow():
 
 
 def test_bottom_volume_hit_and_miss():
-    assert ec.check_bottom_volume(_cz250_df(2500.0))["hit"] is True
-    r = ec.check_bottom_volume(_cz250_df(1500.0))
+    assert _f_volume_detectors.check_bottom_volume(_cz250_df(2500.0))["hit"] is True
+    r = _f_volume_detectors.check_bottom_volume(_cz250_df(1500.0))
     assert r["hit"] is False and r["conditions"]["huge_volume"]["hit"] is False
 
 
 def test_cz_tags_unavailable_below_250_bars():
     df = make_df([10.0] * 100)
     assert ec.check_three_lows(df)["available"] is False
-    assert ec.check_bottom_volume(df)["available"] is False
+    assert _f_volume_detectors.check_bottom_volume(df)["available"] is False
 
 
 # ---------- repair_signals（B1 §四.2） ----------
@@ -368,7 +373,7 @@ def test_bottom_volume_miss_when_today_makes_new_20d_low():
     # #1：当日刚创 20 日新低（剔除当日的前20日最低被跌破）→ no_new_low=False 不命中
     df = _cz250_df(2500.0)
     df.loc[249, "low"] = df["low"].iloc[-21:-1].min() - 0.5
-    r = ec.check_bottom_volume(df)
+    r = _f_volume_detectors.check_bottom_volume(df)
     assert r["available"] and r["hit"] is False
     assert r["conditions"]["no_new_low"]["hit"] is False
 
@@ -386,7 +391,7 @@ def test_wave_sprint_survives_pullback_after_top(fixed_rally):
 def test_volume_sustain_daily_breach_not_confirmed():
     # #6：均值达标（约67%>55%）但有单日 40%<55% → 逐日口径不 confirmed
     vols = [100.0] * 7 + [1000.0] + [700.0] * 5 + [400.0] + [700.0] * 6
-    r = ec.check_volume_sustain(make_df([10.0] * 20, vols=vols))
+    r = _f_volume_detectors.check_volume_sustain(make_df([10.0] * 20, vols=vols))
     assert r["status"] != "mainline_confirmed"
     assert r["post_mean_ratio"] >= 0.55  # 均值口径本会误判
     assert r["post_min_ratio"] < 0.55
@@ -531,8 +536,11 @@ class TestReversalChangeSymmetric:
         assert "change_in_range" in called, (
             f"必须调用 b1_thresholds.change_in_range，实际调用 {sorted(called)[:12]}"
         )
+        from custos.core.factors import entry_patterns as _ep
+
+        # v0.626：enrich 不再转手导入阈值；反转判定的读取方是 entry_patterns
         assert (
-            ec.change_in_range
+            _ep.change_in_range
             is __import__(
                 "custos.core.b1_thresholds", fromlist=["change_in_range"]
             ).change_in_range
@@ -690,7 +698,7 @@ class TestReversalKThresholdSingleSource:
         mods = reversal_thresholds()
         bt = mods["b1_thresholds"]
         assert mods["technical_monitor"].change_in_range is bt.change_in_range
-        assert mods["enrich_candidates"].change_in_range is bt.change_in_range
+        assert mods["entry_patterns"].change_in_range is bt.change_in_range
         assert (
             mods["technical_monitor"].REVERSAL_AMPLITUDE_PCT
             == bt.REVERSAL_AMPLITUDE_PCT
@@ -739,8 +747,8 @@ class TestReversalKThresholdSingleSource:
         一份，设 `B1_J_LOW` 只改到持仓链、选股链不动 —— 与上面 chg_pct 同款分歧。
         """
         mods = reversal_thresholds()
-        bt, ec = mods["b1_thresholds"], mods["enrich_candidates"]
-        assert (ec.J_LOW_THRESHOLD, ec.VOL_RATIO_MAX, ec.VOL_PCTILE_MAX) == (
+        bt, ep = mods["b1_thresholds"], mods["entry_patterns"]
+        assert (ep.J_LOW_THRESHOLD, ep.VOL_RATIO_MAX, ep.VOL_PCTILE_MAX) == (
             bt.J_LOW_THRESHOLD,
             bt.VOL_RATIO_MAX,
             bt.VOL_PCTILE_MAX,
@@ -752,15 +760,16 @@ class TestReversalKThresholdSingleSource:
         monkeypatch.setenv("B1_REVK_VOL_RATIO", "0.4")
         monkeypatch.setenv("B1_REVK_VOL_PCTILE", "5")
         mods = reversal_thresholds()
-        bt2, ec2 = mods["b1_thresholds"], mods["enrich_candidates"]
-        assert ec2.J_LOW_THRESHOLD == bt2.J_LOW_THRESHOLD == 10.0, "选股链 J 阈值没跟上"
-        assert ec2.VOL_RATIO_MAX == bt2.VOL_RATIO_MAX == 0.4, "选股链量比阈值没跟上"
-        assert ec2.VOL_PCTILE_MAX == bt2.VOL_PCTILE_MAX == 5.0, "选股链量分位阈值没跟上"
+        bt2, ep2 = mods["b1_thresholds"], mods["entry_patterns"]
+        assert ep2.J_LOW_THRESHOLD == bt2.J_LOW_THRESHOLD == 10.0, "选股链 J 阈值没跟上"
+        assert ep2.VOL_RATIO_MAX == bt2.VOL_RATIO_MAX == 0.4, "选股链量比阈值没跟上"
+        assert ep2.VOL_PCTILE_MAX == bt2.VOL_PCTILE_MAX == 5.0, "选股链量分位阈值没跟上"
         assert mods["b1_holding_state"].J_LOW_THRESHOLD == 10.0, "持仓链 J 阈值没跟上"
         # ⚠️ 只比常量不够：`j_below_threshold` 的默认参数在 def 时绑定 ——
         #    reload 后必须重新绑定到新阈值，否则门槛仍按 13 判。
         assert (
-            ec2.j_below_threshold(11.0) is False and ec2.j_below_threshold(9.0) is True
+            mods["weekly_j"].j_below_threshold(11.0) is False
+            and mods["weekly_j"].j_below_threshold(9.0) is True
         )
         # 持仓链反转K的理由文案也要随配置变 —— 硬编码「J<13」会在改配置后谎报依据。
         s = mods["b1_holding_state"].evaluate(

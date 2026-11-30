@@ -83,7 +83,7 @@ def _pin_company_position_cache_empty(monkeypatch):
 def _redirect_position_plans_tmp(monkeypatch, tmp_path):
     """把持仓计划文件改道 tmp（v0.82）。
 
-    ``incremental_ledger.apply_positions`` / ``main`` 现在会同步写
+    ``incremental_ledger.main`` 现在会同步写
     ``data/trades/position_plans.json``（并读 ``data/stock_pool/`` 找候选止损价）。
     不钉的话，任何走这两处的测试都会写真实仓库数据、且断言依赖本机候选池内容。
     需要真实路径行为的用例自行 monkeypatch 覆盖（见 test_position_plans.py）。
@@ -181,12 +181,12 @@ def reversal_thresholds():
     """按依赖顺序重载 B1 反转 K 阈值链，并在退出时**完整还原**。
 
     ⚠️ 为什么必须有这个 fixture：`importlib.reload(b1_thresholds)` 会造出**新的
-    函数对象**，而 `enrich_candidates` / `technical_monitor` 里的
+    函数对象**，而 `entry_patterns` / `technical_monitor` 里的
     `change_in_range` 仍绑在旧对象上 —— 于是
 
-        assert ec.change_in_range is bt.change_in_range
+        assert entry_patterns.change_in_range is bt.change_in_range
 
-    在「某个测试 reload 过 bt 但没 reload ec」之后就变 False。
+    在「某个测试 reload 过 bt 但没 reload 读取方」之后就变 False。
     2026-08-07 实测：单文件跑通过、全量跑失败，就是这个顺序污染。
 
     用法::
@@ -205,7 +205,7 @@ def reversal_thresholds():
         "custos.core.b1_thresholds",
         # v0.86（因子化批 B）：j_below_threshold 迁入 weekly_j——它的默认参数
         # threshold=J_LOW_THRESHOLD 在 def 时绑定，必须在 enrich 之前一并 reload，
-        # 否则 ec.j_below_threshold 仍按旧阈值判（test_j_vol_thresholds_also_single_source）。
+        # 否则 j_below_threshold 仍按旧阈值判（test_j_vol_thresholds_also_single_source）。
         "custos.core.factors.weekly_j",
         # v0.86（因子化批 C）：patterns 五单项判定迁入 entry_patterns（读
         # J_LOW/VOL_* /REVERSAL_* 阈值）、J<13 门槛登记为 j_low_gate（默认参数

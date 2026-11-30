@@ -15,7 +15,6 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-from custos.core.code_utils import fnum as _fnum
 from custos.core.indicators import pct_change
 
 from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR
@@ -33,60 +32,6 @@ BREADTH_CODES = [
 ]
 NORTHBOUND_CODE = "880863"
 NORTHBOUND_MIN_ROWS = 5
-
-
-def parse_yahoo_payload(symbol: str, data: dict) -> dict:
-    """解析 Yahoo chart 响应。
-
-    两处历史坑:
-    1. ``round(float(chg), 4) if chg else None`` —— 涨跌幅**恰好平盘 0.0** 时
-       落成 None,下游把"平盘"读成"没采到数据"(A50/汇率平盘并不罕见)。
-       所有数值判定改用 ``is not None``。
-    2. ``(data.get("chart") or {}).get("result", [{}])[0]`` —— Yahoo 报错时
-       ``result`` 是 **JSON null**(不是缺键),``.get`` 返回 None → ``None[0]``
-       抛 TypeError,真因(chart.error 里的 Not Found / Invalid symbol)被吞掉。
-       现在先校验结构,拿不到就抛 ValueError 带上 error 信息。
-    """
-    chart = (data or {}).get("chart") or {}
-    results = chart.get("result")
-    if not isinstance(results, list) or not results:
-        err = chart.get("error")
-        raise ValueError(f"Yahoo chart 无 result（symbol={symbol}, error={err!r}）")
-    r = results[0]
-    if not isinstance(r, dict):
-        raise ValueError(
-            f"Yahoo chart result[0] 结构异常（symbol={symbol}）: {type(r).__name__}"
-        )
-    meta = r.get("meta") or {}
-    price = _fnum(meta.get("regularMarketPrice"))
-    prev = _fnum(meta.get("previousClose"))
-    if prev is None:
-        prev = _fnum(meta.get("chartPreviousClose"))
-    chg = _fnum(meta.get("regularMarketChangePercent"))
-    if chg is None and price is not None and prev:
-        # 2026-08-11（#56 保留项⑤）：A50-CNH 显示精度统一 round-2。
-        chg = pct_change(price, prev, digits=2)
-    mtime = meta.get("regularMarketTime")
-    as_of = (
-        datetime.fromtimestamp(mtime).astimezone().isoformat(timespec="seconds")
-        if isinstance(mtime, (int, float))
-        else None
-    )
-    return {
-        "symbol": symbol,
-        "price": round(price, 4) if price is not None else None,
-        "previous_close": round(prev, 4) if prev is not None else None,
-        "change_pct": round(chg, 4) if chg is not None else None,
-        "as_of": as_of,
-        "source": "Yahoo Finance",
-    }
-
-
-def fetch_yahoo(symbol: str) -> dict:
-    """Yahoo 日线图表 → 解析后的行情（v0.624：抓取走 overseas_market_collector._fetch_chart_json 唯一实现）。"""
-    from custos.datasource.overseas_market_collector import _fetch_chart_json  # noqa: PLC0415
-
-    return parse_yahoo_payload(symbol, _fetch_chart_json(symbol))
 
 
 def _checked_wind_rows(

@@ -140,7 +140,7 @@ def _run_refresh_xdxr(run_stage: Callable[..., dict]) -> None:
 
 
 def _run_refresh_sector_index(run_stage: Callable[..., dict], target: str) -> None:
-    """Refresh 板块指数缓存(供 enrich 的 sector_phase hint 用当日相位;best-effort,需 TdxW)。
+    """Refresh 板块指数缓存(best-effort,需 TdxW)。
 
     **增量合并**:只拉各板块缓存末日期前 30 天起的新数据并 merge 进已有 CSV。
     此前每天全量重拉 20180101 起的 400+ 板块 → 600s stage 超时;
@@ -150,8 +150,8 @@ def _run_refresh_sector_index(run_stage: Callable[..., dict], target: str) -> No
     get_stock_list_in_sector(~430 次 TQ 调用,stage 耗时翻倍级),而成员名单
     低频变化(新股/新板块),故**每周五**刷一次(日历门挡死非交易日,周六永不
     执行,取周五=一周最后常见交易日;周五遇节假日则顺延下周,成员慢变可容忍);
-    映射文件缺失时无条件补刷(首跑 bootstrap)。enrich_candidates 的
-    sector_phase hint 与 sector_daily_rank 的涨跌停家数都读这份映射。
+    映射文件缺失时无条件补刷(首跑 bootstrap)。sector_daily_rank 的涨跌停家数读这份映射
+    (v0.529 起选股侧板块相位 hint 已去掉)。
     """
     members_path = MARKET_DIR / "sector_members.json"
     weekly = _date.fromisoformat(target).weekday() == 4  # 周五
@@ -306,7 +306,7 @@ def main(argv=None) -> int:
     # 3b. Refresh ex-dividend (权息) cache —— 前复权的依据。
     _run_refresh_xdxr(_run_stage)
 
-    # 4. Refresh 板块指数缓存(供 enrich 的 sector_phase hint 用当日相位)。
+    # 4. Refresh 板块指数缓存。
     _run_refresh_sector_index(_run_stage, target)
 
     # 5. Screening chain (each stage propagates degradation downstream)

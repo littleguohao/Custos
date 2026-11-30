@@ -13,9 +13,7 @@ import argparse
 import subprocess
 
 import pandas as pd
-import pytest
 
-from custos.core.paths import BASE
 from custos.research import provenance as pv
 from custos.research import strategy_grid as sg
 

@@ -1022,7 +1022,6 @@ class TestSentinelSwingIidPermutation:
     远超 10% 帽）。"""
 
     def test_calibration_catches_iid(self, monkeypatch):
-        import numpy as np
 
         from custos.research import swing_recall_study as sr
 

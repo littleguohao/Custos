@@ -11,7 +11,6 @@ import json
 import pathlib
 
 import pandas as pd
-import pytest
 
 from custos.research import b1_fingerprint_study as bf  # noqa: E402
 from helpers_rally import fixed_rally  # noqa: F401  v0.591 合成序列无平台点，固定上涨段

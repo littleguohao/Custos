@@ -24,8 +24,6 @@ import ast
 import collections
 import pathlib
 
-import pytest
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "src" / "custos"
@@ -425,7 +423,6 @@ class TestContractCoverageOfArtifacts:
 
     def test_every_dated_artifact_has_contract_or_exemption(self):
         import re
-        import sys
         from custos.core import contracts
 
         found = set()

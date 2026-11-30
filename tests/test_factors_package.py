@@ -21,7 +21,6 @@ import pathlib
 import re
 
 import pytest
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 FACTORS_DIR = ROOT / "src" / "custos" / "core" / "factors"

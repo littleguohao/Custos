@@ -53,22 +53,6 @@ LIVE_SIGNALS: tuple[str, ...] = ("rsi_deep_oversold", "surge_then_b1")
 POSITIVE = [k for k, v in SIGNAL_META.items() if v[2] > 0]
 NEGATIVE = [k for k, v in SIGNAL_META.items() if v[2] < 0]
 
-# 标注的交易层读数（R27 双窗对照，2026-09-06）：key → ((跨窗盈亏比, 跨窗胜率),
-# (主窗盈亏比, 主窗胜率))。口径：trade-sim、0AMV做多+J<13 研究基底、s3000、
-# pct12+分批止盈0.5+BBI跌破2根 出场档；跨窗 2022-2024 / 主窗 2024-08~2026-09。
-# ⚠️ 是研究回测数字（R11：相对排序用，量级不作数），不是 live 统计；
-# 缺 key = 无同口径数据（一览显示 "—"）。
-SIGNAL_STATS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
-    "qsx_resonance_v2": ((2.73, 0.314), (2.60, 0.358)),
-    "rsi_deep_oversold": ((2.28, 0.732), (1.49, 0.567)),
-    "b2": ((2.40, 0.523), (2.36, 0.494)),
-    "surge_then_b1": ((2.11, 0.472), (1.28, 0.359)),
-    "rsi_ideal_b1": ((1.74, 0.702), (2.28, 0.694)),
-    "rsi_bull_div": ((1.74, 0.519), (0.99, 0.376)),
-    "breakout_pullback_b1": ((1.41, 0.405), (1.83, 0.382)),
-    "rsi_strong": ((1.33, 0.438), (1.92, 0.531)),
-}
-
 
 def _state(available: bool, hit: bool) -> str:
     return (HIT if hit else MISS) if available else NA

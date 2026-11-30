@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import pathlib
 import struct
-import sys
 
 import pytest
 
@@ -110,59 +109,7 @@ class TestBjVipdocReader:
         assert L._read_bj_vipdoc_daily("920808").empty
 
 
-class TestEOdataReader:
-    def test_reads_and_renames(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("TDX_E_ODATA", str(tmp_path))
-        code = L.normalize_code("600000")
-        (tmp_path / f"{code}-all-latest.csv").write_text(
-            "Date,Code,Open,High,Low,Close,Volume,Amount\n"
-            "2026-08-05,600000,10.0,11.0,9.9,10.5,50000,520000\n",
-            encoding="utf-8",
-        )
-        df = L.read_e_odata_daily("600000")
-        assert len(df) == 1 and df["close"].iloc[0] == 10.5
-        assert df["source"].iloc[0] == "e_odata", "来源必须标出，供下游判断口径"
-
-    def test_missing_returns_empty(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("TDX_E_ODATA", str(tmp_path))
-        assert L.read_e_odata_daily("600000").empty
-
-    def test_bad_dates_dropped(self, tmp_path, monkeypatch):
-        """无法解析的日期行丢掉 —— 留着会让排序和取末根都错。"""
-        monkeypatch.setenv("TDX_E_ODATA", str(tmp_path))
-        code = L.normalize_code("600000")
-        (tmp_path / f"{code}-all-latest.csv").write_text(
-            "Date,Close\n2026-08-05,10.5\n不是日期,9.9\n", encoding="utf-8"
-        )
-        assert len(L.read_e_odata_daily("600000")) == 1
-
-
-class TestSavers:
-    def test_save_json_creates_parents(self, tmp_path):
-        p = tmp_path / "a" / "b" / "c.json"
-        L.save_json(p, {"名": "值"})
-        import json
-
-        assert json.loads(p.read_text(encoding="utf-8")) == {"名": "值"}
-
-    def test_save_csv_uses_bom(self, tmp_path):
-        """⚠️ CSV 用 `utf-8-sig`（带 BOM）—— 目标机是 Windows，
-        Excel 打无 BOM 的 utf-8 CSV 会把中文显示成乱码。"""
-        import pandas as pd
-
-        p = tmp_path / "x.csv"
-        L.save_csv(p, pd.DataFrame({"名称": ["浦发"]}))
-        assert p.read_bytes().startswith(b"\xef\xbb\xbf")
-
-
 class TestCodeHelpers:
-    @pytest.mark.parametrize(
-        "raw,want",
-        [("600000", True), ("601398", True), ("000001", False), ("920808", False)],
-    )
-    def test_sh_prefix(self, raw, want):
-        assert (L._get_market_code(raw) == 1) is want
-
     @pytest.mark.parametrize("code", ["920808", "830799", "870508", "430047"])
     def test_bj_codes_recognized(self, code):
         assert L._is_bj_code(code), f"{code} 应识别为北交所"

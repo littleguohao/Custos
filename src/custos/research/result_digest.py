@@ -29,7 +29,6 @@ from typing import Any, Optional
 from custos.core.paths import RESEARCH_DIR
 
 DIGEST_VERSION = 1
-RESULTS_DIR = RESEARCH_DIR / "results"
 
 _PROV = [
     "provenance.git_sha?",

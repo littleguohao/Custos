@@ -102,14 +102,6 @@ def instrument_of(code: str, name: str) -> str:
     return "other"
 
 
-def is_comparable(code: str, name: str) -> bool:
-    """只比 A 股**个股**：剔港股（台账裸码撞 A 股同号，见 code_utils.HK_LEDGER_CODES）、ETF、转债、指数——
-    出场规则是个股 B1 规则，且港股裸码会取到张冠李戴的 A 股 K 线。"""
-    from custos.core.code_utils import is_a_share_trade_row, is_ashare_stock  # noqa: PLC0415
-
-    return is_ashare_stock(code) and is_a_share_trade_row({"代码": code, "名称": name})
-
-
 def build_episodes(rows: list[dict]) -> list[dict]:
     """逐代码按持仓数量切回合：0 → >0 开始，回到 0 结束；未归零 = open。"""
     by_code: dict[str, list[dict]] = {}

@@ -18,7 +18,6 @@ import pathlib
 import subprocess
 import sys
 
-import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RESEARCH = ROOT / "src" / "custos" / "research"

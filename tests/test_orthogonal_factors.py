@@ -3,6 +3,7 @@
 
 import pandas as pd
 
+from custos.core.factors import b1_structure as _f_b1_structure
 from custos.pipeline.screening import enrich_candidates as ec
 from custos.pipeline.screening import score_candidates as sc
 
@@ -25,13 +26,13 @@ def _df(amount, n=30):
 
 
 def test_check_liquidity_value():
-    r = ec.check_liquidity(_df(8e7))  # 8000万/日
+    r = _f_b1_structure.check_liquidity(_df(8e7))  # 8000万/日
     assert r["available"] and abs(r["avg_amount_yi"] - 0.8) < 1e-6
 
 
 def test_check_liquidity_unavailable_no_amount():
     df = _df(1e8).drop(columns=["amount"])
-    assert ec.check_liquidity(df)["available"] is False
+    assert _f_b1_structure.check_liquidity(df)["available"] is False
 
 
 # ---------- 资金流向 ----------

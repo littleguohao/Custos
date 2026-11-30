@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import ast
 import json
-import math
 import pathlib
 import re
 

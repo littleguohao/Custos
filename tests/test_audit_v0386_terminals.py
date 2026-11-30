@@ -4,7 +4,6 @@ import random
 
 import pytest
 
-from custos.research import backtest_0amv_bear_regime as b0
 from custos.research import backtest_factors as bt
 from custos.research import score_evolution_study as ses
 from custos.research import score_filter_study as sfs

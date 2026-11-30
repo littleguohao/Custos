@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import pathlib
 
-import pandas as pd
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]

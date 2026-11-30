@@ -101,9 +101,8 @@ CLIST_MIN_COVERAGE = 0.8
 # 原先门槛只加在 `fetch_all_from_clist` 上，可它在源顺序里**排最后**；
 # 排在前面的 `fetch_from_tdx_protocol`（沪深两市，一市失败就剩一半）与
 # `fetch_from_tq`（逐只 RPC，部分失败照样返回）都没有门槛。
-# ⇒ 门槛该在**落盘边界**，不是在每个源里各写一份。落盘边界有两条——
-# `resolve_name_map`（链内调用）与 `main()`（生产每日刷新走这条）——
-# 两条都在 `save_cache` 之前过 `_refuses_overwrite`，缺一条等于没挂。
+# ⇒ 门槛该在**落盘边界**，不是在每个源里各写一份：`main()`（生产每日刷新）在
+# `save_cache` 之前过 `_refuses_overwrite`（v0.626 删 resolve_name_map 后这是唯一落盘路径）。
 # 既有缓存若是广义证券（数量 > 本地 A 股宇宙 2 倍），新表改按本地 A 股
 # 覆盖率验收；通过后才合并旧缓存，避免 5 千只 A 股被 5 万只广义证券误杀（v0.500）。
 NAME_MAP_MIN_OVERWRITE_RATIO = 0.8
@@ -689,69 +688,6 @@ def _refuses_overwrite(
     return True
 
 
-def resolve_name_map(
-    session=None, allow_fetch: bool = True
-) -> tuple[dict[str, str], dict[str, Any]]:
-    """取名称表并如实报告质量：在线成功即刷新缓存，失败回退缓存并判时效。
-
-    返回 (name_map, diag)，diag.st_filter ∈ {ok, stale, unavailable} —— 调用方必须
-    消费它：``ok`` 之外都意味着 ST 硬排除不完全可信。
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    diag: dict[str, Any] = {}
-    if allow_fetch:
-        name_map, source = fetch_name_map(session=session)
-        if name_map and _refuses_overwrite(name_map, source, diag):
-            # 新表相对既有缓存过小 ⇒ 不落盘、不当在线结果用，回退缓存路径。
-            # 一份**陈旧但完整**的表比一份**新鲜但残缺**的表更适合做 ST 排除：
-            # ST 名称变动不频繁，而残缺表会让 90% 的票根本查不到名字。
-            name_map = {}
-        if name_map:
-            name_map, source = _merge_broad_cache(name_map, source)
-            try:
-                save_cache(name_map, source)
-            except (OSError, ValueError) as exc:
-                print(
-                    f"[WARN] 名称缓存落盘失败（本次仍用在线表）: {exc}", file=sys.stderr
-                )
-            diag.update(
-                name_map_source=source,
-                name_map_size=len(name_map),
-                name_map_age_days=0,
-                st_filter="ok",
-            )
-            return name_map, diag
-    names, meta = load_cache()
-    if not names:
-        diag.update(
-            name_map_source="unavailable",
-            name_map_size=0,
-            st_filter="unavailable",
-            name_map_reason=meta.get("reason"),
-        )
-        print(
-            "[WARN] 名称表不可用（东财/TQ/mootdx/缓存均失败）：ST 硬排除失效",
-            file=sys.stderr,
-        )
-        return {}, diag
-    diag.update(
-        name_map_source=meta.get("source") or "cache",
-        name_map_size=len(names),
-        name_map_generated_at=meta.get("generated_at"),
-        name_map_age_days=meta.get("age_days"),
-        st_filter="stale" if meta.get("stale") else "ok",
-    )
-    if meta.get("stale"):
-        print(
-            f"[WARN] 名称表陈旧（generated_at={meta.get('generated_at')}, "
-            f"age={meta.get('age_days')}天 > {NAME_MAP_MAX_AGE_DAYS}）："
-            f"新被 ST 的股票可能不在表内，ST 硬排除不完全可信",
-            file=sys.stderr,
-        )
-    return names, diag
-
-
 def main(argv=None) -> int:
     import argparse
 
@@ -806,9 +742,8 @@ def main(argv=None) -> int:
             )
         )
         return 2
-    # ⚠️ 落盘边界门槛（与 resolve_name_map 同一条，见 NAME_MAP_MIN_OVERWRITE_RATIO）。
-    # 生产每日刷新走的就是 main()，而不是 resolve_name_map——门槛只挂后者时，
-    # 「TQ 只取到 3 只照样覆盖 5000 只完整缓存」的事故形态在这条路径上原样可复现。
+    # ⚠️ 落盘边界门槛（见 NAME_MAP_MIN_OVERWRITE_RATIO）：门槛曾只挂在已删的 resolve_name_map，
+    # 「TQ 只取到 3 只照样覆盖 5000 只完整缓存」的事故形态在 main() 上原样可复现。
     # 放在 save_cache 之前 ⇒ 覆盖全部 source 分支；传 --out ⇒ 对着实际落盘目标判。
     guard_diag: dict[str, Any] = {}
     if _refuses_overwrite(name_map, source, guard_diag, path=Path(args.out)):

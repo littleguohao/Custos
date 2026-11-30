@@ -16,8 +16,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 
 class TestCompassQualityReachesLedger:
     """C5: 上游识别未经真值校验时,台账不得记 confirmed,也不得自动填 amv_0day。"""

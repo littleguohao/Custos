@@ -233,18 +233,6 @@ def _read_positions():
     return read_json(POS, [])
 
 
-def apply_positions(new: pd.DataFrame) -> list[dict]:
-    """Read → compute → write the position snapshot (kept for direct callers)."""
-    before = _read_positions()
-    rows = compute_positions(new, before)
-    _write_atomic(POS, json.dumps(rows, ensure_ascii=False, indent=2, default=str))
-    # #49：同步归档当日快照，供 entities(date) 历史回填
-    positions_history.archive_snapshot(rows, cn_now().date().isoformat())
-    # v0.82：同步持仓止盈/止损计划（新建仓生成/补仓摊薄/清仓归档，派生数据）
-    _sync_plans_best_effort(new, before, rows)
-    return rows
-
-
 def _sync_plans_best_effort(new, before: list[dict], rows: list[dict]) -> None:
     """持仓计划同步是 best-effort 派生：失败打 WARN 到 stderr，不影响导入本身。
 

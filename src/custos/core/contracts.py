@@ -262,9 +262,6 @@ def _check_obj(
 # 契约定义。字段集来自**实测生产者代码**，不是设计稿。
 # ══════════════════════════════════════════════════════════════════════════
 
-_GATE_BLOCK = {
-    "status": {"type": str, "required": True, "choices": GATE_STATUS},
-}
 
 # 报告可审计块（原待办 #29，已实现；report_audit.build 的输出）。**可选字段**：
 # 出现时四件必须齐（report_id / 策略版本 / 数据截止 / 输入清单），
@@ -908,7 +905,7 @@ SPECS: dict[str, dict] = {
             "status": {"type": str, "required": True, "non_empty": True},
             "universe_size": {"type": (int, float), "required": True, "finite": True},
             "universe_source": {"type": str, "required": True, "non_empty": True},
-            # ⚠️ ST 硬排除的可信度标记 —— `stock_names.resolve_name_map` 的 diag 传下来。
+            # ⚠️ ST 硬排除的可信度标记 —— formula_screen 按名称缓存的 diag 判（`stock_names` 四态）。
             # 它不是 ok 就意味着 ST 排除不完全可信（见 stock_names 模块 docstring）。
             "st_filter": {"type": str, "required": True, "non_empty": True},
             "formulas": {"type": list, "required": True},

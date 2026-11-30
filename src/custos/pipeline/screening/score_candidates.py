@@ -67,7 +67,6 @@ from custos.core.factors.capital_intent import (  # noqa: E402,F401
 # 基本面因子化（v0.84）：fundamental_quality 实现在 core/factors/fundamentals.py，
 # 此处 re-export（four_leg_resonance 与既有测试 `sc.fundamental_quality` 不变）。
 from custos.core.factors import fundamentals as fundamentals_mod  # noqa: E402
-from custos.core.factors.fundamentals import fundamental_quality  # noqa: E402
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 SCREENING_DIR = DATA / "screening"
@@ -75,22 +74,6 @@ REGISTRY_PATH = SCREEN_FORMULA_REGISTRY_FILE
 
 BUCKET_ORDER = ["A", "B", "C", "D"]
 
-# 🔄 v0.529 起不再使用（分层改 B1 规则，见 _b1_status / score_candidate 的 base_bucket），仅留档、勿照做：
-# 旧个股共振矩阵 (technical_level, capital_intent_level) → base bucket。
-RESONANCE_MATRIX = {
-    ("强", "强"): "A",
-    ("强", "中"): "B",
-    ("强", "弱"): "C",
-    ("强", "未知"): "C",
-    ("中", "强"): "B",
-    ("中", "中"): "C",
-    ("中", "弱"): "D",
-    ("中", "未知"): "D",
-    ("弱", "强"): "C",
-    ("弱", "中"): "D",
-    ("弱", "弱"): "D",
-    ("弱", "未知"): "D",
-}
 
 # 板块状态 → (heat_level, pass_level)。
 # ⚠️ 板块**只作提示/展示，不封顶、不进总分**（v0.24 起不封顶；v0.50 #37 阶段 A
@@ -982,10 +965,6 @@ def score_candidate(
     }
 
 
-#: v0.529 B1 规则状态（候选表「状态」列单一来源）
-B1_STATUSES = ("可买", "观察价位", "待0AMV做多", "受限", "-")
-
-
 def _b1_rule_legs(cand: dict) -> tuple[bool, bool]:
     """(B1 点 = 日 J<13, QSX>DKX)。QSX>DKX 取知行状态 ``zhixing.qsx_gt_dks``（DKX 即知行多空线 DKS）。"""
     b1_point = bool((cand.get("patterns") or {}).get("j_low"))
@@ -1044,7 +1023,6 @@ def _b1cz_passthrough(cand: dict) -> dict:
         "weekly_j": cand.get("weekly_j"),
         "weekly_j_low": bool(cand.get("weekly_j_low")),
         "non_one_wave": cand.get("non_one_wave") or {},
-        "one_wave_v3": cand.get("one_wave_v3") or {},
         "one_wave_v4": cand.get("one_wave_v4") or {},
         "swing_state": cand.get("swing_state") or {},
         "repair_signals": cand.get("repair_signals") or {},

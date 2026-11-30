@@ -191,8 +191,7 @@
   （结构化产物 `data/holdings/YYYY-MM-DD_holding_review.json` 与
   `data/sectors/YYYY-MM-DD_sector_technical_summary.json` 路径不变、照常产出）。
 - v0.165 起 `YYYY-MM-DD_market_timing_score.md` 与 `YYYY-MM-DD_chief_decision.md` 停产，
-  `YYYY-MM-DD_wechat_summary.txt` 不再每日自动产出（`wechat_summary.py` 保留，
-  需要时手动 `--date` 运行）；scorer → chief_decision 的评分通道改为结构化
+  `YYYY-MM-DD_wechat_summary.txt` 不再每日自动产出（🔄 `wechat_summary.py` 已于 v0.626 删除）；scorer → chief_decision 的评分通道改为结构化
   `data/market/YYYY-MM-DD_market_timing_score.json`，
   `data/decisions/YYYY-MM-DD_chief_decision.json` 照常产出且键集合不变。
 

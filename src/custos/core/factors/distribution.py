@@ -25,7 +25,6 @@ from custos.core.indicators import (
     body_pct,
     candle_body,
     candle_side,
-    pct_change,
     upper_shadow,
     qsx_series,
     dks_series,
@@ -48,7 +47,6 @@ FACTOR: dict[str, Any] = {
 }
 
 DIST_RECENT = 5  # 待回测：出货形态观察最近N根
-DIST_HUGE_VOL_RATIO = 2.0  # 待回测：天量/巨量=≥20日均量×2
 DIST_HUGE_VOL_WIN = 20  # 待回测：天量对比窗口（日）
 DIST_STAIR_MIN_BARS = 3  # 待回测：阶梯放量阴线最少连续根数
 DIST_STAIR_BREAK_VR = 1.2  # 待回测：放量跌破QSX的量比下限
@@ -80,13 +78,6 @@ DIST_WINDMILL_VOL_RATIO = 1.5  # 待回测：天量=信号 K 量 ≥ 前20日量
 # 逐腿检测器（2026-08-18 从 detect_distribution 内联体抽纯函数，零行为变化；
 # hit/detail 的键与取值逐字保留原逻辑，主函数只剩「逐腿检测 → 汇总 → 组装」）
 # ============================================================================
-
-
-def _pct_chg(close, t: int) -> float:
-    """t 日涨跌幅%（t=0 或前收为 0 → 0.0）。"""
-    return (
-        pct_change(close[t], close[t - 1], digits=None, default=0.0) if t >= 1 else 0.0
-    )
 
 
 def _vol_ratio5(vol, t: int) -> float | None:

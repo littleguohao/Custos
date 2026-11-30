@@ -124,33 +124,6 @@ def yahoo_quote(symbol: str) -> dict[str, str]:
     return dict(zip(header, rows[0]))
 
 
-def dongcai_a50_daily() -> list[dict[str, str]]:
-    """仅供诊断的东财自然语言 A50 查询，禁止进入 live 主链。
-
-    即使诊断也按表头取列；列顺序变化不会把日期误读成价格。
-    """
-    raw = call_api(
-        "dongcai",
-        "dongcai_mx_finance_data",
-        {
-            "query": "富时中国A50期货最近5个交易日收盘价，按日期倒序",
-            "indicators": "收盘价",
-            "file_path": str(_cache_path("dongcai", "a50")),
-        },
-    )
-    header, raw_rows = csv_table(raw)
-    if "headName" not in header:
-        raise KimiWorkDataError("A50 诊断响应缺少日期表头 headName")
-    value_fields = [name for name in header if name != "headName"]
-    if len(value_fields) != 1:
-        raise KimiWorkDataError(f"A50 诊断响应收盘字段不唯一: {value_fields}")
-    value_field = value_fields[0]
-    return [
-        {"date": row["headName"], "close": row[value_field]}
-        for row in (dict(zip(header, item)) for item in raw_rows)
-    ]
-
-
 def expected_daily_date(target: str) -> str:
     """返回该次采集允许的最新日线日，盘后要求当日、盘前要求上一交易日。"""
     from custos.core.runtime_guards import (  # noqa: PLC0415

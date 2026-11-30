@@ -154,11 +154,6 @@ def _gate_advisory_section(date: str, gate: Optional[dict] = None) -> list[str]:
     )
 
 
-def _names_or_none(cands: list[dict]) -> str:
-    """「代码 名称」顿号串联，空列表显示「无」。"""
-    return "、".join(_sig_nm(c) for c in cands) or "无"
-
-
 def _rd_hit(c: dict) -> bool:
     """RD（RSI 深水区）证据命中判定——三态 fail-closed：只有 ``hit`` 亮灯，
     ``miss`` / ``unavailable``（数据不足）都不亮，绝不把「不知道」显示成「命中」。"""
@@ -238,11 +233,6 @@ def _pool_tags(c):
     )
 
 
-def _mark(value):
-    """证据列命中标记：✅ 或 -。"""
-    return "✅" if value else "-"
-
-
 def _fq_disp(c):
     fq = c.get("fundamental_quality") or {}
     tier = fq.get("tier", "-") or "-"
@@ -250,37 +240,6 @@ def _fq_disp(c):
     if tier == "优" and not fq.get("sanwu") and (c.get("three_lows") or {}).get("hit"):
         return "优·三低"
     return tier + ("⚠三无" if fq.get("sanwu") else "")
-
-
-def _r4_disp(c):
-    r4 = c.get("resonance_4leg") or {}
-    return (r4.get("label", "-") or "-") + ("🐂" if r4.get("bull_candidate") else "")
-
-
-def _pp_disp(c):
-    pp = c.get("platform_pullback") or {}
-    return f"✓@{_fmt(pp.get('platform_high'))}" if pp.get("platform_high") else "-"
-
-
-def _pool_row_evidence(c):
-    return (
-        # v0.51（#37 阶段 B）：adx25/S反转 证据列（严格证据层，不进分层）
-        f" | {_mark(c.get('adx25'))}"
-        f" | {_fmt((c.get('s_reversal') or {}).get('s_reversal'))}"
-        # v0.56：W底/红肥绿瘦 底部侧证据列（25chuhuo 底部镜像，不进分层）
-        f" | {_mark((c.get('w_bottom') or {}).get('hit'))}"
-        f" | {_mark((c.get('red_fat_green_thin') or {}).get('hit'))}"
-    )
-
-
-def _pool_row_quality(c):
-    return (
-        f" | {c.get('trade_style', '-')}"
-        f" | {(c.get('resonance') or {}).get('resonance_level', '-')}"
-        f" | {_fq_disp(c)}"
-        f" | {_r4_disp(c)}"
-        f" | {_pp_disp(c)}"
-    )
 
 
 _STATUS_DISP = {
@@ -380,7 +339,6 @@ RISK_ZH: dict[str, str] = {
     "non_one_wave_revoked": "疑似一波流 / 出货（否决）",
     "non_one_wave_revoked_cap_disabled": "疑似一波流 / 出货（提醒）",
     "one_wave": "一波流（提醒）",
-    "one_wave_v3": "一波流（提醒，v3 旧口径）",
     "sprint_wave_first_b1_forbidden": "冲刺波首个 B1（否决）",
     "sprint_wave_detected_cap_disabled": "冲刺波（已检出，封顶关闭）",
     "main_force_retreat": "量能退潮",

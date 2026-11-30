@@ -255,9 +255,9 @@ class TestReversalKMatchesCode:
     }
 
     def _code(self):
-        return (
-            ROOT / "src" / "custos" / "pipeline" / "screening" / "enrich_candidates.py"
-        ).read_text(encoding="utf-8")
+        return (ROOT / "src" / "custos" / "core" / "b1_thresholds.py").read_text(
+            encoding="utf-8"
+        )
 
     @pytest.mark.parametrize("name,want", sorted(CONSTS.items()))
     def test_constant_value(self, name, want):
@@ -268,13 +268,10 @@ class TestReversalKMatchesCode:
         之后立刻假失败 —— 值是对的、正则读不到。
         与今天反复踩的「查字符串形式而非语义」同形：**能读真值就别读源码。**
         """
-        import sys as _s
+        # v0.626：阈值唯一来源是 b1_thresholds（enrich 不再转手导入）
+        from custos.core import b1_thresholds as bt
 
-        _s.path.insert(0, str(ROOT / "src"))
-        _s.path.insert(0, str(ROOT / "src" / "custos" / "pipeline" / "screening"))
-        from custos.pipeline.screening import enrich_candidates as ec
-
-        got = getattr(ec, name, None)
+        got = getattr(bt, name, None)
         assert got is not None, f"代码里找不到常量 {name}"
         assert float(got) == want, f"{name} 实际 {got}、索引记 {want} —— 必须一起改"
 

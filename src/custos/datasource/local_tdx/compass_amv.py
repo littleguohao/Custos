@@ -366,44 +366,6 @@ def parse_amv_daily(
         return result
 
 
-def latest_amv(root: Optional[str] = None, truth_path: Optional[str] = None) -> dict:
-    """返回最新一条记录 + 与前一交易日的 change_pct，供管线调用（绝不 raise）。
-
-    **必须带 identification / quality**：``ok: True`` 只说明「解析出了一条日线」，
-    不说明这条日线就是 0AMV。真值台账缺失或没有链匹配上时是回退选链（quality=
-    "unverified"），此时把 change_pct 当 confirmed 真值写进台账 → amv_state 切 regime
-    → 授予加仓权，整条链路都在用一个可能是别的指数的数字决定仓位。
-    调用方拿到 quality != "verified" 时应按人工确认路径处理，而不是自动 confirmed。
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    parsed = parse_amv_daily(since="1900-01-01", root=root, truth_path=truth_path)
-    if parsed.get("error") or not parsed["records"]:
-        return {
-            "ok": False,
-            "error": parsed.get("error", "no_records"),
-            "source": parsed["source"],
-            "path": parsed["path"],
-            "quality": "unavailable",
-            "identification": parsed.get("identification"),
-        }
-    last = parsed["records"][-1]
-    prev_close = parsed["records"][-2]["close"] if len(parsed["records"]) > 1 else None
-    return {
-        "ok": True,
-        "source": parsed["source"],
-        "path": parsed["path"],
-        "date": last["date"],
-        "close": last["close"],
-        "prev_close": prev_close,
-        "change_pct": last["change_pct"],
-        # 选链证据：quality="verified" 才是真值台账核对过的 0AMV
-        "quality": parsed.get("quality"),
-        "identification": parsed.get("identification"),
-        "series_start": parsed.get("series_start"),
-    }
-
-
 def main(argv: Optional[list] = None) -> int:
     ap = argparse.ArgumentParser(description="指南针 0AMV day.vdat 日线解析")
     ap.add_argument("--since", default="2024-01-01", help="起始日期 YYYY-MM-DD（含）")

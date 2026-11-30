@@ -11,7 +11,6 @@ from pathlib import Path
 from unittest import mock
 
 from custos.pipeline import feishu_report_publisher as frp
-import sys
 
 # 结构取自 artifacts/reports/daily/2026-07-20/2026-07-20_0905_daily_report.md(盘前日报)
 # （fixture 结构来自改名前的 2026-07-20 报告；2026-08-29 起文件名带 0905 时点标记）

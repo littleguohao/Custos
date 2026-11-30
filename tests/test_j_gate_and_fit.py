@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 
+from custos.core.factors import perfect_b1_fit as _f_perfect_b1_fit
 from custos.pipeline.screening import enrich_candidates as ec
 from test_enrich_b1cz import make_df
 
@@ -74,7 +74,9 @@ def test_fit_grading_uptrend_perfect_pattern():
     df = make_df(closes)
     zx = {"available": True, "qsx": closes[-1] * 1.0, "dks": closes[-1] * 0.99}
     pull = {"available": True, "detail": {"pullback_vol_ratio": 0.4}}
-    fit = ec.compute_perfect_b1_fit(df, daily_j=-2.0, zx=zx, pullback=pull)
+    fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
+        df, daily_j=-2.0, zx=zx, pullback=pull
+    )
     c = fit["components"]
     assert c["j_depth"]["points"] == 2.0  # J<0
     assert c["near_line"]["points"] == 2.0  # 贴 QSX
@@ -89,7 +91,9 @@ def test_fit_grading_poor_pattern():
     df = make_df(closes)
     zx = {"available": True, "qsx": 20.0, "dks": 21.0}  # 收盘远在均线下方
     pull = {"available": True, "detail": {"pullback_vol_ratio": 0.95}}
-    fit = ec.compute_perfect_b1_fit(df, daily_j=12.5, zx=zx, pullback=pull)
+    fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
+        df, daily_j=12.5, zx=zx, pullback=pull
+    )
     c = fit["components"]
     assert c["j_depth"]["points"] == 1.0  # 仅 J<13 及格线
     assert c["near_line"]["points"] == 0.0
@@ -101,7 +105,7 @@ def test_fit_grading_poor_pattern():
 
 def test_fit_handles_missing_inputs():
     df = make_df([10.0] * 30)  # K线不足 114+5 → DKS 分量 0，不炸
-    fit = ec.compute_perfect_b1_fit(
+    fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
         df, daily_j=None, zx={"available": False}, pullback={"available": False}
     )
     assert fit["score"] == 0.0
@@ -170,8 +174,11 @@ class TestJGateExcludedOnly:
 
     def _run(self, monkeypatch, j, bottom_hit=False, ignition_hit=False):
         monkeypatch.setattr(ec, "kdj", lambda df: {"available": True, "j": j})
+        # v0.626：底部巨量经 volume_detectors.detect 调用，打桩打在因子模块上；点火仍是 enrich 直接导入
+        from custos.core.factors import volume_detectors as _vd
+
         monkeypatch.setattr(
-            ec,
+            _vd,
             "check_bottom_volume",
             lambda df: {"available": True, "hit": bottom_hit},
         )

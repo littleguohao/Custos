@@ -53,7 +53,6 @@ from custos.core.paths import MARKET_DIR  # noqa: E402
 from custos.core.factors.b1_structure import (  # noqa: E402  v0.589：走势 / N 结构唯一实现
     check_swing_state,
     macd_platform_points,  # noqa: F401  包 API re-export（研究 / 测试用）
-    macd_platform_segments,
     platform_window,  # noqa: F401  包 API re-export（研究 / 测试用）
 )
 
@@ -88,34 +87,6 @@ TREND_LONG_SLOPE_BARS = 20  # 长线斜率回看根数（展示）
 TREND_MIN_BARS = 60  # 趋势判定最少 K 线数
 
 
-def _read_vipdoc_daily(tdx_code: str) -> pd.DataFrame:
-    """统一走数据层 `local_tdx_data.read_vipdoc_daily` 读本地 vipdoc 日线。
-
-    2026-08-24 数据层解耦：此前非 BJ 分支在本模块直调
-    `mootdx Reader.factory(tdxdir=TDX_ROOT).daily()`，绕过 datasource 层
-    （pipeline 不得直 import 第三方行情包）。等价性已用合成 .day 文件核对：
-    read_vipdoc_daily 的沪深路径就是同一个 mootdx Reader（index.name="date" 后
-    reset_index），date/open/high/low/close/amount/volume 逐值一致、同为升序、
-    单位相同（amount=元，volume=手）；仅多出 code/source 两个信息列，
-    消费方（analyze/box/kdj…）不读，无影响。BJ 分支本就走它的 .day 直读
-    （mootdx Reader 把 920xxx 误路由到 SH，曙光数创 920808 实盘暴露），不变。
-    """
-    try:
-        from custos.datasource.local_tdx.local_tdx_data import (  # noqa: PLC0415
-            read_vipdoc_daily,
-        )
-
-        return read_vipdoc_daily(tdx_code)
-    except Exception as exc:
-        # 外部契约不变：失败返回空 DF（消费方按 "no kline data" 处理），
-        # 但不再静默 —— governance/data/DATA_SOURCE_PRINCIPLE.md 原则二。
-        print(
-            f"[WARN] read_vipdoc({tdx_code}) 读取失败，返回空表: {exc}",
-            file=sys.stderr,
-        )
-        return pd.DataFrame()
-
-
 #: v0.486（owner 2026-11-03「需要全部前复权」）：读全历史前复权日线
 QFQ_LOAD_BARS = 100000
 
@@ -148,11 +119,6 @@ def read_vipdoc(tdx_code: str) -> pd.DataFrame:
             file=sys.stderr,
         )
     return df.sort_values("date").reset_index(drop=True)
-
-
-def read_vipdoc_raw(tdx_code: str) -> pd.DataFrame:
-    """未复权原始日线（v0.486 前 read_vipdoc 的行为）；live 判定不得使用，只留给需要原始价的诊断。"""
-    return _read_vipdoc_daily(tdx_code)
 
 
 def box(df: pd.DataFrame, n: int) -> dict[str, Any]:

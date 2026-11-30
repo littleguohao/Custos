@@ -30,8 +30,9 @@ FACTOR: dict[str, Any] = {
     "min_bars": 60,
     # v0.50：live 侧只是 enrich 的 hint（证据层，不封顶不进门）——live_use="gate"
     # 自 v0.25「仅作 hint」起就名不副实，本次随可买定义移出一并订正。
-    "live_use": "evidence_only",
-    "stage": "release",
+    # v0.626：v0.529（owner 2026-11-16 去掉板块相位）起 live 不再加载，只剩研究调用 ⇒ stage=debug / live_use=none。
+    "live_use": "none",
+    "stage": "debug",
 }
 
 
@@ -187,59 +188,6 @@ def load_sector_gate(
     _eff_start = min((sd[0] for sd, _ in fav_by_sec.values() if sd), default=None)
     gate.effective_start = _eff_start  # type: ignore[attr-defined]
     return gate
-
-
-def build_phase_resolver(
-    index_dir, members: dict[str, list], lookback: int = PHASE_LOOKBACK
-) -> Callable[[str], dict]:
-    """LIVE 用:预计算各板块**当前**相位 + code→板块映射,返回 resolve(code6)->相位字典(hint,不封顶)。
-    个股所属任一板块有利 → favorable=True;附代表相位标签。数据缺失 → available=False。绝不 raise。"""
-    from pathlib import Path as _P
-
-    idx = _P(index_dir)
-    phase_by_sec: dict[str, dict] = {}
-    for sec in members:
-        p = idx / f"{sec}.csv"
-        if not p.is_file():
-            continue
-        try:
-            df = pd.read_csv(p)
-            ph = compute_sector_phase(df["close"].tolist(), lookback=lookback)
-            if ph.get("available"):
-                phase_by_sec[sec] = ph
-        except Exception:  # noqa: BLE001
-            continue
-    try:
-        from custos.core.factors import sector_mainstream as _sm  # noqa: PLC0415
-
-        _c2s = _sm.invert_members(members, exclude_types=True, norm=_norm6)
-    except Exception:  # noqa: BLE001
-        _c2s = {}
-        for sec, codes in members.items():
-            for cc in codes:
-                _c2s.setdefault(_norm6(cc), []).append(sec)
-    code2sec: dict[str, list] = {
-        c6: [s for s in secs if s in phase_by_sec] for c6, secs in _c2s.items()
-    }
-    code2sec = {c6: secs for c6, secs in code2sec.items() if secs}
-
-    def resolve(code6: str) -> dict[str, Any]:
-        secs = code2sec.get(str(code6)[:6], [])
-        phases = [phase_by_sec[s] for s in secs if s in phase_by_sec]
-        if not phases:
-            return {"available": False}
-        favorable = any(p.get("favorable") for p in phases)
-        rep = next((p for p in phases if p.get("favorable")), phases[0])
-        return {
-            "available": True,
-            "favorable": bool(favorable),
-            "phase": rep.get("phase"),
-            "any_exhausted": any(p.get("exhausted") for p in phases),
-            "sectors": secs[:5],
-            "n_sectors": len(phases),
-        }
-
-    return resolve
 
 
 def detect(df: pd.DataFrame) -> dict[str, Any]:

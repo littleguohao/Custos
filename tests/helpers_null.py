@@ -31,7 +31,7 @@ PYTHONHASHSEED 逐进程加盐，测试结果不可复现。
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Callable, Optional
+from typing import Callable
 
 #: 纯噪声下 confirmed_pass 的允许上限（5 种子实测 ⇒ 须 0/5）
 NOISE_CAP = 0.10

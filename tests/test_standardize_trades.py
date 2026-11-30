@@ -281,7 +281,6 @@ class TestGuards:
 
     def test_src_is_required(self):
         """`--src` 必填：灾备脚本不该猜输入文件 —— 猜错会用错误的 xlsx 覆盖持仓快照。"""
-        import argparse
 
         with pytest.raises(SystemExit):
             with pytest.MonkeyPatch.context() as mp:

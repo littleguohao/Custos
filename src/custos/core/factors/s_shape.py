@@ -494,13 +494,6 @@ def detect_hourglass_then_b1(df, lookback: int = HOURGLASS_LOOKBACK) -> dict[str
         }
 
 
-def sstar_level(s_star: Optional[float]) -> str:
-    """S** → 技术面层级（强/中/弱），供分层矩阵；阈值待回测。"""
-    if s_star is None:
-        return "弱"
-    return "强" if s_star >= SSTAR_STRONG else ("中" if s_star >= SSTAR_MID else "弱")
-
-
 # ===== S_reversal（买弱/反转分）——B1 回调买入方向的评分，与突破式 S_shape 相反 =====
 # 回测显示短周期低 S_shape(超跌)组跑赢，B1 本就是回调买入。S_reversal 奖励"超跌 + 缩量
 # 企稳 + 反转确认"，避免变成接下跌的刀。阈值同样待回测（部分沿用 s_shape 常量）。

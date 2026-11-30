@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -154,46 +153,6 @@ def _cim():
     from custos.datasource.collect import collect_incremental_market as cim
 
     return cim
-
-
-class TestYahooParsing:
-    def _payload(self, **meta):
-        base = {
-            "regularMarketPrice": 13000.0,
-            "previousClose": 13000.0,
-            "regularMarketTime": 1_760_000_000,
-        }
-        base.update(meta)
-        return {"chart": {"result": [{"meta": base}]}}
-
-    def test_flat_change_pct_is_zero_not_none(self):
-        out = _cim().parse_yahoo_payload(
-            "XIN9.FGI", self._payload(regularMarketChangePercent=0.0)
-        )
-        assert out["change_pct"] == 0.0, (
-            "平盘 0.0 被 `if chg` 当成缺数据 → 下游误判缺采集"
-        )
-        assert out["price"] == 13000.0
-
-    def test_derived_change_pct_still_works(self):
-        out = _cim().parse_yahoo_payload(
-            "X", self._payload(regularMarketPrice=110.0, previousClose=100.0)
-        )
-        assert out["change_pct"] == pytest.approx(10.0)
-
-    def test_null_result_raises_valueerror_not_typeerror(self):
-        with pytest.raises(ValueError):
-            _cim().parse_yahoo_payload("X", {"chart": {"result": None}})
-
-    def test_empty_result_list_raises_valueerror(self):
-        with pytest.raises(ValueError):
-            _cim().parse_yahoo_payload("X", {"chart": {"result": []}})
-
-    def test_error_payload_raises_valueerror(self):
-        with pytest.raises(ValueError):
-            _cim().parse_yahoo_payload(
-                "X", {"chart": {"result": None, "error": {"code": "Not Found"}}}
-            )
 
 
 class _FakeReader:

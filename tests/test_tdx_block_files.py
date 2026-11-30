@@ -184,7 +184,6 @@ def test_facades_are_same_implementation():
     assert hsm.load_tdxhy is tbf.load_tdxhy
     assert hsm.load_incon_sections is tbf.load_incon_sections
     assert hsm.lookup_name is tbf.lookup_name
-    assert hsm.TDXHY_CFG == tbf.TDXHY_CFG and hsm.INCON_DAT == tbf.INCON_DAT
     assert manual_pools.read_blk is tbf.read_blk
     assert manual_pools.TDX_BLOCK_DIR == tbf.TDX_BLOCK_DIR
 

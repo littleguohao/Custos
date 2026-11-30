@@ -133,8 +133,7 @@ class TestBjVipdocRouting(unittest.TestCase):
         assert len(df) == 2
 
     def test_read_vipdoc_is_qfq_full_history_v0486(self):
-        """v0.486（owner「需要全部前复权」）：live 入口走 get_ohlcv_table 默认 qfq、全历史；
-        原始价只留 read_vipdoc_raw。"""
+        """v0.486（owner「需要全部前复权」）：live 入口走 get_ohlcv_table 默认 qfq、全历史。"""
         import custos.pipeline.market_timing.technical_monitor as tm
 
         called, saved = self._intercept_ltd()
@@ -142,8 +141,6 @@ class TestBjVipdocRouting(unittest.TestCase):
             tm.read_vipdoc("600000.SH")
             assert called["adjust"] == "qfq" and called["count"] == tm.QFQ_LOAD_BARS
             assert "raw" not in called
-            tm.read_vipdoc_raw("600000.SH")
-            assert called["raw"] == "600000.SH"
         finally:
             self._restore_ltd(saved)
 

@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import pytest
 
 from custos.research import backtest_factors as bt
 from custos.research import launch_point_study as lp

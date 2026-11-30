@@ -670,16 +670,6 @@ def candle_side(
     return 1 if c > prev_c else -1
 
 
-def candle_sides(open_, close, zone: Optional[str] = None) -> list[int]:
-    """``candle_side`` 的序列版（第 0 根没有前收）。"""
-    return [
-        candle_side(
-            float(open_[i]), float(close[i]), float(close[i - 1]) if i else None, zone
-        )
-        for i in range(len(close))
-    ]
-
-
 def price_limit_from(code: str, max_abs_chg_20d: Optional[float]) -> int:
     """涨跌停幅度（v0.590，owner 2026-11-25 统一）：有代码 ⇒ 只看前缀（``code_utils.price_limit_pct``，唯一来源）；
     没有代码才看行情：近 20 日最大涨跌幅 > 11% ⇒ 20，否则 10。

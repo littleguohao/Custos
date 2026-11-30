@@ -38,7 +38,6 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from custos.core.paths import RESEARCH_DIR
 
 VERDICT_ICON = {
     "candidate": "✅",

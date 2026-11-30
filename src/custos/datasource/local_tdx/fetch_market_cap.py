@@ -487,33 +487,6 @@ def shares_as_of(
     return best
 
 
-def market_cap(
-    events: list[dict], day: str, closes: dict[str, float], code: str | None = None
-) -> dict[str, dict]:
-    """市值 = 截至 day 的总股本 × 当日收盘价。closes: {code: close}(由价格链提供)。
-
-    不直接用事件里的 `market_cap` 字段:那是**采样日**的市值,不是查询日的。
-    股本才是应该跨日沿用的量,价格必须用查询日的。
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    sh = shares_as_of(events, day, code=code)
-    out = {}
-    for c, e in sh.items():
-        px = closes.get(c)
-        if px is None or e.get("total_shares") is None:
-            continue
-        out[c] = {
-            "code": c,
-            "shares": e["total_shares"],
-            "close": float(px),
-            "market_cap": e["total_shares"] * float(px),
-            "shares_observed_on": e.get("observed_on"),
-            "shares_prev_sample": e.get("prev_sample"),
-        }
-    return out
-
-
 def before_mv_start(day: str) -> bool:
     """该日是否早于市值数据起点(2018-01-02)。窗口护栏用。"""
     return str(day)[:10] < MV_START

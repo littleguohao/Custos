@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import ast
 import pathlib
-import sys
 
 import numpy as np
 import pandas as pd
@@ -222,7 +221,7 @@ class TestNotForLive:
             "rsi_state",
             # v0.50（#37 阶段 A）定案，见各自模块 FACTOR 注释
             "s_shape",
-            "sector_phase",
+            # v0.626：− sector_phase（v0.529 起 live 不再加载，转 debug/none）
             # v0.56：底部形态（W底/红肥绿瘦，25chuhuo 底部镜像）——证据层
             "bottom_patterns",
             # v0.84：基本面因子化（evidence_only，不进分，行为不变）
@@ -263,11 +262,13 @@ class TestSharedMutableStateImportRule:
     """
 
     def test_shares_imported_package_qualified(self):
+        # v0.626：backtest_factors 的未用委托导入已删，只剩 mcap 导入 _shares
         for rel in ("core/factors/mcap.py", "research/backtest_factors.py"):
             s = (ROOT / "src" / "custos" / rel).read_text(encoding="utf-8")
-            assert "from custos.core.factors._shares import" in s, (
-                f"{rel} 应包限定导入 _shares"
-            )
+            if rel == "core/factors/mcap.py":
+                assert "from custos.core.factors._shares import" in s, (
+                    f"{rel} 应包限定导入 _shares"
+                )
             assert "\nfrom _shares import" not in s, (
                 f"{rel} 有扁平导入 _shares（会产生两份状态）"
             )
@@ -347,7 +348,7 @@ class TestInlineFactorsExtracted:
             # 不在本清单（enrich 里应**不再出现**它——由下方断言保证）
         ):
             assert not re.search(rf"^def {fn}\(", s, re.M), f"enrich 又定义了本地 {fn}"
-            assert fn in s, f"enrich 应通过导入访问 {fn}"
+            # v0.626：enrich 走各因子 detect() 门面，不再按函数名转手导入，只钉「不得本地定义」
         assert "compute_b1_pullback_fit" not in s, (
             "v0.50：证伪因子不得留在 live 链（连 import 都不该有）"
         )
@@ -547,7 +548,8 @@ class TestStageMatchesReality:
         needs_work + evidence_only，行为不变）。）
         """
         got = set(factors.released())
-        assert len(got) == 20, f"已上线因子数变了（{len(got)}）：{sorted(got)}"
+        # v0.626：sector_phase 转 debug（v0.529 起 live 不再加载）⇒ 20 → 19
+        assert len(got) == 19, f"已上线因子数变了（{len(got)}）：{sorted(got)}"
 
     def test_debug_factors_are_research_only(self):
         """未上线的因子 live_use 应为 none —— 既没上线又声明可用是自相矛盾。"""
@@ -721,7 +723,7 @@ class TestCharacterizationSnapshot:
         "alpha_pvcorr": "effcb178ff26",
         "b1_dual_factor": "2be88ca4242c",  # v0.226 更新（score 规范槽上移接管）
         "b1_pullback_fit": "c73516b95663",  # v0.226 更新（score 规范槽上移接管）
-        "b1_structure": "e4dea182bae6",  # v0.604 走势 120 根全部平台点切两段、N 取最近两组（owner 2026-11-26）
+        "b1_structure": "e70470b7beba",  # v0.626 删 one_wave_v3 输出  # v0.604 走势 120 根全部平台点切两段、N 取最近两组（owner 2026-11-26）
         "b2_surge_factor": "9f3b7bcdc8e1",
         "baseline": "2bd7dd114d5c",
         "bottom_patterns": "df803a82fd38",  # v0.594 价格高低点改平台点、背离统一 v2（owner 2026-11-25）
@@ -1101,7 +1103,7 @@ class TestB4CanonicalEntries:
         assert bundle["liquidity"] == b1_structure.check_liquidity(df)
 
     def test_enrich_uses_bundles(self):
-        """live 热路径走打包门面；ec.* 转出通道的函数 import 保留。"""
+        """live 热路径走打包门面（v0.626 起不再按函数名转手导入）。"""
         s = (ROOT / "src/custos/pipeline/screening/enrich_candidates.py").read_text(
             encoding="utf-8"
         )
@@ -1110,8 +1112,6 @@ class TestB4CanonicalEntries:
             and "volume_detectors_mod.detect(df)" in s
         )
         assert '_vol["volume_sustain"]' in s and '_b1s["liquidity"]' in s
-        # 转出通道保留（test_enrich_b1cz 的 ec.* 钉测依赖）
-        assert "check_five_day_entry," in s and "check_volume_sustain," in s
 
 
 class TestGroup2SlotChoices:

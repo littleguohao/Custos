@@ -7,8 +7,8 @@ score/共振/trade_style）。风控/回避（无止损/空头/sprint/派发/MAC
 
 import pytest
 
+from custos.core.factors import fundamentals as _f_fundamentals
 from custos.pipeline.screening import score_candidates as sc
-import sys
 
 
 def _mk(
@@ -292,11 +292,13 @@ _FIN_YOU = {
 
 
 def test_fundamental_quality_tiers():
-    assert sc.fundamental_quality(None)["tier"] == "未知"
-    assert sc.fundamental_quality({"available": False})["available"] is False
+    assert _f_fundamentals.fundamental_quality(None)["tier"] == "未知"
     assert (
-        sc.fundamental_quality(_FIN_YOU)["tier"] == "优"
-        and sc.fundamental_quality(_FIN_YOU)["sanwu"] is False
+        _f_fundamentals.fundamental_quality({"available": False})["available"] is False
+    )
+    assert (
+        _f_fundamentals.fundamental_quality(_FIN_YOU)["tier"] == "优"
+        and _f_fundamentals.fundamental_quality(_FIN_YOU)["sanwu"] is False
     )
     zhong = {
         "available": True,
@@ -308,8 +310,8 @@ def test_fundamental_quality_tiers():
         },
     }
     assert (
-        sc.fundamental_quality(zhong)["tier"] == "中"
-        and sc.fundamental_quality(zhong)["sanwu"] is False
+        _f_fundamentals.fundamental_quality(zhong)["tier"] == "中"
+        and _f_fundamentals.fundamental_quality(zhong)["sanwu"] is False
     )
     sanwu = {
         "available": True,
@@ -320,7 +322,7 @@ def test_fundamental_quality_tiers():
             "roe_positive": False,
         },
     }
-    r = sc.fundamental_quality(sanwu)
+    r = _f_fundamentals.fundamental_quality(sanwu)
     assert r["tier"] == "差" and r["sanwu"] is True  # 净利非正+现金流确认负 → 三无
 
 

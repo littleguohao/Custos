@@ -42,9 +42,6 @@ from custos.core.paths import LOGS, RESEARCH_DIR
 BIG_WIN = 0.20
 BIG_LOSS = -0.10
 LIFT_MIN = 1.2
-MIN_N_HI = (
-    2000  # 🔄 v0.501 起不再作 C1 门（只描述）——改为高档有效簇数 ≥ MIN_CLUSTERS_HI
-)
 #: v0.501 C1 底线：高档有效簇数（只为簇稳健下界可算，不是数量要求；= kit.MIN_CLUSTERS）
 MIN_CLUSTERS_HI = 30
 MAX_MISSING = 0.5

@@ -4,8 +4,6 @@
 口径钉：证据层（不进技术分/分层/gate）；非 PIT——只可用于 live/近端。
 """
 
-import json
-
 from custos.datasource.local_tdx import fetch_company_profile as fcp
 from custos.pipeline.screening import enrich_candidates as ec
 from custos.pipeline.screening import score_candidates as sc

@@ -20,7 +20,6 @@ import json
 from datetime import date
 
 import pandas as pd
-import pytest
 
 from custos.pipeline.screening import financials as fin
 from custos.research import scan_signals_ytd as scan

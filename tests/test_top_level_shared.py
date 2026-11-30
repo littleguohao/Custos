@@ -83,7 +83,6 @@ class TestSharedImplBehavior:
 
     def test_read_json_handles_bom(self, tmp_path):
         """反向验证：真给一个带 BOM 的文件，必须读得出来。"""
-        import sys
         from custos.core import paths
 
         f = tmp_path / "bom.json"
@@ -98,7 +97,6 @@ class TestSharedImplBehavior:
         （区分「缺数」与「读数是 0」）。collect_incremental_market 的教训：
         **0.0 是合法读数**，用 finite 的 0.0 默认值会让两者无法区分。
         """
-        import sys
         from custos.core import code_utils
 
         assert code_utils.fnum(None) is None
@@ -109,7 +107,6 @@ class TestSharedImplBehavior:
 
     def test_run_stage_quiet_suppresses_stdout(self, capsys, monkeypatch):
         """静默是**协议要求**：runner 的 stdout 给机器消费，stage 回显会污染它。"""
-        import sys
         from custos.core import pipeline_kit
 
         def fake(cmd, name, required=False, timeout=600):
@@ -150,7 +147,6 @@ class TestCalendarGate:
     """
 
     def _kit(self):
-        import sys
         from custos.core import pipeline_kit
 
         return pipeline_kit
@@ -375,7 +371,6 @@ class TestToolsPathSingleSource:
         把常量改成从 `paths` 导入之后它就挂了 —— 而语义完全没变。
         这正是今天反复踩的「查字符串形式而非语义」。
         """
-        import sys
 
         tools = pathlib.Path(__file__).resolve().parent.parent / "src" / "custos"
         from custos.pipeline import daily_pipeline as dp
@@ -508,7 +503,6 @@ class TestAmplitudeSingleImplementation:
 
     def test_all_live_chains_share_the_function(self):
         """三条 live 路径必须是**同一个函数对象**。"""
-        import sys
         from custos.core import indicators
         from custos.pipeline.market_timing import technical_monitor as tm
         from custos.pipeline.screening import enrich_candidates as ec
@@ -524,7 +518,6 @@ class TestAmplitudeSingleImplementation:
         ⇒ 规范口径 6.5%（≤7 判入），`high/low` 口径 6.99%…（也判入）——
         所以要选真正跨过 7% 的那组。
         """
-        import sys
         from custos.core.indicators import amplitude_pct
 
         # 前收 10.0、低 9.00、高 9.65：规范 6.5%（入）；high/low = 7.22%（出）
@@ -534,7 +527,6 @@ class TestAmplitudeSingleImplementation:
     def test_returns_none_not_zero_when_uncomputable(self):
         """⚠️ 算不出返回 **None**，不是 0.0 —— 0.0 会被 `<= 7` 判成「振幅很小」，
         把「算不出」显示成「符合条件」。"""
-        import sys
         from custos.core.indicators import amplitude_pct
 
         assert amplitude_pct(10.0, 9.5, 0) is None
@@ -549,7 +541,6 @@ class TestAmplitudeSingleImplementation:
         否则豁免会变成一个静默的白名单 —— 而今天已经三次遇到
         「守卫看着通过、其实什么都没验」。
         """
-        import ast
 
         raw = (T / "core" / "factors" / "s_shape.py").read_text(encoding="utf-8-sig")
         lines = raw.split("\n")

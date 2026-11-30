@@ -29,15 +29,6 @@ def test_csv_adapters_parse_builtin_payloads(monkeypatch):
     rows = kd.yahoo_daily("^GSPC")
     assert rows[-1]["Close"] == "101"
 
-    monkeypatch.setattr(
-        kd,
-        "call_api",
-        lambda *args, **kwargs: _csv_raw(
-            "headName,325898\n2026-10-29(日),13032.68点\n"
-        ),
-    )
-    assert kd.dongcai_a50_daily() == [{"date": "2026-10-29(日)", "close": "13032.68点"}]
-
     seen = {}
 
     def wind(data_source, api_name, params, **kwargs):

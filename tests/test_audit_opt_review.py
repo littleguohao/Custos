@@ -1171,11 +1171,6 @@ class TestNewsClassifyPrecedence:
             == "信息"
         )
 
-    def test_rule_note_documented(self):
-        from custos.datasource.news import postclose_news_digest as pnd
-
-        assert "or" in pnd.POLICY_RULE_NOTE and "宏观政策" in pnd.POLICY_RULE_NOTE
-
     def test_market_keyword_wins_when_not_policy(self):
         from custos.datasource.news import postclose_news_digest as pnd
 

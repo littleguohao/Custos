@@ -6,6 +6,7 @@
 
 import pandas as pd
 
+from custos.core.factors import distribution as _f_distribution
 from custos.pipeline.screening import enrich_candidates as ec
 from custos.pipeline.screening import score_candidates as sc
 from helpers_rally import fixed_rally  # noqa: F401  v0.591 合成序列无平台点，固定上涨段
@@ -417,15 +418,19 @@ class TestTopWindmill:
         return make_df(closes, vols=vols, opens=opens, highs=highs, lows=lows)
 
     def test_last_bar_windmill_is_pending(self):
-        r = ec.detect_top_windmill(self._windmill_df(), code="600000")
+        r = _f_distribution.detect_top_windmill(self._windmill_df(), code="600000")
         assert r["hit"] is True and r["status"] == "pending"
 
     def test_next_day_no_recovery_confirms(self):
-        r = ec.detect_top_windmill(self._windmill_df(next_close=15.8), code="600000")
+        r = _f_distribution.detect_top_windmill(
+            self._windmill_df(next_close=15.8), code="600000"
+        )
         assert r["hit"] is True and r["status"] == "confirmed"
 
     def test_next_day_recovery_revokes(self):
-        r = ec.detect_top_windmill(self._windmill_df(next_close=16.5), code="600000")
+        r = _f_distribution.detect_top_windmill(
+            self._windmill_df(next_close=16.5), code="600000"
+        )
         assert r["hit"] is True and r["status"] == "revoked"
 
     def test_not_near_top_no_hit(self):
@@ -440,7 +445,7 @@ class TestTopWindmill:
         highs.append(14.8)
         lows.append(14.1)
         vols.append(3000.0)
-        r = ec.detect_top_windmill(
+        r = _f_distribution.detect_top_windmill(
             make_df(closes, vols=vols, opens=opens, highs=highs, lows=lows),
             code="600000",
         )
@@ -471,7 +476,7 @@ class TestTopWindmill:
         highs.append(14.95)
         lows.append(14.70)
         vols.append(1000.0)
-        r = ec.detect_top_windmill(
+        r = _f_distribution.detect_top_windmill(
             make_df(closes, vols=vols, opens=opens, highs=highs, lows=lows),
             code="600000",
         )
@@ -479,7 +484,7 @@ class TestTopWindmill:
 
     def test_no_volume_spike_no_hit_v062(self):
         """v0.62 天量腿：形态与位置都满足但量能常态（1×中位量）⇒ 不命中。"""
-        r = ec.detect_top_windmill(
+        r = _f_distribution.detect_top_windmill(
             self._windmill_df(next_close=15.8, vol_spike=1000.0), code="600000"
         )
         assert r["hit"] is False

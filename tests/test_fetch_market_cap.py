@@ -128,42 +128,6 @@ class TestSharesAsOf:
         assert set(got) == {"600000", "000001"}
 
 
-class TestMarketCap:
-    def _events(self):
-        return [
-            {
-                "code": "600000",
-                "observed_on": "2024-06-28",
-                "prev_sample": "2024-05-28",
-                "total_shares": 2.9352e10,
-                "close": 8.23,
-                "market_cap": 2.9352e10 * 8.23,
-                "kind": "change",
-            }
-        ]
-
-    def test_uses_query_day_close_not_sample_day(self):
-        """必须用查询日收盘价:股本可跨日沿用,价格不行。"""
-        got = mc.market_cap(self._events(), "2024-07-15", {"600000": 9.00})
-        assert got["600000"]["close"] == 9.00
-        assert abs(got["600000"]["market_cap"] - 2.9352e10 * 9.00) < 1
-        # 不等于事件里采样日的市值
-        assert abs(got["600000"]["market_cap"] - self._events()[0]["market_cap"]) > 1e9
-
-    def test_carries_resolution_metadata(self):
-        got = mc.market_cap(self._events(), "2024-07-15", {"600000": 9.0})
-        assert got["600000"]["shares_observed_on"] == "2024-06-28"
-        assert got["600000"]["shares_prev_sample"] == "2024-05-28"
-
-    def test_missing_close_skipped(self):
-        assert mc.market_cap(self._events(), "2024-07-15", {}) == {}
-
-    def test_real_world_consistency(self):
-        """实测锚点:浦发 293.52 亿股 × 8.23 = 2416 亿(接口自洽性已核验)。"""
-        got = mc.market_cap(self._events(), "2024-06-28", {"600000": 8.23})
-        assert abs(got["600000"]["market_cap"] / 1e8 - 2416) < 2
-
-
 class TestMvStartGuard:
     def test_before_mv_start(self):
         assert mc.before_mv_start("2017-12-29") is True

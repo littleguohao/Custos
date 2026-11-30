@@ -71,7 +71,7 @@ Affair.files()        ×3      Affair.fetch/parse
 | 方法 | 我们的封装 | p50 | 结果 |
 |---|---|---|---|
 | `client.bars()` | `get_online_bars()` | **12949ms** | 0 行 × 0 列 |
-| `client.quotes()` | `get_snapshot()` / `get_snapshots()` | 70ms | 0 键 |
+| `client.quotes()` | `get_snapshot()`（批量版 `get_snapshots()` 无调用方，v0.626 删除） | 70ms | 0 键 |
 | 指数 bars | `get_online_index()` | **9992ms** | 0 行 × 0 列 |
 
 三个都**不抛异常**，返回空值。owner 2026-08-06 拍板标记为不可用：

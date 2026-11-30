@@ -223,6 +223,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   两段误差和 ≤ 整段一半才算转折；段内涨跌 ±10% 分三态。v1 / v2 两份 48 张交叉验证（一份调参、另一份验）：验证份整条 15~23/48、后段 27~33/48；
   选定参数两份合计整条 39/96（41%）、后段 63/96（66%）。比 v2（复验 6/48）与趋势三态做转折（≤13/48）好，但仍须新抽样复验 + owner 自洽复测。
 - **一波流 v3 升版（v0.555，owner 2026-11-19「一波流可以只做提醒」）**：`b1_structure.detect` 加 `one_wave_v3`，`score_candidates` 命中记 `one_wave_v3`
+- 🔄 **v0.626（owner 2026-11-30「技术信号旧版本都删掉」）**：一波流 v3、非一波流 v2、五日战法 v2 三个旧候选的实现、calib 模块 `b1_structure_v2` / `b1_structure_v3` 与参数（`NOW_V2_*`、`OW3_*`、`FIVE_DAY_V2_SPIKE_RATIO`）已删；一波流提醒只剩 v4。上面相关记录只作历史，勿照做。
   风险标记（候选表「一波流（提醒）」），不封顶、不改状态、不计分；`non_one_wave_revoked` 封顶同步关闭（只标记）。b1_structure 版本 v1 → v2（bump）。
   健康拉升不采用（两轮 owner 没标过、v3 判 16 次全错）；「非一波流确认 +5」仍按 v1。
 - **owner 自洽复测（v0.556，B 口径）**：`calib_probe.build_retest` 从 v1（labels3）/ v2（labels4）各抽 8 张，打乱、隐去代码 / 检测器读数，
@@ -371,16 +372,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `b1_structure` | `REPAIR_CHANGE_PCT` | 2.0 | 待回测参数：止跌涨跌幅区间±% | candidate | 未校准 |
 | `b1_structure` | `FIVE_DAY_SPIKE_RATIO` | 1.45 | 五日战法：近7日巨量倍数（CZ §十六）。原文"前一交易日均量"存歧义，按前一交易日单日量实现（vol[t]/vol[t-1]），待策略 owner 确认 | candidate | 未校准 |
 | `b1_structure` | `FIVE_DAY_SPIKE_WINDOW` | 7 | 五日战法：巨量观察窗口（CZ §十六） | candidate | 未校准 |
-| `b1_structure` | `FIVE_DAY_V2_SPIKE_RATIO` | 2.0 | v2 候选：当日量 ≥ 前一天 2 倍且收阳；只在 calib_probe 对照，不进 live | candidate | 未校准 |
-| `b1_structure` | `NOW_V2_VOL_RATIO` | 1.5 | v2 候选：放量统一为当日量 ≥ 前 5 日均量 1.5 倍；只在 calib_probe 对照，不进 live | candidate | 未校准 |
-| `b1_structure` | `NOW_V2_MAX_GAIN_PCT` | 50.0 | v2 候选：上涨段累计涨幅 >50% 判一波流；只在 calib_probe 对照，不进 live | candidate | 未校准 |
-| `b1_structure` | `NOW_V2_MIN_GAIN_PCT` | 0.0 | v2 候选：明显上涨段下限，不足则 insufficient；只在 calib_probe 对照，不进 live | candidate | 未校准 |
 | `b1_structure` | `LIQUIDITY_WIN` | 20 | 近 20 日日均成交额；滚动均值，只作展示 | candidate | 无需 A 类（owner 2026-11-15） |
 | `b1_structure` | `STOP_LOOKBACK` | 10 | 止损参考位：近 10 日最低价；滚动极值，只作展示 | candidate | 无需 A 类（owner 2026-11-15） |
-| `b1_structure` | `OW3_RALLY_MIN_PCT` | 45.0 | - | candidate | 候选（owner 2026-11-17 定稿，图集 `b1_structure_v3__mining_v3cand`） |
-| `b1_structure` | `OW3_FAST_PCT` | 50.0 | 一波流：上涨段内任一 ≤OW3_FAST_BARS 根的窗口涨幅 ≥50% | candidate | 候选（owner 2026-11-17 定稿，图集 `b1_structure_v3__mining_v3cand`） |
-| `b1_structure` | `OW3_FAST_BARS` | 20 | 「20 根左右」 | candidate | 候选（owner 2026-11-17 定稿，图集 `b1_structure_v3__mining_v3cand`） |
-| `b1_structure` | `OW3_HEAVY_PULLBACK` | 0.9 | - | candidate | 候选（owner 2026-11-17） |
 | `b1_structure` | `OW4_BARS` | 120 | 只看图上显示的 120 根 | candidate | 已标 · live 提示（v0.561） |
 | `b1_structure` | `OW4_FAST_BARS` | 10 | 快速：≤10 根（「几个交易日内」） | candidate | 已标 · live 提示（v0.561） |
 | `b1_structure` | `OW4_RISE_PCT` | 50.0 | 大幅：最高价相对起点最低价涨 ≥50% | candidate | 已标 · live 提示（v0.561） |
@@ -390,7 +383,6 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `capital_intent` | `CAP_STRONG` | 5 | - | candidate | 未校准 |
 | `capital_intent` | `CAP_MID` | 2 | - | candidate | 未校准 |
 | `distribution` | `DIST_RECENT` | 5 | 待回测：出货形态观察最近N根 | active；R2 | 未校准 |
-| `distribution` | `DIST_HUGE_VOL_RATIO` | 2.0 | 待回测：天量/巨量=≥20日均量×2 | active；R2 | 未校准 |
 | `distribution` | `DIST_HUGE_VOL_WIN` | 20 | 待回测：天量对比窗口（日） | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_MIN_BARS` | 3 | 待回测：阶梯放量阴线最少连续根数 | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_BREAK_VR` | 1.2 | 待回测：放量跌破QSX的量比下限 | active；R2 | 未校准 |

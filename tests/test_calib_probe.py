@@ -114,7 +114,6 @@ def test_trend_shape_wave_type_forwards_code(monkeypatch):
     from custos.research import swing_state as sws
 
     seen = {}
-    monkeypatch.setattr(bsm, "check_one_wave_v3", lambda df: {})
     monkeypatch.setattr(bsm, "check_one_wave_v4", lambda df: {})
     monkeypatch.setattr(tm, "analyze", lambda df, code: {})
     monkeypatch.setattr(dm, "detect_distribution", lambda df, code: {})
@@ -646,7 +645,6 @@ def test_values_shown_in_chinese_v0537():
     assert "疑似一波流 / 出货（revoked）" in cp.ask_html(
         "non_one_wave.status", "hit", "revoked"
     )  # 字段专属，不用双重否定
-    assert "一波流（one_wave）" in cp.ask_html("one_wave_v3.status", "hit", "one_wave")
     assert "成立（成立" not in cp.ask_html("five_day_entry.hit", "hit", "True")
 
 
@@ -703,7 +701,7 @@ class TestTrendShapeV0548:
         assert "trend" in o["crosstab"] and (d / "ingest.md").exists()
 
     def test_uncertain_not_counted(self):
-        chk = cp._shape_checks("不确定", True, {"one_wave_v3": "unclear"})
+        chk = cp._shape_checks("不确定", True, {"one_wave_v4": False})
         assert chk["trend"][0] is None  # 形态不确定 ⇒ 形态类不计
         assert chk["distribution"][0] == "有"  # v0.553 附加项与形态独立，照常计
 

@@ -19,7 +19,6 @@ import datetime as dt
 import json
 import struct
 import time
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -28,7 +27,6 @@ from custos.datasource.local_tdx import compass_amv
 from custos.datasource.local_tdx import fetch_market_cap as mc
 from custos.datasource.local_tdx import fetch_pit_financials as pit
 from custos.datasource.local_tdx import local_tdx_data as ltd
-import sys
 
 
 # ===================== C3 get_snapshot 缺字段回落 0.0 =====================
@@ -100,23 +98,6 @@ class TestSnapshotZeroPrice:
         snap = ltd.get_snapshot("600000")
         assert snap["price"] == 10.5
         assert snap["last_close"] is None
-
-    def test_batch_drops_invalid_keeps_valid(self, fake_quotes):
-        fake_quotes(
-            [
-                {"code": "600000", "price": 10.5, "last_close": 10.0},
-                {"code": "000001", "price": 0.0, "last_close": 12.0},  # 停牌
-                {"code": "300001", "price": float("nan"), "last_close": 8.0},
-            ]
-        )
-        got = ltd.get_snapshots(["600000", "000001", "300001"])
-        assert set(got) == {"600000"}
-        assert got["600000"]["price"] == 10.5
-
-    def test_empty_response_still_empty(self, fake_quotes):
-        fake_quotes([])
-        assert ltd.get_snapshot("600000") == {}
-        assert ltd.get_snapshots(["600000"]) == {}
 
 
 # ===================== C4 东财分页残缺 =====================
@@ -400,21 +381,6 @@ def vdat_two_chains(tmp_path):
 class TestLatestAmvQuality:
     """C5: 选错链 → sync 写 confirmed → regime 切换 → 授予加仓权。用别的指数驱动仓位。"""
 
-    def test_fallback_marked_unverified(self, vdat_two_chains):
-        out = compass_amv.latest_amv(
-            root=vdat_two_chains["root"], truth_path=vdat_two_chains["no_truth"]
-        )
-        assert out["ok"] is True
-        assert out["quality"] == "unverified"
-        assert "fallback" in out["identification"]
-
-    def test_truth_matched_marked_verified(self, vdat_two_chains):
-        out = compass_amv.latest_amv(
-            root=vdat_two_chains["root"], truth_path=vdat_two_chains["truth"]
-        )
-        assert out["quality"] == "verified"
-        assert out["identification"].startswith("truth_match")
-
     def test_parse_exposes_quality_too(self, vdat_two_chains):
         parsed = compass_amv.parse_amv_daily(
             since="1990-01-01",
@@ -422,17 +388,6 @@ class TestLatestAmvQuality:
             truth_path=vdat_two_chains["no_truth"],
         )
         assert parsed["quality"] == "unverified"
-
-    def test_series_start_exposed_for_attribution(self, vdat_two_chains):
-        """选错链时至少能从 series_start 看出选了哪条（归因用）。"""
-        out = compass_amv.latest_amv(
-            root=vdat_two_chains["root"], truth_path=vdat_two_chains["no_truth"]
-        )
-        assert out["series_start"] == vdat_two_chains["wrong_start"].isoformat()
-
-    def test_error_path_has_no_false_quality(self, tmp_path):
-        out = compass_amv.latest_amv(root=str(tmp_path / "nope"))
-        assert out["ok"] is False and out.get("quality") in (None, "unavailable")
 
 
 # ===================== C7 空 DataFrame 三义 =====================

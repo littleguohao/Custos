@@ -4,7 +4,6 @@
 import json
 from datetime import timedelta
 
-import pytest
 
 from custos.pipeline.screening import formula_screen
 from custos.datasource.local_tdx import stock_names

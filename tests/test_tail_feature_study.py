@@ -165,7 +165,6 @@ def _args(**kw):
 
 @pytest.fixture(autouse=True)
 def _small_c1(monkeypatch):
-    monkeypatch.setattr(tf, "MIN_N_HI", 50)
     monkeypatch.setattr(tf, "YEAR_MIN_HI", 10)
 
 

@@ -222,7 +222,6 @@ ALLOWED = {
     ): "自然日序列，不判交易日",
     ("datasource/trading_calendar.py", "calendar_days"): "自然日序列，不判交易日",
     ("core/indicators.py", "vol_ma_prev"): "量比分母（vol_ratio 的一半）",
-    ("core/indicators.py", "candle_sides"): "candle_side 的序列版",
     (
         "core/indicators.py",
         "price_limit_from",

@@ -55,7 +55,6 @@ class TestGovernanceLayout:
 
         for d in (
             paths.STRATEGY_DIR,
-            paths.DATA_DOCS_DIR,
             paths.RESEARCH_DIR,
             paths.CONTRACTS_DIR,
         ):
@@ -81,7 +80,6 @@ class TestGovernanceLayout:
             "SCREEN_FORMULA_REGISTRY_FILE",
             "RSS_SOURCE_REGISTRY_FILE",
             "RSS_FILTER_CONFIG_FILE",
-            "RSSHUB_ROUTES_FILE",
         ):
             p = getattr(paths, name)
             assert p.is_file(), f"paths.{name} 指向不存在的文件: {p}"
@@ -258,7 +256,6 @@ class SubprocessTargetTests(unittest.TestCase):
         """
         import ast
         import importlib
-        import sys
 
         for f in sorted(TOOLS.rglob("*.py")):
             if f.name in ("__init__.py", "conftest.py"):
@@ -366,7 +363,6 @@ class LocalPathRedefinitionTests(unittest.TestCase):
 
     def test_no_module_rebuilds_a_paths_constant(self):
         import ast
-        import sys
         from custos.core import paths as paths_mod
 
         # 只取 src 下的子目录常量

@@ -21,7 +21,7 @@ import threading
 import time
 import warnings
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 import pandas as pd
 
@@ -46,7 +46,6 @@ from custos.core.code_utils import (
     market_of,
     norm_code as _cu_norm_code,
 )  # noqa: E402
-from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # --- mootdx lazy initialization ---
 _reader = None
@@ -224,14 +223,6 @@ def normalize_code(code: str) -> str:
 def _strip_suffix(code: str) -> str:
     """Return pure 6-digit code without suffix."""
     return code6_of(code)  # v0.622 6 位代码唯一写法
-
-
-def _get_market_code(code: str) -> int:
-    """Return mootdx market int: 0=SZ, 1=SH (BJ handled separately via _is_bj_code).
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    return 1 if market_of(code) == "SH" else 0
 
 
 def _is_bj_code(code: str) -> bool:
@@ -423,51 +414,6 @@ def read_vipdoc_daily(code: str, strict: bool = False) -> pd.DataFrame:
     ]
 
 
-def read_e_odata_daily(code: str) -> pd.DataFrame:
-    """Read downloaded CSV cache from E:\\O_DATA (kept for backward compat).
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    tcode = normalize_code(code)
-    path = Path(os.environ.get("TDX_E_ODATA", r"E:\O_DATA")) / f"{tcode}-all-latest.csv"
-    if not path.exists():
-        return pd.DataFrame()
-    df = pd.read_csv(path)
-    if df.empty:
-        return pd.DataFrame()
-    rename = {
-        "Date": "date",
-        "Code": "code",
-        "Open": "open",
-        "High": "high",
-        "Low": "low",
-        "Close": "close",
-        "Volume": "volume",
-        "Amount": "amount",
-    }
-    df = df.rename(columns=rename)
-    df["date"] = pd.to_datetime(df["date"], errors="coerce")
-    df["code"] = tcode
-    df["source"] = "e_odata"
-    cols = [
-        "date",
-        "code",
-        "open",
-        "high",
-        "low",
-        "close",
-        "volume",
-        "amount",
-        "source",
-    ]
-    return (
-        df[[c for c in cols if c in df.columns]]
-        .dropna(subset=["date"])
-        .sort_values("date")
-        .reset_index(drop=True)
-    )
-
-
 def _online_quotes_enabled() -> bool:
     """在线 TDX 行情（`client.bars` / `client.quotes`）是否启用。
 
@@ -651,45 +597,6 @@ def get_snapshot(code: str) -> dict[str, Any]:
         )
         return {}
     return {"code": raw, **fields}
-
-
-def get_snapshots(codes: Iterable[str]) -> dict[str, dict[str, Any]]:
-    """Get real-time quotes for multiple stocks. 无有效价的代码**不出现在结果里**。
-
-    宁可让调用方发现「这只票没拿到行情」（缺失可检测），也不能给它一条 0 价快照
-    （0 价会被当真值参与涨跌幅/仓位计算）。
-
-    ⚠️ 默认被 `_online_quotes_enabled()` 短路（返回空 dict）——与单只版
-    `get_snapshot` 同一道闸，批量版此前漏接了它。
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
-    """
-    if not _online_quotes_enabled():
-        return {}
-    client = _get_client()
-    raw_codes = [_strip_suffix(c) for c in codes]
-    try:
-        df = client.quotes(symbol=raw_codes)
-    except Exception as e:
-        raise LocalTdxError(f"quotes batch failed: {e}")
-    if df is None or df.empty:
-        return {}
-    result = {}
-    dropped = []
-    for _, row in df.iterrows():
-        code = str(row.get("code", ""))
-        fields = _snapshot_fields(row)
-        if not fields:
-            dropped.append(code)
-            continue
-        result[code] = fields
-    if dropped:
-        print(
-            f"[WARN] quotes batch 丢弃 {len(dropped)} 只无有效价的代码: "
-            f"{','.join(dropped[:10])}",
-            file=sys.stderr,
-        )
-    return result
 
 
 # ========== Financial data ==========
@@ -945,18 +852,6 @@ def list_local_vipdoc_codes(
                 continue
             out.add(code6)
     return sorted(out)
-
-
-def save_json(path: Path, obj: Any) -> None:
-    """本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json(path, obj)
-
-
-def save_csv(path: Path, df: pd.DataFrame) -> None:
-    """本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(path, index=False, encoding="utf-8-sig")
 
 
 def get_ohlcv_table(

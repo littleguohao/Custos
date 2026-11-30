@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from custos.core.factors import b1_structure as _f_b1_structure
 from custos.core.indicators import macd_series
 from custos.core.factors import b1_structure as bs
 from custos.pipeline.market_timing import technical_monitor as tm
@@ -39,7 +40,7 @@ def _wave(n=400, seed=0, drift=0.0):
 
 def test_segments_match_formula_definition():
     df = _wave()
-    segs = tm.macd_platform_segments(df)
+    segs = _f_b1_structure.macd_platform_segments(df)
     _d, _e, h = macd_series(df["close"])
     h = h.to_numpy()
     o, c = df["open"].to_numpy(), df["close"].to_numpy()
@@ -58,7 +59,7 @@ def test_segments_match_formula_definition():
 def test_segment_without_bearish_candle_skipped():
     df = _wave()
     df["open"] = df["close"] * 0.99  # 全阳线 ⇒ 每段都无阴线 ⇒ 全部跳过
-    assert tm.macd_platform_segments(df) == []
+    assert _f_b1_structure.macd_platform_segments(df) == []
     assert bs.check_swing_state(df)["available"] is False
 
 
@@ -72,9 +73,9 @@ def test_states_up_and_down_on_drift():
 def test_asof_prefix_consistent():
     """as-of：前缀上算出的已完结段与全序列同段完全一致（只有末段 ongoing 可能不同）。"""
     df = _wave(seed=2)
-    full = tm.macd_platform_segments(df)
+    full = _f_b1_structure.macd_platform_segments(df)
     for k in (180, 250, 330):
-        pre = tm.macd_platform_segments(df.iloc[:k])
+        pre = _f_b1_structure.macd_platform_segments(df.iloc[:k])
         done = [s for s in pre if not s["ongoing"]]
         assert done == [s for s in full if s["end"] <= done[-1]["end"]][: len(done)]
 

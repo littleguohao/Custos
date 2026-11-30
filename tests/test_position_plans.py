@@ -4,7 +4,7 @@
 覆盖：①新建仓生成（candidate 来源止损价）②候选缺失兜底（entry×(1−7%)）
 ③补仓不覆盖止损价、entry_price 随摊薄成本更新 ④清仓归档（closed_at 记实际
 卖出日，无卖出行退导入日）⑤转债转入/拆股等入账类不触发 ⑥坏 JSON 文件与
-坏形状池文件（顶层非 dict）兜底不炸 ⑦incremental_ledger.apply_positions /
+坏形状池文件（顶层非 dict）兜底不炸 ⑦incremental_ledger.main /
 main 集成挂钩 ⑧计划丢失后补建标 rebuilt 而非 averaged ⑨sync_plans 异常隔离
 （导入仍成功 + stderr WARN）。
 """
@@ -214,17 +214,6 @@ class TestSyncFailureIsolation:
     def _boom(self, *a, **k):
         raise RuntimeError("池损坏")
 
-    def test_apply_positions_survives_sync_failure(self, tmp_path, monkeypatch, capsys):
-        """apply_positions 路径：同步抛错时持仓照常写入，stderr 有 WARN。"""
-        monkeypatch.setattr(il, "POS", tmp_path / "current_positions.json")
-        monkeypatch.setattr(positions_history, "HISTORY_DIR", tmp_path / "hist")
-        monkeypatch.setattr(pp, "sync_plans", self._boom)
-        rows = il.apply_positions(il.norm(_trades([_buy()])))
-        assert rows[0]["代码"] == "000001"  # 导入本身不受影响
-        err = capsys.readouterr().err
-        assert "[WARN] position_plans 同步失败（不影响导入）" in err
-        assert "池损坏" in err
-
     def test_main_survives_sync_failure(self, tmp_path, monkeypatch, capsys):
         """main 路径：同步抛错时台账/持仓已提交，进程不报错；重跑幂等。"""
         monkeypatch.setattr(il, "LEDGER", tmp_path / "master_trade_ledger.csv")
@@ -245,13 +234,23 @@ class TestSyncFailureIsolation:
 
 
 class TestLedgerIntegration:
-    def test_apply_positions_syncs_plans(self, tmp_path, monkeypatch):
-        """写入点挂钩：apply_positions（直接调用方路径）同步生成计划。"""
-        monkeypatch.setattr(il, "POS", tmp_path / "current_positions.json")
+    def test_main_syncs_plans(self, tmp_path, monkeypatch):
+        """写入点挂钩：main 导入成交后同步生成计划（v0.626 起唯一写入口）。"""
+        for name, fname in (
+            ("LEDGER", "master_trade_ledger.csv"),
+            ("AUDIT", "ledger_append_audit.jsonl"),
+            ("POS", "current_positions.json"),
+            ("STOCK_JSON", "trades_stock.json"),
+            ("CONFIRM", "position_confirmations.json"),
+        ):
+            monkeypatch.setattr(il, name, tmp_path / fname)
         monkeypatch.setattr(positions_history, "HISTORY_DIR", tmp_path / "hist")
         monkeypatch.setattr(pp, "PLANS_FILE", tmp_path / "position_plans.json")
         monkeypatch.setattr(pp, "POOL_DIR", tmp_path / "stock_pool")
-        il.apply_positions(il.norm(_trades([_buy()])))
+        src = tmp_path / "in.json"
+        src.write_text(json.dumps([_buy()]), encoding="utf-8")
+        il.main(["--input", str(src)])
+        assert len(list((tmp_path / "hist").glob("*.json"))) == 1  # #49 当日快照归档
         plans = json.loads((tmp_path / "position_plans.json").read_text("utf-8"))
         assert plans["positions"]["000001"]["entry_price"] == pytest.approx(10.0)
 

@@ -18,8 +18,8 @@ import pytest
 
 from custos.research import backtest_factors as bt
 from custos.core.factors import b1_dual_factor as bd
-from custos.core.factors.s_shape import compute_s_reversal, compute_s_shape
-from custos.pipeline.market_timing.technical_monitor import kdj, zhixing_state
+from custos.core.factors.s_shape import compute_s_shape
+from custos.pipeline.market_timing.technical_monitor import zhixing_state
 
 
 def _mk(rows):

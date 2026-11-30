@@ -21,7 +21,6 @@ import argparse
 import datetime as _dt
 import bisect
 import json
-import random
 import statistics
 import sys
 from pathlib import Path
@@ -1735,9 +1734,6 @@ for _fid in (
 ):
     SCORERS[_fid] = _factors_reg.registry()[_fid]["score"]
 
-
-# 股本索引已移到 factors/_shares.py（唯一所有者）；此处仅委托。
-from custos.core.factors._shares import shares_idx as _shares_idx  # noqa: E402  ⚠️ 必须包限定
 
 # ---- B1 双轴组合（长期结构 × 短期回调）+ 突破回踩型 B1 ----
 # owner 2026-08-03 裁定:B1 是单纯回调买入,故 s_shape 的突破式分项(pivot/pocket_pivot/

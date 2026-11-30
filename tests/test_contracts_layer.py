@@ -12,7 +12,6 @@
 
 from __future__ import annotations
 
-import json
 import pathlib
 import re
 
@@ -125,7 +124,6 @@ class TestUnimplementedMechanismsFlagged:
         ⚠️ 2026-08-27（v0.127，owner 定稿）：连亏是**周期性**行为检查，日报侧撤下、
         归周报/月报 —— 钉测随之从「日/周都接入」改为「周报接入 + 日报不再接入」。
         """
-        import sys
         from custos.pipeline.close_review import loss_streak as ls
 
         assert callable(ls.loss_streaks) and callable(ls.format_lines)
@@ -229,7 +227,6 @@ class TestConfigsHavePathsConstants:
             "SCREEN_FORMULA_REGISTRY.json",
             "RSS_SOURCE_REGISTRY.json",
             "RSS_FILTER_CONFIG.json",
-            "RSSHUB_PRIVATE_ROUTE_CANDIDATES.json",
             "EXIT_RULES.json",
         ],
     )

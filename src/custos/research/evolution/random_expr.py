@@ -39,7 +39,7 @@ import ast
 import random
 
 from custos.research.evolution import expr_dsl
-from custos.research.evolution.expr_dsl import BASE_VARIABLES, MAX_WINDOW
+from custos.research.evolution.expr_dsl import BASE_VARIABLES
 
 # 叶子权重：close/volume 是 LLM 产出最常用的两个变量（倾向采样）。
 _LEAF_WEIGHTS = {"open": 1.0, "high": 1.0, "low": 1.0, "close": 3.0, "volume": 2.0}

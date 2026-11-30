@@ -47,16 +47,10 @@ from custos.core.factors.wave_type import detect_wave_type  # noqa: E402
 #     （check_non_one_wave 用）——它们已随结构族迁入 factors/b1_structure.py。
 from custos.core.factors import perfect_b1_fit as perfect_b1_fit_mod  # noqa: E402
 
-# v0.227（TODO #76③）：调用点改走 ctx 规范入口 detect()；
-# compute_perfect_b1_fit 本体仍在因子模块（研究侧 backtest_factors 直调）。
-from custos.core.factors.perfect_b1_fit import (  # noqa: E402  # noqa: F401
-    compute_perfect_b1_fit,  # tests 的 ec.* 转出通道（test_j_gate_and_fit 等）
-    detect,
-)
-from custos.core.factors.distribution import (  # noqa: E402  # pylint: disable=unused-import  detect_top_windmill: tests 的 ec.* 转出通道
+# v0.227（TODO #76③）：调用点改走 ctx 规范入口 detect()。
+from custos.core.factors.distribution import (  # noqa: E402
     confirm_distribution,
     detect_distribution,
-    detect_top_windmill,
 )
 from custos.core.factors import bottom_patterns as bottom_patterns_mod  # noqa: E402
 
@@ -65,12 +59,9 @@ from custos.core.factors.bottom_patterns import bull_bear_volume  # noqa: E402
 from custos.core.factors.macd_technics import check_macd_technics  # noqa: E402
 
 #   ↑ v0.86（因子化批 A）：check_macd_technics 及全部 _macd_* helper 与 MACD_* 常量
-#     迁入 factors/macd_technics.py（零行为变化）。此处保名 re-export——
-#     `enrich_candidates.check_macd_technics` 是 tests 的既有调用/monkeypatch 通道，
-#     内部调用点（macd_technics = check_macd_technics(df, df_long=df_long)）不用改。
-from custos.core.factors.weekly_j import (  # noqa: E402  # pylint: disable=unused-import  j_below_threshold: tests 的 ec.* 转出通道
+#     迁入 factors/macd_technics.py（零行为变化）。
+from custos.core.factors.weekly_j import (  # noqa: E402
     detect as weekly_j_state,  # v0.223…B4：规范入口点名（别名同对象）
-    j_below_threshold,
 )
 from custos.core.factors import b1_structure as b1_structure_mod  # noqa: E402
 from custos.core.factors import volume_detectors as volume_detectors_mod  # noqa: E402
@@ -78,19 +69,13 @@ from custos.core.factors.volume_detectors import (  # noqa: E402
     CZ_MIN_BARS,
     THREE_LOWS_DRAWDOWN_PCT,
     _drawdown_250d,
-    check_bottom_volume,
-    check_leader_volume,
-    check_volume_sustain,
 )
 from custos.core.factors.b1_structure import (  # noqa: E402
-    check_five_day_entry,
-    check_liquidity,
-    check_non_one_wave,
     check_repair_signals,
 )
 # v0.223…B4：non_one_wave/five_day_entry/liquidity 与 volume_sustain/
-# leader_volume/bottom_volume 的热路径改各自模块规范入口 detect() 打包调用；
-# 函数名 import 保留（tests 的 ec.* 转出通道 + test_enrich_no_longer_defines_them 钉住）。
+# leader_volume/bottom_volume 的热路径改各自模块规范入口 detect() 打包调用。
+# v0.626（owner 2026-11-30）：给测试转手的函数名导入已删，测试直接从因子模块导入。
 
 #   ↑ v0.86（因子化批 B）：weekly_j_state/j_below_threshold、量能三检测器
 #     （check_volume_sustain/check_leader_volume/check_bottom_volume 及 _vs_* 族、
@@ -98,8 +83,7 @@ from custos.core.factors.b1_structure import (  # noqa: E402
 #     （check_non_one_wave/_now_*、check_repair_signals/_repair_*、
 #     check_five_day_entry、check_liquidity、_stop_ref 及 NOW_*/REPAIR_*/
 #     FIVE_DAY_*/LIQUIDITY_WIN/STOP_LOOKBACK 常量）迁入 factors/ 三个新模块
-#     （零行为变化）。此处保名 re-export——`enrich_candidates.check_*` 是 tests 的
-#     既有调用/monkeypatch 通道，内部调用点不用改。
+#     （零行为变化）。
 #     `_drawdown_250d`/`CZ_MIN_BARS`/`THREE_LOWS_DRAWDOWN_PCT` 被留在本模块的
 #     check_three_lows 共用（L2 不得 import L3 ⇒ 共享件随因子下移、这里回导）。
 from custos.core.factors.ignition import (  # noqa: E402
@@ -114,18 +98,14 @@ from custos.core.factors.entry_patterns import (  # noqa: E402
     reversal_flags,
 )
 from custos.core.factors import j_low_gate as j_low_gate_mod  # noqa: E402
-from custos.core.factors.j_low_gate import j_low_gate_hit  # noqa: E402  # noqa: F401
-# v0.227（TODO #76③）：门槛调用点改走 ctx 规范入口 detect()；j_low_gate_hit
-# 本体仍在因子模块（research ENTRY_GATES 直调）。
+# v0.227（TODO #76③）：门槛调用点改走 ctx 规范入口 detect()。
 
 #   ↑ v0.86（因子化批 C）：点火族（check_ignition/check_pullback_shrink +
 #     b1_ignition_hit/zx_recent_golden 复合判定 + ZX_CROSS_RECENT/IGNITION_*/
 #     PULLBACK_* 常量）迁入 factors/ignition.py；patterns 五单项判定
 #     （reversal_flags=原 _reversal_flags、bbi_above、relative_strength_strong +
 #     RS_STRONG_PP 常量）迁入 factors/entry_patterns.py；J<13 进池硬门槛登记为
-#     factors/j_low_gate.py（判定本体复用 weekly_j.j_below_threshold，上方
-#     re-export 保留）。全部零行为变化，此处保名 re-export——
-#     `enrich_candidates.check_ignition` 是 tests 的既有 monkeypatch 通道。
+#     factors/j_low_gate.py（判定本体复用 weekly_j.j_below_threshold）。全部零行为变化。
 
 
 from custos.core.paths import (
@@ -142,7 +122,6 @@ from custos.datasource.local_tdx import tq_sector as _tq_sector  # noqa: E402
 from custos.core.code_utils import code6_of, is_ashare_stock, market_of  # noqa: E402
 from custos.core.factors import s_shape as s_shape_mod  # noqa: E402
 from custos.pipeline.screening import financials as financials_mod  # noqa: E402
-from custos.core.factors import sector_phase as sector_phase_mod  # noqa: E402
 
 # 死代码清理（2026-08-08）：本地 `_j_series` 包装已删 —— 唯一调用方早已搬走
 # （全项目 grep 确认无引用），本模块的 J 走下方 `kdj`（indicators 共享实现，
@@ -166,13 +145,7 @@ INDEX_CODE = "999999"  # 上证指数 vipdoc 代码（reader.daily 里 000001 �
 # ⚠️ 这里原先本地硬编码同名常量（J_LOW_THRESHOLD=13.0 / VOL_RATIO_MAX=0.5 /
 # VOL_PCTILE_MAX=10.0）：REVERSAL_* 收敛后这三个仍留在本地，设 B1_J_LOW 只改到
 # 持仓链、选股链不动 —— 2026-08-07 补收敛。默认值见 b1_thresholds。
-# v0.86（因子化批 C）：判定（原 _reversal_flags）迁入 factors/entry_patterns.py；
-# 本模块保留 import 作阈值转出通道（tests 钉 `ec.J_LOW_THRESHOLD` 等与 L0 同源）。
-from custos.core.b1_thresholds import (  # pylint: disable=unused-import  阈值转出通道（tests 钉 ec.J_LOW_THRESHOLD 等与 L0 同源）
-    J_LOW_THRESHOLD,
-    VOL_PCTILE_MAX,  # noqa: E402
-    VOL_RATIO_MAX,
-)
+# v0.86（因子化批 C）：判定（原 _reversal_flags）迁入 factors/entry_patterns.py。
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 # 默认日线加载根数（get_ohlcv_table(count=...)）。它同时是 list_days 的**上界**：
@@ -245,13 +218,9 @@ def company_position_of(code: str) -> dict:
 #    但**不影响研究侧** `factors/reversal_quality` —— 那份刻意钉死以复现既有回测数字
 #    （R2 P1 重跑清单依赖它们）。两边默认值相同，覆盖时只有 live 会变。
 #    ⚠️ 原写「两边读同一处」，实测不成立（只是默认值恰好相同），2026-08-07 订正。
-# ⚠️ 阈值已收敛到 `b1_thresholds`（L0）—— 这里只做转出，不再自己读环境变量。
+# ⚠️ 阈值已收敛到 `b1_thresholds`（L0），本模块不读环境变量。
 #    2026-08-07 实测：原先「可配置」只覆盖本文件（选股链），持仓链
 #    （technical_monitor + b1_holding_state）硬编码 ±2 与 j<13，改 env 后两链分歧。
-from custos.core.b1_thresholds import (  # pylint: disable=unused-import  阈值转出通道（tests 钉 ec.change_in_range 等与 L0 同源）
-    REVERSAL_AMPLITUDE_PCT,  # noqa: E402
-    change_in_range,
-)
 from custos.core.b1_thresholds import (
     REVERSAL_CHANGE_MAX_PCT,  # noqa: E402
     REVERSAL_CHANGE_MIN_PCT,
@@ -387,10 +356,9 @@ def _close_ret_pct(df, n: int) -> Optional[float]:
 # ========== B1/CZ 策略对齐检测器（阈值均为待回测参数，实际值随候选落盘） ==========
 # v0.86（因子化批 B）：weekly_j_state / 非一波流(_now_*) / 修复信号(_repair_*) /
 # 五日战法 / 量能持续(_vs_*) / 龙头量能 / 底部巨量 / 流动性 / _stop_ref 已迁入
-# factors/weekly_j.py、volume_detectors.py、b1_structure.py（零行为变化，
-# 上方 import 保名 re-export）。
+# factors/weekly_j.py、volume_detectors.py、b1_structure.py（零行为变化）。
 # v0.86（因子化批 C）：check_ignition / check_pullback_shrink（及 b1 点火复合
-# 判定）已迁入 factors/ignition.py（零行为变化，上方 import 保名 re-export）。
+# 判定）已迁入 factors/ignition.py（零行为变化）。
 # 留在本模块的：check_three_lows（CZ 三低，非点火族）。
 
 
@@ -786,9 +754,6 @@ def _assemble_metrics(
         **{k: v for k, v in _wk.items() if k.startswith("weekly_")},
         "signals": ev["signals"],
         "non_one_wave": _b1s["non_one_wave"],
-        "one_wave_v3": _b1s[
-            "one_wave_v3"
-        ],  # v0.555 只作提醒（v0.561 起提醒改用 v4，v3 只落盘）
         "one_wave_v4": _b1s["one_wave_v4"],
         "swing_state": _b1s["swing_state"],  # v0.561 走势三态 v4，候选表证据列只展示
         "repair_signals": check_repair_signals(df, index_df, kdj_state=base["j"]),
@@ -970,32 +935,12 @@ def _load_financials_ctx(
     return fin_enabled, fin_df, fin_colmap
 
 
-def _load_sector_phase_resolver(sector_phase_cfg: Optional[dict]) -> Any:
-    """板块相位（hint，不封顶）：best-effort 构建 resolver；数据缺失/异常则跳过。"""
-    sp_cfg = sector_phase_cfg or {}
-    sp_resolve = None
-    if sp_cfg.get("enabled", True):
-        try:
-            mpath = Path(
-                sp_cfg.get("members_path") or (DATA / "market" / "sector_members.json")
-            )
-            idir = Path(sp_cfg.get("index_dir") or (DATA / "market" / "sector_index"))
-            if mpath.is_file() and idir.is_dir():
-                members = _load_json(mpath, {})
-                if members:
-                    sp_resolve = sector_phase_mod.build_phase_resolver(idir, members)
-        except Exception:  # noqa: BLE001
-            sp_resolve = None
-    return sp_resolve
-
-
 def _load_enrich_context(
     date: str,
     fund_flow_days: int,
     financials_cfg: Optional[dict],
-    sector_phase_cfg: Optional[dict],
 ) -> dict[str, Any]:
-    """批次级上下文：风险名单/持仓/资金流/财务/板块相位/行业图。"""
+    """批次级上下文：风险名单/持仓/资金流/财务/行业图。"""
     ctx: dict[str, Any] = {
         "risk_high": load_risk_high_codes(date),
         "holding": load_holding_codes(),
@@ -1006,7 +951,6 @@ def _load_enrich_context(
     ctx["fin_df"] = fin_df
     ctx["fin_colmap"] = fin_colmap
     # v0.529（owner 2026-11-16，TODO #124）：板块相位去掉——不再加载、不再落 cand["sector_phase"]
-    ctx["sp_resolve"] = None
     # 每股官方细分行业（881xxx，展示层「板块」列；取不到全"未知"）
     ctx["stock_industry"] = build_stock_industry_map()
     return ctx
@@ -1148,7 +1092,7 @@ def _apply_j_gate(cand: dict, result: dict, cfg: dict) -> bool:
         return False
     dj = cand.get("daily_j")
     # v0.86（因子化批 C）：门槛判定改走 factors/j_low_gate.py 的因子化入口
-    # （判定本体仍是 weekly_j.j_below_threshold，上方 re-export 通道不变）。
+    # （判定本体仍是 weekly_j.j_below_threshold）。
     # v0.227（TODO #76③）：门槛调用改走 ctx 规范入口 detect()（同判定同输入）
     _jlg = j_low_gate_mod.detect(ctx={"daily_j": dj})
     assert _jlg is not None  # ctx 恒提供 ⇒ detect 不会为 None（窄化给 mypy）
@@ -1174,9 +1118,6 @@ def _apply_post_metrics(cand: dict, code6: str, df, ctx: dict) -> None:
     cand["sector_source"] = ""
     cand["industry"] = ctx["stock_industry"].get(code6, "未知")
     cand["fund_flow"] = fund_flow_of(code6, cand["sector"], ctx["fund_flow"])
-    sp_resolve = ctx["sp_resolve"]
-    if sp_resolve is not None:
-        cand["sector_phase"] = sp_resolve(code6)  # 板块相位 hint(不封顶,证据层)
     try:  # 平台突破回踩形态(证据层,不驱动分层)
         from custos.core.factors.platform_pullback import (
             detect as detect_platform_pullback,
@@ -1204,7 +1145,6 @@ def enrich(
     universe_cfg: Optional[dict] = None,
     fund_flow_days: int = 1,
     financials_cfg: Optional[dict] = None,
-    sector_phase_cfg: Optional[dict] = None,
 ) -> dict:
     """充实命中股。loader 可注入以便测试；所有失败结构化落盘，绝不 raise。
 
@@ -1228,7 +1168,6 @@ def enrich(
         date,
         fund_flow_days,
         financials_cfg,
-        sector_phase_cfg,
     )
 
     load_ohlcv = ohlcv_loader or (
@@ -1310,7 +1249,6 @@ def main(argv: Optional[list] = None) -> int:
         universe_cfg=registry.get("universe") or {},
         fund_flow_days=int((registry.get("fund_flow") or {}).get("cumulative_days", 1)),
         financials_cfg=registry.get("financials") or {},
-        sector_phase_cfg=registry.get("sector_phase") or {},
     )
 
     SCREENING_DIR.mkdir(parents=True, exist_ok=True)

@@ -496,30 +496,6 @@ class TestSharesEvents:
         sh = af.normalize_shares(self._raw())
         assert [e["date"] for e in sh] == sorted(e["date"] for e in sh)
 
-    def test_point_in_time_lookup(self, tmp_path, monkeypatch):
-        """**PIT**：算历史市值只能用当时的股本，用今天的是未来函数。"""
-        monkeypatch.setattr(af, "CACHE_DIR", tmp_path)
-        af.save_xdxr_cache(
-            "000002",
-            [],
-            fetched_at=af.cn_now().isoformat(),
-            shares=af.normalize_shares(self._raw()),
-        )
-        assert af.total_shares_at("000002", "2019-01-01") is None, "事件之前应为 None"
-        assert af.total_shares_at("000002", "2021-01-01") == pytest.approx(1130200e4)
-        assert af.total_shares_at("000002", "2026-08-04") == pytest.approx(1163100e4)
-
-    def test_float_shares_field(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(af, "CACHE_DIR", tmp_path)
-        af.save_xdxr_cache(
-            "000002",
-            [],
-            fetched_at=af.cn_now().isoformat(),
-            shares=af.normalize_shares(self._raw()),
-        )
-        v = af.total_shares_at("000002", "2026-08-04", field="float_shares")
-        assert v == pytest.approx(971000e4)
-
     def test_cache_holds_both_kinds(self, tmp_path, monkeypatch):
         """一份缓存装两类——两者来自同一次 xdxr 调用，分开存会多跑一次网络。"""
         monkeypatch.setattr(af, "CACHE_DIR", tmp_path)

@@ -251,14 +251,6 @@ def _closing_rows(
     return rows, None
 
 
-def _closing_rets(
-    base: Path, start: str, end: str
-) -> tuple[list[float], Optional[str]]:
-    """[start, end] 内 full 配平平仓单的收益列（pnl_pct % → 小数）；台账缺 → ([], 原因)。"""
-    rows, err = _closing_rows(base, start, end)
-    return [r for r, _c, _d in rows], err
-
-
 def _b1_flags(base: Path) -> dict[tuple[str, str], Optional[bool]]:
     """逐笔 B1 合规入场标记（v0.458）：读 trade_counterfactual 历次产物的 episodes.b1_entry
     （0AMV 做多 ∧ J<13，研究侧判定；本模块不 import 研究——只读其落盘 JSON）。

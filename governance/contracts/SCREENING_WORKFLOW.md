@@ -153,7 +153,7 @@ owner 拍板：无在链消费方）。
 - **只标记、不否决**：一波流（v0.561 起 v4：连续 / ≤10 根 / ≥50%，风险标记 `one_wave`「一波流（提醒）」；v0.555~ 的 v3 口径 🔄 停用）；疑似一波流 / 非一波流撤销（owner 2026-11-17，`non_one_wave_revoked` 封顶关）；出货 watch（v0.530，技术分 −10 照旧）；MACD 顶背离（v0.61，技术分 −8）；MACD 过度伸展；
   量能撤退（v0.60 起封顶关闭，留 `main_force_retreat_cap_disabled`）；流动性偏低（`liquidity_floor` 默认关）。
 - 🔄 已删：「无止损位 → 封顶 B」（v0.528，live 止损固定买入价 −7%）；CZ 回避名单 → D（v0.80）。
-- 封顶开关见 `scoring.cap_rules`。一波流 v3 v0.555 起进 live 只作提醒（两轮标注检出 8/9、准确约 44%，`calibration_inventory.md`）；健康拉升未采用，技术分「非一波流确认 +5」仍按 v1 口径。
+- 封顶开关见 `scoring.cap_rules`。一波流提醒 v0.561 起用 v4（只作提醒，`calibration_inventory.md`）；🔄 v3、非一波流 v2、五日战法 v2 旧候选已于 v0.626 删除。技术分「非一波流确认 +5」按现行 `check_non_one_wave`。
 
 next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generate_buy_plan 是虚假承诺，BuyPlan 契约已删、
 无组件生成买入计划），B→observe_price，C→long_term_track，D→avoid

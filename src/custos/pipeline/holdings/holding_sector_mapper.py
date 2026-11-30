@@ -36,9 +36,6 @@ from custos.datasource.local_tdx.tq_sector import TQSectorSession  # noqa: E402
 # 此处只剩薄门面：名字照常 re-export（main 走模块全局名，tests 的 monkeypatch
 # 通道不变：patch 的是本模块的属性而不是 datasource 的函数体）。
 from custos.datasource.local_tdx.tdx_block_files import (  # noqa: E402
-    HQ_CACHE,
-    INCON_DAT,
-    TDXHY_CFG,
     load_incon_sections,
     load_tdxhy,
     lookup_name,
