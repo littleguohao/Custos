@@ -130,19 +130,18 @@ class TestBbiBreach:
         assert not ({"bbi_first_breach", "bbi_two_close_breach"} & _names(s))
 
 
-class TestTrendAndBox:
-    def test_downtrend_with_box_break_is_p0(self):
-        s = bh.evaluate(
-            _row(trend_state="下跌", box20_position="下沿/破位区"),
-            "",
-            price_date="2026-08-07",
-        )
-        assert _sig(s, "trend_box_break")["priority"] == "P0"
+class TestTrendAndBoxRetired:
+    """🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：走势 / 箱体不再产生持仓信号。"""
 
-    def test_downtrend_alone_is_p1(self):
-        s = bh.evaluate(_row(trend_state="下跌"), "", price_date="2026-08-07")
-        assert _sig(s, "downtrend")["priority"] == "P1"
-        assert "trend_box_break" not in _names(s), "两者互斥，不该同时出"
+    def test_downtrend_and_box_break_give_no_signal(self):
+        for row in (
+            _row(trend_state="下跌", box20_position="下沿/破位区"),
+            _row(trend_state="下跌"),
+        ):
+            s = bh.evaluate(row, "", price_date="2026-08-07")
+            assert not ({"trend_box_break", "downtrend"} & _names(s))
+            assert s["final_priority"] == "P3"
+        assert not {"trend_box_break", "downtrend"} & set(bh.SIGNAL_ORDER)
 
 
 class TestPriceVolume:

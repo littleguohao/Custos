@@ -113,9 +113,10 @@ class TestPortfolioReviewClassify:
 
         return prr.classify(kw)
 
-    def test_downtrend_and_breakdown_is_stop_loss(self):
-        pri, act, why = self._c(trend_state="下跌", box20_position="破位区")
-        assert (pri, act) == ("P1", "止损") and "破位" in why[0]
+    def test_downtrend_and_breakdown_no_longer_stop_loss_v0623(self):
+        """🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：走势 / 箱体不再进回退判据。"""
+        pri, act, _ = self._c(trend_state="下跌", box20_position="破位区")
+        assert (pri, act) == ("P3", "观察")
 
     def test_deep_loss_forces_stop_loss(self):
         """浮亏 ≤ −10% 是**强制风控阈值**，与趋势无关。"""
@@ -131,7 +132,7 @@ class TestPortfolioReviewClassify:
         _, act, why = self._c(
             daily_j=8.0, trend_state="横盘震荡", box20_position="上半区"
         )
-        assert act == "持有"
+        assert act == "观察"  # v0.623 删「横盘上半区 → 持有」后为观察；J 低仍不加仓
         assert any("不构成加仓理由" in r for r in why)
 
     def test_no_signal_still_gives_a_reason(self):

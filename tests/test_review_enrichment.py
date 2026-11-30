@@ -261,7 +261,7 @@ class TestMainPipeline:
                             "signals": [
                                 {"signal": "hard_loss"},
                                 {"signal": "hard_loss"},
-                                {"signal": "downtrend"},
+                                {"signal": "bbi_two_close_breach"},
                             ]
                         },
                     }
@@ -270,7 +270,7 @@ class TestMainPipeline:
         )
         assert self._run()["holding_diagnoses"][0]["risk_flags"] == [
             "hard_loss",
-            "downtrend",
+            "bbi_two_close_breach",
         ]
 
     def test_trade_feedback_reflects_actual_trades(self):

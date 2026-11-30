@@ -304,10 +304,10 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 
 | 检测器 | live 作用 | calib_probe 模块 |
 |---|---|---|
-| 上升 N 结构（收盘分型 L1→H1→更高 L2，站上 H1 = confirmed） | 收盘跌破 L1 ⇒ **P0 N 型主结构清仓评估** | `n_structure` |
-| 下降 N 结构（H1→L1→更低 H2，跌破 L1 确认） | 跌破结构低点 ⇒ **P0 清仓评估** | `n_structure` |
-| 趋势三态（上涨 / 下跌四条件全满足，其余一律「横盘震荡」） | 下跌 + 跌破 20 日箱体 ⇒ **P0**；下跌 ⇒ P1 反弹减仓 | `trend_box` |
-| 箱体（20 / 60 日，上沿 = 最高价 85% 分位、下沿 = 最低价 15% 分位） | 同上 | `trend_box` |
+| 🔄 上升 N 结构（v0.619 停用并删除，持仓只看 BBI / 均线） | — | — |
+| 🔄 下降 N 结构（v0.619 停用并删除） | — | — |
+| 趋势三态（v0.589 起由 MACD 平台点推出） | 🔄 v0.623 起只作展示（原「下跌 + 跌破 20 日箱体 ⇒ P0」「下跌 ⇒ P1」停用，owner 2026-11-30「持股依据一直是 BBI」） | `trend_box` |
+| 箱体（20 / 60 日，上沿 = 最高价 85% 分位、下沿 = 最低价 15% 分位） | 同上（只作展示） | `trend_box` |
 
 - review 名单来源用持仓：`calib_probe --module n_structure --mode review --review-source holdings --since ... --until ...`。
 - **已知定义问题**：

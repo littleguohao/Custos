@@ -27,17 +27,13 @@ from custos.core.exit_rules import (  # noqa: E402  L0，止盈止损规则唯�
 
 def classify(r):
     pnl = r.get("holding_pnl_pct")
-    trend = r.get("trend_state")
-    pos = str(r.get("box20_position") or "")
     j = r.get("daily_j")
     macd = r.get("daily_macd_hist_direction")
     reasons = []
     action = "观察"
     # 止损/减仓阈值唯一来源 = core/exit_rules（原硬编码 -0.10/-0.07，2026-08-19 收敛）
-    if trend == "下跌" and "破位" in pos:
-        action = "止损"
-        reasons.append("下跌趋势且处于破位区")
-    elif HARD_LOSS_ENABLED and isinstance(pnl, (int, float)) and pnl <= HARD_LOSS_PCT:
+    # 🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：「下跌趋势 + 破位区 → 止损」「下跌趋势 → 减仓」「横盘上半区 → 持有」停用
+    if HARD_LOSS_ENABLED and isinstance(pnl, (int, float)) and pnl <= HARD_LOSS_PCT:
         action = "止损"
         reasons.append("浮亏达到强制风控阈值")
     elif (
@@ -47,12 +43,6 @@ def classify(r):
     ):
         action = "减仓"
         reasons.append(f"浮亏超过{LOSS_REDUCTION_PCT:.0%}")
-    elif trend == "下跌":
-        action = "减仓"
-        reasons.append("下跌趋势")
-    elif trend == "横盘震荡" and "上半区" in pos:
-        action = "持有"
-        reasons.append("横盘上半区，保护利润且不追高")
     # ⚠️ J 阈值原硬编码 12，与全仓其余判定点（13）不一致 —— 2026-08-19 修正为
     #    同源 b1_thresholds.J_LOW_THRESHOLD（v0.81，本 Phase 唯一有意行为修正）
     if isinstance(j, (int, float)) and j < J_LOW_THRESHOLD:

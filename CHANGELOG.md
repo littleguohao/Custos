@@ -631,6 +631,7 @@
 | 2026-11-30 | v0.621 | 写法重复合并（owner，输出不变）：indicators 加 ma / candle_body / body_pct / upper_shadow / cross_up / cross_down，pct_change 加 digits=None / default，18 个因子与持仓趋势改调（新旧代码 190 根对拍逐位一致，--refactor）；strip_suffix、read_json_or、台账每日快照、JSONL 合并写、TDX 重连重试、账本数值校验、周月报成交切分各收成一份；指标包版本 3 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.622 | 统一四处（owner）：周报、主题追踪 load_json 改 read_json_or（主题追踪读到损坏文件不再抛错）；最后 5 处日涨跌幅改 pct_change（启动长阳 2,017,606 根 0 翻转）；周线 180 突破、资金占比穿越改 cross_up / cross_down（cross 支持阈值）。周线 180 判法变为「前周 ≤ 线、当周 > 线」，216,446 周线根 1 根翻转，qn_weekly180_setup v2 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.622 | 代码规范化统一：bare_code 改为去空白、转大写、切后缀（并入 strip_suffix）；新增 code6_of（再去 SH/SZ/BJ 前缀、纯数字补 6 位、空值为空串），17 个文件的手写 split / zfill / [-6:] 全部改调，全部本地 9,452 个代码 × 5 种写法核对一致；钉测：code_utils 外 split('.')[0] / zfill(6) 与内联上穿下穿为 0 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.623 | 持仓删两条趋势信号（owner「持股依据一直是 BBI」）：b1_holding_state 的「下跌趋势 + 跌破 20 日箱体 → P0」「下跌趋势 → P1」、portfolio_review_report 回退判据的「下跌 + 破位区 → 止损」「下跌 → 减仓」「横盘上半区 → 持有」停用；走势 / 箱体只作展示。v0.19 引入时看均线，v0.589 起随走势改看 MACD 平台点。60 分钟 BBI / KDJ 提醒登记 TODO #134 | owner 2026-11-30 | TODO #134 |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

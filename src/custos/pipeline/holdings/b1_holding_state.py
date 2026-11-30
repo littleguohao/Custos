@@ -41,11 +41,9 @@ def action_rank(priority: str) -> int:
 
 SIGNAL_ORDER = {
     "hard_loss": 0,
-    "trend_box_break": 2,
     "bear_regime_reduce_top_priority": 9,
     "bbi_two_close_breach": 11,
     "heavy_large_bear": 12,
-    "downtrend": 13,
     "bear_rebound_reduce": 14,
     "loss_reduction": 15,
     "bbi_first_breach": 20,
@@ -91,13 +89,6 @@ def _bbi_signals(row: dict[str, Any], below_days: int, add: Any) -> None:
                 "次日收复观察",
                 "首日收盘跌破BBI，等待次日收复确认",
             )
-
-
-def _trend_box_signals(trend: str, box: str, add: Any) -> None:
-    if trend == "下跌" and "破位" in box:
-        add("trend_box_break", "P0", "趋势破位退出评估", "下跌趋势且跌破20日箱体")
-    elif trend == "下跌":
-        add("downtrend", "P1", "反弹减仓", "日线处于下跌趋势")
 
 
 def _price_volume_signals(
@@ -349,7 +340,7 @@ def evaluate(
     _pnl_signals(pnl, add)
     # 🔄 v0.619（owner 2026-11-30「持仓只看 BBI / 均线」）：上升 N L1 / L2 破位（P0 / P1）与下降 N 确认（P0）停用
     _bbi_signals(row, below_days, add)
-    _trend_box_signals(trend, box, add)
+    # 🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：「下跌趋势 + 跌破 20 日箱体 → P0」「下跌趋势 → P1」停用；走势 / 箱体只作展示
     _price_volume_signals(row, pv, price_volume_current, add)
     _kdj_signals(row, pv, price_volume_current, j, add)
     _regime_signals(market_regime, pv, price_volume_current, add)

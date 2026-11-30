@@ -148,17 +148,18 @@ class B1HoldingStateTests(unittest.TestCase):
         )
         self.assertIn("current_price_volume", state["unavailable"])
 
-    def test_downtrend_box_break_still_p0_without_n(self):
-        # 🔄 v0.619 前这里钉「陈旧 N 不误报 P0」；N 结构停用后只留：下跌 + 破箱体仍由 trend_box_break 给 P0
+    def test_downtrend_box_break_no_longer_p0_v0623(self):
+        # 🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：下跌 + 破箱体不再给 P0
         row = {
             "code": "600150",
             "close": 33.02,
             "trend_state": "下跌",
             "box20_position": "下沿/破位区",
+            "above_bbi": True,
             "price_volume": {"available": True},
         }
         state = evaluate(row, "中性")
-        self.assertIn("trend_box_break", [x["signal"] for x in state["signals"]])
+        self.assertEqual(state["final_priority"], "P3")
 
 
 if __name__ == "__main__":
