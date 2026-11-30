@@ -349,40 +349,19 @@ def load_amv_regimes(path: Path) -> dict[str, dict] | None:
     return regimes
 
 
-def _in_closed_range(day: str, ranges) -> bool:
-    """day 是否落在任一官方休市区间。缺 start/end 或非 dict 的条目跳过而不抛。
-
-    修前 `r["start"]` 直接下标:日历文件里一条缺键的区间就 KeyError 打断整份周报。
-    """
-    for r in ranges or []:
-        if not isinstance(r, dict):
-            continue
-        start, end = r.get("start"), r.get("end")
-        if not start or not end:
-            continue
-        if str(start) <= day <= str(end):
-            return True
-    return False
-
-
 def trading_days_of_week(base: Path, days: list[str]) -> dict[str, bool | None]:
-    """本周各日是否交易日：工作日且不在官方休市区间 = True；年份未登记 = None。"""
-    cfg = load_json(base / CALENDAR_RELPATH, {})
-    official = cfg.get("official_years") if isinstance(cfg, dict) else None
-    official = official if isinstance(official, dict) else {}
-    result: dict[str, bool | None] = {}
-    for day in days:
-        d = date.fromisoformat(day)
-        if d.weekday() >= 5:
-            result[day] = False
-            continue
-        year_cfg = official.get(str(d.year))
-        if not isinstance(year_cfg, dict):  # 年份未登记 / 结构异常一律"未知"，不猜
-            result[day] = None
-            continue
-        closed = _in_closed_range(day, year_cfg.get("closed_ranges"))
-        result[day] = not closed
-    return result
+    """本周各日是否交易日（v0.620 起走统一日历 ``runtime_guards.trading_day_status``：人工覆盖 > 官方 > 通达信缓存 > 周末；
+    判不了 = None，不猜）。🔄 v0.619 前本函数自读日历配置、只认周末与官方休市，看不到人工覆盖与通达信缓存。"""
+    from custos.core.runtime_guards import trading_day_status  # noqa: PLC0415
+
+    cfg = base / CALENDAR_RELPATH
+    cache = base / "data" / "market" / "CN_TRADING_CALENDAR_CACHE.json"
+    return {
+        day: trading_day_status(day, config_path=cfg, cache_path=cache)[
+            "is_trading_day"
+        ]
+        for day in days
+    }
 
 
 def _load_daily_review_json(base: Path, day: str):

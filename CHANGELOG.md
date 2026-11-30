@@ -627,6 +627,7 @@
 | 2026-11-30 | v0.617 | 16:50 同步新增投资账本权益快照（总权益/持仓市值/逐票数量），1700 按日只读并核验代码、数量、市值后计算实际仓位；跨下一交易日开盘或任一不一致即待确认，失效旧比例不再兜底 | owner 确认每日插件消耗；11/27 实测 7 只、权益 1,318,879.69 元、仓位 99.7068% | 终审 errors=[]；权益快照 gitignored |
 | 2026-11-30 | v0.618 | 大阴线统一为阴线且跌幅 ≥ 4%（owner，所有板块一样）：唯一判定 indicators.is_big_bear；持仓放量大阴（P1）结果不变，S 形态放量大阴惩罚停用「跌幅 ≥ 限幅 × 0.5」，删 PEN_BIG_BEAR_FRAC。挖掘 B J<13 样本惩罚命中：主板 11.0% → 16.3%、创业 / 科创 3.9% → 21.4%。s_shape v3 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.619 | 持仓只看 BBI / 均线（owner）：持仓状态机删 N 型 L1 破位（P0）、L2 回踩失守（P1）、下降 N 确认（P0）；technical_monitor.analyze 不再输出 N 结构，收盘复盘持仓表「BBI/N型」列改为「BBI」；删 b1_structure.check_n_structure / check_descending_n_structure、N_STALE_BREACH_BARS 与 calib_probe n_structure 模块。b1_structure v10、technical_monitor v6 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.620 | 重复实现合并（owner）：S 形态的 J<13、振幅 ≤7 改读 b1_thresholds（B1_* 覆盖从此一起生效，默认输出逐位不变）；持仓板块映射、在线行情的北交所判断改调 market_of（全部本地代码核对：只有 880 / 881 板块指数不同，两处结果不变）；周报交易日改走 runtime_guards.trading_day_status（人工覆盖、通达信缓存生效；官方休市区间缺键容错移入统一实现） | owner 2026-11-30 | — |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

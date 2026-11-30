@@ -46,9 +46,21 @@ def _load_calendar_json(path: Path, default: Any) -> Any:
     return _CALENDAR_JSON_CACHE[key]
 
 
+def closed_range_of(day: str, ranges: Any) -> dict[str, Any] | None:
+    """day 落在的官方休市区间（无 ⇒ None）。缺 start / end 或非 dict 的条目跳过而不抛（v0.620 从 weekly_review 收来）。"""
+    for r in ranges or []:
+        if not isinstance(r, dict):
+            continue
+        start, end = r.get("start"), r.get("end")
+        if start and end and str(start) <= day <= str(end):
+            return r
+    return None
+
+
 def official_year_status(d: date, cfg: dict[str, Any]) -> dict[str, Any] | None:
-    year = (cfg.get("official_years") or {}).get(str(d.year))
-    if not year:
+    official = cfg.get("official_years") if isinstance(cfg, dict) else None
+    year = official.get(str(d.year)) if isinstance(official, dict) else None
+    if not isinstance(year, dict) or not year:
         return None
     source = year.get("source_url") or str(CALENDAR_CONFIG)
     if d.weekday() >= 5:
@@ -59,14 +71,14 @@ def official_year_status(d: date, cfg: dict[str, Any]) -> dict[str, Any] | None:
             "source": source,
         }
     day = d.isoformat()
-    for item in year.get("closed_ranges") or []:
-        if item.get("start") <= day <= item.get("end"):
-            return {
-                "is_trading_day": False,
-                "reason": f"交易所官方{item.get('name', '节假日')}休市安排",
-                "quality": "confirmed",
-                "source": source,
-            }
+    item = closed_range_of(day, year.get("closed_ranges"))
+    if item is not None:
+        return {
+            "is_trading_day": False,
+            "reason": f"交易所官方{item.get('name', '节假日')}休市安排",
+            "quality": "confirmed",
+            "source": source,
+        }
     return {
         "is_trading_day": True,
         "reason": "交易所官方年度安排：周一至周五且不在休市区间",
@@ -75,11 +87,17 @@ def official_year_status(d: date, cfg: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def trading_day_status(day: str) -> dict[str, Any]:
+def trading_day_status(
+    day: str, *, config_path: Path | None = None, cache_path: Path | None = None
+) -> dict[str, Any]:
+    """交易日判定（**全项目唯一实现**）：人工覆盖 > 交易所官方年度安排 > 本地通达信缓存 > 周末 > unknown（fail-closed）。
+    ``config_path`` / ``cache_path`` 只给按仓库根目录取文件的调用方（周报 base 注入）用，缺省 = 本仓库的配置。"""
     d = date.fromisoformat(day)
-    cfg = _load_calendar_json(CALENDAR_CONFIG, {})
-    cache = _load_calendar_json(CALENDAR_CACHE, {})
-    overrides = cfg.get("overrides", {})
+    cfg = _load_calendar_json(config_path or CALENDAR_CONFIG, {})
+    cache = _load_calendar_json(cache_path or CALENDAR_CACHE, {})
+    cfg = cfg if isinstance(cfg, dict) else {}
+    cache = cache if isinstance(cache, dict) else {}
+    overrides = cfg.get("overrides") or {}
     if day in overrides:
         item = overrides[day]
         return {

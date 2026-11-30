@@ -29,7 +29,7 @@ import pandas as pd
 
 
 from custos.core.paths import HOLDINGS_DIR, TRADES_DIR  # noqa: E402
-from custos.core.code_utils import suffix  # noqa: E402
+from custos.core.code_utils import market_of, suffix  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx.tq_sector import TQSectorSession  # noqa: E402
 
@@ -164,7 +164,9 @@ def _resolve_relation(
                 err = "local tdxhy.cfg miss; tq fallback returned nothing"
         else:
             src = LOCAL_SOURCE
-            market = "北交所" if code.startswith(("4", "8", "92")) else "A股"
+            market = (
+                "北交所" if market_of(code) == "BJ" else "A股"
+            )  # v0.620 交易所识别唯一实现
             err = f"{market}股票未在本地 tdxhy.cfg 中找到行业记录"
     else:
         src = LOCAL_SOURCE

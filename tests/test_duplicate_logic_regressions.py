@@ -165,3 +165,56 @@ def test_eastmoney_pagination_protocol_and_exceptions_are_shared():
         mc._page_done("2026-11-28", 1, None, None, [])
     with pytest.raises(ep.FetchIncomplete, match="未给 pages/count"):
         fp._page_done(None, None, 1, [], "2026-11-28")
+
+
+def test_threshold_and_exchange_single_source_v0620():
+    """owner 2026-11-30「合并」：s_shape 的 J<13 / 振幅 ≤7 读 b1_thresholds；北交所判断走 market_of；周报交易日走统一日历。"""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "src" / "custos"
+    s_shape = (root / "core/factors/s_shape.py").read_text(encoding="utf-8")
+    assert not re.search(r"\bj\s*<\s*13\b|\bamp\s*<=\s*7\b", s_shape)
+    for f in (
+        "pipeline/holdings/holding_sector_mapper.py",
+        "datasource/collect/online_quotes.py",
+    ):
+        src = (root / f).read_text(encoding="utf-8")
+        assert not re.search(r"startswith\(\(\s*\"(?:4|920)\"", src), f
+    weekly = (root / "pipeline/close_review/weekly_review.py").read_text(
+        encoding="utf-8"
+    )
+    assert "trading_day_status" in weekly and "official_years" not in weekly
+
+
+def test_weekly_calendar_respects_overrides_and_cache(tmp_path):
+    """统一日历：人工覆盖优先、未登记年份读通达信缓存（旧周报两样都看不到）。"""
+    import json
+
+    from custos.core import runtime_guards as rg
+    from custos.pipeline.close_review import weekly_review as wr
+
+    cfg = tmp_path / "governance" / "contracts" / "CN_TRADING_CALENDAR.json"
+    cfg.parent.mkdir(parents=True)
+    cfg.write_text(
+        json.dumps(
+            {
+                "overrides": {"2031-03-03": {"is_trading_day": False}},
+                "official_years": {"2031": {"closed_ranges": [{"name": "缺键"}]}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    cache = tmp_path / "data" / "market" / "CN_TRADING_CALENDAR_CACHE.json"
+    cache.parent.mkdir(parents=True)
+    cache.write_text(json.dumps({"trading_days": ["2032-03-03"]}), encoding="utf-8")
+    rg.clear_calendar_cache()
+    got = wr.trading_days_of_week(
+        tmp_path, ["2031-03-03", "2031-03-04", "2032-03-03", "2032-03-04"]
+    )
+    assert got == {
+        "2031-03-03": False,
+        "2031-03-04": True,
+        "2032-03-03": True,
+        "2032-03-04": None,
+    }

@@ -43,7 +43,11 @@ FACTOR: dict[str, Any] = {
 # 与同目录（因子层惯例：同目录扁平 import 的路径由消费方设置，见 factors/__init__.py）。
 
 
-from custos.core.b1_thresholds import change_in_range  # noqa: E402  反转K涨跌幅判定（live 同口径，round-2）
+from custos.core.b1_thresholds import (  # noqa: E402  反转K / J 阈值唯一来源（live 同口径，round-2；v0.620 J<13、振幅 ≤7 不再写死）
+    J_LOW_THRESHOLD,
+    REVERSAL_AMPLITUDE_PCT,
+    change_in_range,
+)
 from custos.core.indicators import (
     amplitude_pct as amplitude_pct_of,
     is_big_bear,
@@ -479,7 +483,7 @@ def detect_hourglass_then_b1(df, lookback: int = HOURGLASS_LOOKBACK) -> dict[str
         last = evs[-1] if evs else None
         return {
             "available": j is not None,
-            "hit": bool(last and j is not None and j < 13),
+            "hit": bool(last and j is not None and j < J_LOW_THRESHOLD),
             "j": j,
             "event": None if last is None else {**last, "bars_ago": n - 1 - last["t"]},
             "n_events": len(evs),
@@ -517,7 +521,7 @@ def _rev_oversold(close, high, n: int, j) -> dict[str, Any]:
         else (
             10.0
             if (j is not None and j < 7)
-            else (6.0 if (j is not None and j < 13) else 0.0)
+            else (6.0 if (j is not None and j < J_LOW_THRESHOLD) else 0.0)
         )
     )
     win = min(250, n)
@@ -565,7 +569,10 @@ def _is_reversal_k(close, high, low, n: int, j, extreme: bool) -> bool:
     _amp = amplitude_pct_of(high[-1], low[-1], close[-2]) if n >= 2 else None
     amp = _amp if _amp is not None else 0.0
     return bool(
-        (j is not None and j < 13) and extreme and change_in_range(chg) and amp <= 7
+        (j is not None and j < J_LOW_THRESHOLD)
+        and extreme
+        and change_in_range(chg)
+        and amp <= REVERSAL_AMPLITUDE_PCT
     )
 
 
@@ -946,7 +953,7 @@ def _rev_oversold_at(i: int, a: dict[str, Any], j: Optional[float]) -> float:
         else (
             10.0
             if (j is not None and j < 7)
-            else (6.0 if (j is not None and j < 13) else 0.0)
+            else (6.0 if (j is not None and j < J_LOW_THRESHOLD) else 0.0)
         )
     )
     win = min(250, nn)
@@ -992,10 +999,10 @@ def _reversal_k_at(i: int, a: dict[str, Any], j: Optional[float]) -> bool:
     _amp = amplitude_pct_of(high[i], low[i], close[i - 1]) if nn >= 2 else None
     amp = _amp if _amp is not None else 0.0
     return bool(
-        (j is not None and j < 13)
+        (j is not None and j < J_LOW_THRESHOLD)
         and a["con_extreme"][i]
         and change_in_range(chg)
-        and amp <= 7
+        and amp <= REVERSAL_AMPLITUDE_PCT
     )
 
 

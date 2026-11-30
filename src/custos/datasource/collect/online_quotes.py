@@ -18,6 +18,7 @@ import sys
 
 import requests
 
+from custos.core.code_utils import market_of
 from custos.core.net_retry import fetch_with_retry
 
 TENCENT_DAILY_URL = (
@@ -59,7 +60,9 @@ def _prefixed_symbol(code: str) -> str | None:
     if s[:2] in ("sh", "sz"):
         return s
     s = s.zfill(6)
-    if s.startswith(("920", "8", "4")):
+    if (
+        market_of(s) == "BJ"
+    ):  # v0.620 交易所识别唯一实现（880 / 881 板块指数不算北交所，下面同样返回 None）
         return None
     if s.startswith(("6", "9")):
         return "sh" + s

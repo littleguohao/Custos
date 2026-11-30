@@ -110,6 +110,7 @@
 | 涨跌停幅度 | `code_utils.price_limit_pct` | 按代码前缀：主板 10、创业 / 科创 20、北交所 30 |
 | K 线阴阳 | `indicators.candle_side` | 假阴真阳底部算阳、顶部算阴；一字板按前收；假阳真阴暂按阳 |
 | 大阴线 | `indicators.is_big_bear` | v0.618：阴线且跌幅 ≥ 4%（round-2），所有板块一样（owner 2026-11-30）；持仓放量大阴、S 形态放量大阴惩罚共用 |
+| 交易日 | `runtime_guards.trading_day_status` | 人工覆盖 > 官方年度安排 > 通达信缓存 > 周末 > unknown（fail-closed）；v0.620 周报改用 |
 | 量比 | `indicators.vol_ratio` / `vol_ma_prev` | 量 / 前 5 日均量（不含当根） |
 | MACD / EMA | `indicators.macd_series` / `ema` | 中式 ×2 柱 |
 | A 股个股 / 交易所识别 | `code_utils.is_ashare_stock` / `market_of` | 显式后缀优先；880 / 881 裸码为板块指数，不按 8 前缀误放 BJ；689 CDR 维持选股宇宙排除口径 |
