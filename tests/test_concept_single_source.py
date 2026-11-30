@@ -44,6 +44,7 @@ REGISTRY = {
     "量比（量 / 前 N 日均量）": ("core/indicators.py", "vol_ratio"),
     "MACD 序列": ("core/indicators.py", "macd_series"),
     "EMA": ("core/indicators.py", "ema"),
+    "大阴线（跌幅 ≥ 4%）": ("core/indicators.py", "is_big_bear"),
     "A 股个股资格": ("core/code_utils.py", "is_ashare_stock"),
     "交易所识别": ("core/code_utils.py", "market_of"),
     "可空有限数值解析": ("core/code_utils.py", "fnum"),
@@ -57,7 +58,7 @@ REGISTRY = {
 
 NAME_PAT = re.compile(
     r"swing|pivot|fractal|rally_seg|limit_up|platform_seg|divergence|n_structure|price_zone"
-    r"|candle_side|vol_ratio|vol_ma_prev|top_bear|price_limit|trend_state"
+    r"|candle_side|vol_ratio|vol_ma_prev|top_bear|price_limit|trend_state|big_bear|large_bear"
     r"|is_ashare_stock|is_bj|market_of|to_float|latest_tq_sector_map"
     r"|resolve_(numeric|capital|tech)_weights|page_done",
     re.I,
@@ -72,14 +73,6 @@ ALLOWED = {
         "price_limit_from",
     ): "涨跌停幅度：有代码委托 price_limit_pct，无代码才看行情",
     ("core/indicators.py", "_infer_price_limit"): "price_limit_from 的 df 包装",
-    (
-        "core/factors/s_shape.py",
-        "_infer_price_limit",
-    ): "indicators 不可用时的兜底，委托 price_limit_pct",
-    (
-        "core/factors/s_shape.py",
-        "_price_limit_series_at",
-    ): "预计算旁路，委托 price_limit_from",
     (
         "core/factors/wave_type.py",
         "_find_rally_segment",
@@ -290,3 +283,15 @@ def test_raw_vol_ma5_only_decreases():
     assert n <= RAW_VOL_MA5_MAX, (
         f"原始量比分母 {n} 处 > 基线 {RAW_VOL_MA5_MAX}：新代码请调 indicators.vol_ratio / vol_ma_prev"
     )
+
+
+def test_big_bear_drop_4pct_all_boards_v0618():
+    """owner 2026-11-30「大阴线用跌幅 ≥ 4%」：所有板块同一门槛；须为阴线；round-2 判定精度。"""
+    from custos.core.indicators import BIG_BEAR_DROP_PCT, is_big_bear
+
+    assert BIG_BEAR_DROP_PCT == 4.0
+    assert is_big_bear(10.5, 9.6, 10.0)  # 跌 4%，阴线
+    assert not is_big_bear(9.5, 9.61, 10.0)  # 跌 3.9%
+    assert not is_big_bear(9.0, 9.5, 10.0)  # 跌 5% 但收 > 开（假阴真阳另论）
+    assert is_big_bear(10.0, 9.6004, 10.0)  # −3.996% round-2 = −4.00
+    assert not is_big_bear(10.0, 9.0, 0.0)

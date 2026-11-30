@@ -37,6 +37,7 @@ from custos.core.indicators import (
     bbi_state,
     zhixing_state,
     _infer_price_limit,
+    is_big_bear,
     pct_change,
 )
 from custos.core.indicators import ema  # noqa: E402  包 API 面：market_timing/__init__ re-export
@@ -267,7 +268,9 @@ def _pv_bear_flags(snap: dict[str, Any]) -> dict[str, Any]:
     shrink_small_bear = bool(
         small_bear and volume_ratio_5 is not None and volume_ratio_5 <= 0.8
     )
-    large_bear = bool(change_pct is not None and change_pct <= -4 and close < open_)
+    large_bear = is_big_bear(
+        open_, close, snap["previous_close"]
+    )  # v0.618 大阴线唯一判定
     heavy_large_bear = bool(
         large_bear and volume_ratio_5 is not None and volume_ratio_5 >= 1.5
     )

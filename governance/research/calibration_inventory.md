@@ -8,9 +8,9 @@
 
 ## 现状
 
-- **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 250 个模块级数值参数：**P0 89 个**（live 判定模块优先，含 4 个只在 calib_probe 对照的 v2 候选，9 个模块）、
-  **P1 live 展示 97 个**（1800 证据标注，不进判定）、P2 研究 64 个。
-- **定义校准：0 / 250**。现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
+- **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 249 个模块级数值参数：**P0 89 个**（live 判定模块优先，含 4 个只在 calib_probe 对照的 v2 候选，9 个模块）、
+  **P1 live 展示 96 个**（1800 证据标注，不进判定）、P2 研究 64 个。
+- **定义校准：0 / 249**。现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
 - **清单未覆盖**（需在逐因子校准时一并核）：①函数体内联常量（KDJ 9/3/3、BBI 周期、20 日相对强度窗口等）；
   ②打分权重与分档（`DEFAULT_TECH_WEIGHTS`、`tech_strong/mid` 60/30、资金意图 `ci_*` 与 `CAP_STRONG/MID`——属打分，R35 终局 A 已收口，
   不在 A 类范围，只在因子定义改动时同步核对）；③出场规则（`EXIT_RULES.json`，R10/R44/R47 测过效果）与 0AMV 状态机（R4），另议。
@@ -449,7 +449,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `wave_type` | `WAVE_START_CANDLE_VOL` | 1.5 | 待回测参数：启动段放量倍数 | active；R2 | 未校准 |
 | `wave_type` | `WAVE_SECOND_START_GAIN` | 15.0 | 待回测参数：二次启动（前一段摆动幅度%下限） | active；R2 | 未校准 |
 
-### P1（97 个参数）
+### P1（96 个参数）
 
 | 因子 | 参数 | 当前值 | 代码注释 | 因子状态 / 效果证据 | 定义校准 |
 |---|---|---|---|---|---|
@@ -542,7 +542,6 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `s_shape` | `POCKET_RECENT` | 3 | 近 N 日内出现即计分 | needs_work；R2 | 未校准 |
 | `s_shape` | `OVERHEAD_WIN` | 60 | - | needs_work；R2 | 未校准 |
 | `s_shape` | `DELTA_LOW_POS_PCT` | 15.0 | 低位反包：收盘处于近20日低点上方 ≤此% 视为低位 | needs_work；R2 | 未校准 |
-| `s_shape` | `PEN_BIG_BEAR_FRAC` | 0.5 | 大阴＝跌幅 ≥ 涨跌幅制度 ×0.5 | needs_work；R2 | 未校准 |
 | `s_shape` | `PEN_VOL_RATIO` | 1.2 | 放量＝量/前5日均量 ≥1.2 | needs_work；R2 | 未校准 |
 | `s_shape` | `PEN_RECOVER_VOL` | 0.9 | 收复但量 <0.9× → −10；≥0.9× → −5 | needs_work；R2 | 未校准 |
 | `s_shape` | `PEN_FRONTHIGH_PCT` | 5.0 | 前高距收盘 ≤此% → 惩罚减半 | needs_work；R2 | 未校准 |

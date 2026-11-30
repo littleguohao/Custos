@@ -676,8 +676,8 @@
       ]
     },
     "s_shape": {
-      "version": 2,
-      "source_digest": "ec443816d51bc16c9f2c",
+      "version": 3,
+      "source_digest": "ae02e35293b700f0d75c",
       "history": [
         {
           "version": 1,
@@ -703,6 +703,11 @@
           "version": 2,
           "date": "2026-11-25",
           "refactor": "量比分母改调 indicators.vol_ma_prev / vol_ratio 唯一实现（输出逐位不变，快照钉测通过）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "change": "放量大阴惩罚的大阴线改为跌幅 ≥ 4%（indicators.is_big_bear，owner 2026-11-30），停用「跌幅 ≥ 涨跌幅制度 × 0.5」"
         }
       ]
     },
@@ -818,7 +823,7 @@
     },
     "technical_monitor": {
       "version": 5,
-      "source_digest": "6fb73c65139eb15c3d2f",
+      "source_digest": "7b871d093c987ccdbe11",
       "history": [
         {
           "version": 1,
@@ -859,6 +864,11 @@
           "version": 5,
           "date": "2026-11-26",
           "change": "趋势三态与 N 结构随 b1_structure v0.604 口径（owner 2026-11-26）"
+        },
+        {
+          "version": 5,
+          "date": "2026-11-30",
+          "refactor": "大阴线改调 indicators.is_big_bear（同为跌幅 ≥ 4% 且阴线，round-2）"
         }
       ]
     }

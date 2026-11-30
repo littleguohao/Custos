@@ -283,6 +283,17 @@ def pct_change(a, b, *, digits: int = 4) -> float | None:
     return round((a / b - 1) * 100, digits)
 
 
+BIG_BEAR_DROP_PCT = 4.0  # 大阴线：跌幅 ≥ 4%，所有板块一样（owner 2026-11-30）
+
+
+def is_big_bear(open_, close, prev_close) -> bool:
+    """大阴线（**全项目唯一判定**，v0.618，owner 2026-11-30「用跌幅 ≥ 4%」）：阴线（收 < 开）且跌幅 ≥ ``BIG_BEAR_DROP_PCT``，
+    跌幅按判定精度 round-2（同 ``pct_change(digits=2)``）。前收为 0 / 缺失 ⇒ False。
+    🔄 停用 s_shape 惩罚腿的「跌幅 ≥ 涨跌幅制度 × 0.5」（主板 5%、创业 / 科创 10%）。"""
+    chg = pct_change(close, prev_close, digits=2)
+    return bool(chg is not None and close < open_ and chg <= -BIG_BEAR_DROP_PCT)
+
+
 def kdj_series(
     df: pd.DataFrame,
     *,

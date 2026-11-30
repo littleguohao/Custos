@@ -43,30 +43,23 @@ FACTOR: dict[str, Any] = {
 # 与同目录（因子层惯例：同目录扁平 import 的路径由消费方设置，见 factors/__init__.py）。
 
 
-from custos.core.code_utils import price_limit_pct  # noqa: E402
 from custos.core.b1_thresholds import change_in_range  # noqa: E402  反转K涨跌幅判定（live 同口径，round-2）
-from custos.core.indicators import amplitude_pct as amplitude_pct_of, vol_ma_prev  # noqa: E402  振幅唯一实现
+from custos.core.indicators import (
+    amplitude_pct as amplitude_pct_of,
+    is_big_bear,
+    pct_change,
+    vol_ma_prev,
+)  # noqa: E402  振幅唯一实现
 
 _kdj_fn: Callable[..., Any] | None  # 导入失败时退 None（调用点有守卫）
 _kdj_series_fn: Callable[..., Any] | None  # 同上（v0.236 预计算旁路的全序列版）
 
 try:
-    from custos.core.indicators import (  # noqa: E402
-        _infer_price_limit,
-        kdj as _kdj_fn,
-    )
+    from custos.core.indicators import kdj as _kdj_fn  # noqa: E402
     from custos.core.indicators import kdj_series as _kdj_series_fn  # noqa: E402  # 预计算旁路（v0.236）用
 except Exception:  # noqa: BLE001 —— 导入失败时用保守默认涨跌幅
     _kdj_fn = None
     _kdj_series_fn = None  # type: ignore[assignment]  # 旁路守卫同 _kdj_fn
-
-    def _infer_price_limit(code: str, df) -> int:  # type: ignore
-        """`technical_monitor` 导入失败时的退路：只按前缀、无数据自纠。
-
-        前缀表仍走 `code_utils.price_limit_pct`（唯一来源）—— 此前这里内联写
-        北交所 20%（实际 30%），与主实现同错。
-        """
-        return int(price_limit_pct(code))
 
 
 def _kdj_jvals(df) -> tuple[Optional[float], Optional[float]]:
@@ -113,7 +106,6 @@ MA_SHORT, MA_MID, MA_LONG = 10, 20, 50
 DELTA_LOW_POS_PCT = 15.0  # 低位反包：收盘处于近20日低点上方 ≤此% 视为低位
 
 # P 惩罚（放量阴线）
-PEN_BIG_BEAR_FRAC = 0.5  # 大阴＝跌幅 ≥ 涨跌幅制度 ×0.5
 PEN_VOL_RATIO = 1.2  # 放量＝量/前5日均量 ≥1.2
 PEN_RECOVER_VOL = 0.9  # 收复但量 <0.9× → −10；≥0.9× → −5
 PEN_FRONTHIGH_PCT = 5.0  # 前高距收盘 ≤此% → 惩罚减半
@@ -345,17 +337,15 @@ def compute_penalty(df, code: str = "") -> dict[str, Any]:
     n = len(df)
     if n < 25:
         return {"points": 0.0, "available": False}
-    limit = _infer_price_limit(code, df)
-    big = limit * PEN_BIG_BEAR_FRAC
     pen = 0.0
     detail = None
     for t in range(n - 1, max(0, n - 6), -1):
         base = vol_ma_prev(vol, t)  # v0.595 量比唯一实现
         vr = (vol[t] / base) if base else None
-        chg = (close[t] / close[t - 1] - 1) * 100 if close[t - 1] else 0.0
         if (
-            close[t] < open_[t]
-            and chg <= -big
+            is_big_bear(
+                open_[t], close[t], close[t - 1]
+            )  # v0.618 大阴线唯一判定（跌幅 ≥ 4%）
             and vr is not None
             and vr >= PEN_VOL_RATIO
         ):
@@ -378,7 +368,7 @@ def compute_penalty(df, code: str = "") -> dict[str, Any]:
                 pen /= 2
             detail = {
                 "bars_ago": n - 1 - t,
-                "change_pct": round(chg, 2),
+                "change_pct": pct_change(close[t], close[t - 1], digits=2),
                 "recovered": bool(recovered),
                 "vol_ratio5": round(vr, 3),
             }
@@ -745,8 +735,6 @@ def _series_arrays(df: pd.DataFrame) -> Optional[dict[str, Any]]:
             #    本量只是 VCP 压缩度 recent/prior 比值的中间量（compute_vcp 同口径，
             #    见 compute_vcp 的口径注释），不是「当日振幅」指标。
             rng = (high - low) / np.where(np.equal(close, 0.0), np.nan, close)  # vcp 用
-            prev_close = np.concatenate(([np.nan], close[:-1]))
-            abs_chg = np.abs(close / prev_close - 1.0) * 100.0  # 首根 NaN（penalty 用）
         j_arr: Optional[np.ndarray] = None
         if _kdj_series_fn is not None:  # 与 _kdj_fn 同一块 try 导入（同生共死）
             j_arr = _kdj_series_fn(df, fill_na=50.0)[2].to_numpy(dtype=float)
@@ -757,7 +745,6 @@ def _series_arrays(df: pd.DataFrame) -> Optional[dict[str, Any]]:
             "vol": vol,
             "open": open_,
             "rng": rng,
-            "abs_chg": abs_chg,
             "j": j_arr,
         }
     except Exception:  # noqa: BLE001  # pylint: disable=broad-exception-caught
@@ -1080,7 +1067,7 @@ def score_series(df: pd.DataFrame) -> Optional[dict[str, Any]]:
     会从那段的第 0 根重新起跑，与前缀口径逐位不同）。
 
     返回键：``s_shape``（聚合分，未含 penalty）/``delta``/``legs``（6 腿 points
-    数组）/``s_rev``/``s_rev_parts``（三段未舍入数组）/``abs_chg``/``raw``
+    数组）/``s_rev``/``s_rev_parts``（三段未舍入数组）/``raw``
     （OHLCV 数组引用，penalty 点查询用）——等长 float 数组，NaN = 该位置不可用；
     异常 → None（调用方回退逐切片旧路径，行为与旧版逐位一致）。
     """
@@ -1102,7 +1089,6 @@ def score_series(df: pd.DataFrame) -> Optional[dict[str, Any]]:
             k: np.full(n, np.nan)
             for k in ("oversold", "contraction_stabilize", "reversal_confirm")
         },
-        "abs_chg": a["abs_chg"],
         "raw": {k: a[k] for k in ("close", "high", "low", "vol", "open")},
     }
     for i in range(n):
@@ -1173,33 +1159,20 @@ def s_rev_from_series(pre: dict[str, Any], i: int) -> Optional[dict]:
 def penalty_from_series(pre: dict[str, Any], i: int, code: str = "") -> float:
     """compute_penalty 的逐位置版（点查询用；同值同序同判定 ⇒ 逐位一致）。
 
-    依赖 code 的涨跌幅制度 ⇒ 不进 ``score_series`` 主体（预计算调用面只有 df），
-    点查询时在预存数组上复算：``_infer_price_limit`` 的近 20 根自纠 =
-    ``nanmax(abs_chg[i-19..i])``（该腿只在 nn=i+1 ≥ 25 时调用，窗口不含首根
-    NaN ⇒ 与原实现的 ``tail(20).dropna().max()`` 逐位一致）。
+    v0.618 起大阴线 = 跌幅 ≥ 4%（``indicators.is_big_bear``），不再依赖代码的涨跌幅制度；``code`` 参数保留为接口兼容。
     """
     a = pre["raw"]
     nn = i + 1  # 前缀长度（原实现的 len(df)）
     if nn < 25:
         return 0.0
-    big = _price_limit_series_at(pre, i, code) * PEN_BIG_BEAR_FRAC
     for t in range(nn - 1, max(0, nn - 6), -1):
-        pen = _penalty_bar_at(a, i, t, big)
+        pen = _penalty_bar_at(a, i, t)
         if pen is not None:
             return round(pen, 1)
     return 0.0
 
 
-def _price_limit_series_at(pre: dict[str, Any], i: int, code: str) -> int:
-    """_infer_price_limit 的第 i 点（同 indicators.price_limit_from，唯一口径）。"""
-    from custos.core.indicators import price_limit_from  # noqa: PLC0415
-
-    nn = i + 1
-    mx = float(np.nanmax(pre["abs_chg"][i - 19 : i + 1])) if nn >= 20 else None
-    return price_limit_from(code, mx)
-
-
-def _penalty_bar_at(a: dict[str, Any], i: int, t: int, big: float) -> Optional[float]:
+def _penalty_bar_at(a: dict[str, Any], i: int, t: int) -> Optional[float]:
     """compute_penalty 内层循环的第 t 根：命中放量大阴 → 该笔惩罚分；未命中 → None。
 
     算术与 compute_penalty 逐字相同（``nn = i+1`` 对应原实现的 ``n``）；
@@ -1209,9 +1182,10 @@ def _penalty_bar_at(a: dict[str, Any], i: int, t: int, big: float) -> Optional[f
     nn = i + 1
     base = vol_ma_prev(vol, t)
     vr = (vol[t] / base) if base else None
-    chg = (close[t] / close[t - 1] - 1) * 100 if close[t - 1] else 0.0
     if not (
-        close[t] < open_[t] and chg <= -big and vr is not None and vr >= PEN_VOL_RATIO
+        is_big_bear(open_[t], close[t], close[t - 1])
+        and vr is not None
+        and vr >= PEN_VOL_RATIO
     ):
         return None
     # ⚠️ 不许把 recovered 的否定写成 ``close < high``：NaN 输入下

@@ -84,7 +84,6 @@ class TestPointQueryBitwise:
             "legs",
             "s_rev",
             "s_rev_parts",
-            "abs_chg",
             "raw",
         }
         assert set(pre["legs"]) == set(ss._SS_LEGS)
