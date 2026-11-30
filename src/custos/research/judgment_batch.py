@@ -41,6 +41,8 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 from custos.core.paths import RESEARCH_DIR, cn_now, is_snapshot_mode  # noqa: E402
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
+from custos.core.paths import backup_ledger_daily  # noqa: E402  v0.627 单一定义
 
 #: 批次登记文件（治理数据，**入库**；测试由 conftest autouse 改道 tmp）
 REGISTRY = RESEARCH_DIR / "judgment_batches.jsonl"
@@ -109,16 +111,10 @@ def _append(ev: dict[str, Any], path: Optional[Path]) -> None:
             "快照模式禁止写判定段批次登记——判定段只在生产机读（TODO #116）"
         )
     p = Path(path) if path else REGISTRY
-    if p.is_file():  # 每日首写前快照（0AMV 事故纪律，同 window_usage）
-        bak = p.with_name(f"{p.name}.bak_{cn_now().strftime('%Y%m%d')}")
-        if not bak.exists():
-            try:
-                bak.write_bytes(p.read_bytes())
-            except OSError as exc:
-                print(f"[WARN] 批次登记快照失败: {exc}", file=sys.stderr)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    backup_ledger_daily(
+        p, "批次登记"
+    )  # 每日首写前快照（0AMV 事故纪律；v0.627 唯一实现）
+    append_jsonl(p, [ev])  # v0.627 JSONL 唯一写法
 
 
 def _replay(events: list[dict]) -> dict[str, dict[str, Any]]:

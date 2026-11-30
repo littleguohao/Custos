@@ -34,6 +34,7 @@ from custos.core.indicators import pct_change  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
 
 
 def section_quality(as_of: str, target: str) -> str:
@@ -214,7 +215,7 @@ def _ledger_amv_observation(target: str) -> tuple | None:
 
     返回 (amv_change_pct, as_of);无可用观测返回 None。同日多条时取最后出现的(最新)。
     """
-    ledger_path = MARKET_DIR / "0amv_observations.jsonl"
+    ledger_path = amv_ledger_file(MARKET_DIR)
     if not ledger_path.exists():
         return None
     result = None

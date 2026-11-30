@@ -23,8 +23,10 @@ from custos.core.contracts import require  # noqa: E402
 import sys
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 
-POSITIONS = TRADES_DIR / "current_positions.json"
+POSITIONS = POSITIONS_FILE
 LEDGER = TRADES_DIR / "master_trade_ledger.csv"
 
 
@@ -162,13 +164,7 @@ def optional_float(pos: dict, key: str):
     最新价/持有盈亏率/持仓天数/市值/仓位占比 都没有(等收盘重估)。用 `.get(key, 0)`
     会把"未重估"写成 0.0,复盘里就是"现价 0 元、浮盈 -100%"。
     """
-    v = pos.get(key)
-    if v is None or v == "":
-        return None
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
+    return fnum(pos.get(key))  # v0.627 可空有限数值唯一实现（"" / NaN 也归 None）
 
 
 def load_entry_dates(ledger_path: Path = LEDGER) -> dict[str, dict]:

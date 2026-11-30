@@ -197,6 +197,38 @@ CALENDAR_FILE = CONTRACTS_DIR / "CN_TRADING_CALENDAR.json"
 CALENDAR_RELPATH = Path("governance") / "contracts" / "CN_TRADING_CALENDAR.json"
 
 
+# 三个被多处读写的数据文件：**文件名只在这里定义**（v0.627）。参数是直接装文件的那个目录——
+# 测试改道（monkeypatch 模块的 DATA / MARKET_DIR）与 base 注入（周 / 月报）的调用方传自己的目录；
+# 缺省读本模块当前的 TRADES_DIR / MARKET_DIR。
+def positions_file(trades_dir: Optional[Path] = None) -> Path:
+    """持仓快照 ``current_positions.json``（incremental_ledger / standardize_trades 写，十余处读）。"""
+    return (
+        Path(trades_dir if trades_dir is not None else TRADES_DIR)
+        / "current_positions.json"
+    )
+
+
+def amv_ledger_file(market_dir: Optional[Path] = None) -> Path:
+    """0AMV 台账 ``0amv_observations.jsonl``（append-only，唯一写入口 amv_state.append_observation）。"""
+    return (
+        Path(market_dir if market_dir is not None else MARKET_DIR)
+        / "0amv_observations.jsonl"
+    )
+
+
+def calendar_cache_file(market_dir: Optional[Path] = None) -> Path:
+    """交易日历缓存 ``CN_TRADING_CALENDAR_CACHE.json``（trading_calendar 刷新写，runtime_guards / 周报读）。"""
+    return (
+        Path(market_dir if market_dir is not None else MARKET_DIR)
+        / "CN_TRADING_CALENDAR_CACHE.json"
+    )
+
+
+POSITIONS_FILE = positions_file()
+AMV_LEDGER_FILE = amv_ledger_file()
+CALENDAR_CACHE_FILE = calendar_cache_file()
+
+
 def read_json(path: Path, default: Any) -> Any:
     """读 JSON，文件不存在时返回 default。
 
@@ -289,7 +321,6 @@ def backup_ledger_daily(path: Path, label: str) -> None:
 def merge_write_jsonl(path: Path, records: list[dict], key: Any, sort_key: Any) -> dict:
     """按 ``key(r)`` 去重合并写 JSONL（原子写；后来者覆盖），按 ``sort_key`` 排序。坏行跳过。
     返回 ``{before, after, added}``。v0.621 从 fetch_pit_financials / fetch_market_cap 两份 ``merge_write`` 收来。"""
-    import json as _json
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -300,13 +331,46 @@ def merge_write_jsonl(path: Path, records: list[dict], key: Any, sort_key: Any) 
     for r in records:
         existing[key(r, lenient=False)] = r
     rows = sorted(existing.values(), key=sort_key)
-    tmp = path.with_suffix(".jsonl.tmp")
-    tmp.write_text(
-        "\n".join(_json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
-        encoding="utf-8",
-    )
-    tmp.replace(path)
+    write_jsonl_atomic(path, rows)
     return {"before": before, "after": len(rows), "added": len(rows) - before}
+
+
+def _jsonl_line(record: Any, compact: bool = False) -> str:
+    import json as _json
+
+    return _json.dumps(
+        record,
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":") if compact else None,
+    )
+
+
+def append_jsonl(path: Path, records: Any) -> None:
+    """往 JSONL 末尾追加若干条（**全项目唯一写法**，v0.627）：建父目录、``allow_nan=False``、行尾一律 ``\\n``
+    （此前有的写法没指定 newline，Windows 上落成 ``\\r\\n``）。先把全部行序列化好再打开文件——有一条写不出就整批不写。
+    append-only 台账的每日快照由调用方先调 ``backup_ledger_daily``。"""
+    lines = [_jsonl_line(r) for r in records]
+    if not lines:
+        return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write("".join(line + "\n" for line in lines))
+
+
+def write_jsonl_atomic(path: Path, records: Any, *, compact: bool = False) -> None:
+    """整份重写 JSONL（tmp + replace，**全项目唯一写法**，v0.627）：中断不留半截文件；``allow_nan=False``；
+    ``compact=True`` 用紧凑分隔符。"""
+    import os as _os
+
+    path = Path(path)
+    body = "".join(_jsonl_line(r, compact) + "\n" for r in records)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(body)
+    _os.replace(tmp, path)
 
 
 def json_nan_to_none(obj: Any) -> Any:

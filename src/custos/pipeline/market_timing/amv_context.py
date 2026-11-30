@@ -57,10 +57,11 @@ R51_B: dict[str, dict[str, Any]] = {
 MIN_TIER_N = 5
 
 
-def ledger_confirmed(lines: list[str]) -> list[dict[str, Any]]:
-    """台账行 → 逐日 confirmed 增量（同研究 ``_amv_ledger_records``：非 superseded，同日取 recorded_at 最晚）。"""
+def ledger_confirmed(lines: list[str], on_bad: Any = None) -> list[dict[str, Any]]:
+    """台账行 → 逐日 confirmed 增量：非 superseded，同日取 recorded_at 最晚（**全项目唯一实现**，v0.627；
+    研究 ``backtest_factors._amv_ledger_records`` 委托这里）。坏行跳过；给了 ``on_bad(行号, 异常)`` 就回调。"""
     latest: dict[str, tuple[str, float]] = {}
-    for line in lines:
+    for lineno, line in enumerate(lines, start=1):
         line = line.strip()
         if not line:
             continue
@@ -78,7 +79,9 @@ def ledger_confirmed(lines: list[str]) -> list[dict[str, Any]]:
             ts = str(r.get("recorded_at", ""))
             if d not in latest or ts >= latest[d][0]:
                 latest[d] = (ts, float(pct))
-        except (ValueError, TypeError, AttributeError):
+        except (ValueError, TypeError, AttributeError, OverflowError) as exc:
+            if on_bad is not None:
+                on_bad(lineno, exc)
             continue
     return [{"date": d, "chg": v} for d, (_, v) in sorted(latest.items())]
 

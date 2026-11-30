@@ -121,6 +121,12 @@
 | 逐行读 JSONL | `paths.iter_jsonl` | 跳空行；坏行宽松跳过（可回调计数）或 strict 抛错；按换行符切行，不在 U+2028 处断记录（v0.624） |
 | 读 JSON | `paths.read_json_strict` / `read_json` / `read_json_or` | 缺失 / 损坏：抛 / 抛（关键输入）；默认 / 抛（读-改-写的累积文件）；默认 / 默认（旁路、展示、缓存）。编码一律 utf-8-sig（v0.625） |
 | 写 JSON | `paths.write_json` / `write_json_atomic` | allow_nan=False，NaN 当场报错；表格来源（持仓、已清仓、持仓板块映射、选股充实里的财务表字段）传 nan_as_null 写成 null（v0.625） |
+| 写 JSONL | `paths.append_jsonl` / `write_jsonl_atomic` | 追加 / 整份重写（tmp + replace）；allow_nan=False，行尾一律 \n，追加时整批序列化成功才写（v0.627） |
+| 数据文件路径 | `paths.positions_file` / `amv_ledger_file` / `calendar_cache_file`、`CALENDAR_FILE` | 持仓快照、0AMV 台账、交易日历的文件名只在 paths 定义；参数是装文件的目录，测试改道与周 / 月报 base 注入照传（v0.627） |
+| 0AMV 台账 confirmed 读取 | `amv_context.ledger_confirmed` | 非 superseded、同日取 recorded_at 最晚；研究 `_amv_ledger_records` 委托它（v0.627） |
+| 投资账本数值校验 | `tzzb_trades.finite_number` | 账本字段必须是有限数（可选正数），否则报错（v0.621） |
+| OHLCV 数组 | `factors/_util.ohlcv_arrays` | 收 / 高 / 低 / 量四列 numpy 数组（v0.624） |
+| 表格 NaN ⇒ null | `paths.json_nan_to_none` | 只给表格来源的记录用（v0.625） |
 | 北京时区 / 当前时刻 | `paths.CN_TZ` / `cn_now` | 不再各写 ZoneInfo / 固定 +08:00 / 取本机时区（v0.624） |
 | stage 末行 / 跑 stage 记日志 | `pipeline_kit.last_line` / `run_and_log` | runner 1700 / 1800 共用；run_and_log 接收各 runner 的 _stage（v0.624） |
 | 定点小数文本 | `fmt.num_text` / `signed_num_text` | 缺失 / 非有限值渲染「待确认」（v0.624 持仓 BBI 文案改用） |

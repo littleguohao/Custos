@@ -52,6 +52,7 @@ import pandas as pd  # noqa: E402
 from custos.core.paths import LOGS, MARKET_DIR  # noqa: E402
 from custos.research import load_window as _lw  # noqa: E402
 from custos.research import universe as _universe  # noqa: E402
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
 
 #: holdout 帽 = 前向冻结起点前一天（2026-09-04；单源 = FORWARD_HOLDOUT_START 派生）。
 HOLDOUT_CAP = (
@@ -224,7 +225,7 @@ def amv_ledger_block(ledger_path: Optional[Path]) -> Optional[dict[str, Any]]:
     """0AMV 台账块：confirmed 记录数 + 最早/最晚。缺文件 ⇒ None + WARN（不致命）。"""
     from custos.research import backtest_factors as bt  # noqa: PLC0415
 
-    path = ledger_path or (MARKET_DIR / "0amv_observations.jsonl")
+    path = ledger_path or amv_ledger_file()
     if not path.is_file():
         print(f"[WARN] 0AMV 台账缺失: {path}（该块记 null，不致命）", file=sys.stderr)
         return None

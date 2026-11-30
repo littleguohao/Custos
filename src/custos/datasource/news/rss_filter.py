@@ -28,6 +28,7 @@ from custos.datasource.news.industry_news import (  # noqa: E402
     apply_heat,
     industry_assessment,
 )
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
 LOG = LOGS / "rss"
 CFG = RSS_FILTER_CONFIG_FILE
@@ -98,7 +99,7 @@ def entities(date):
     """
     rows, resolved = positions_history.load_snapshot(date)
     if rows is None:
-        rows = load(DATA / "trades" / "current_positions.json", [])
+        rows = load(positions_file(DATA / "trades"), [])
         source = "current_snapshot"
     elif resolved == date:
         source = f"history:{resolved}"

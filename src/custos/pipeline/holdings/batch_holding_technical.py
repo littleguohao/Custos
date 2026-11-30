@@ -18,16 +18,17 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 from custos.core.code_utils import bare_code  # noqa: E402
-from custos.core.paths import BASE, HOLDINGS_DIR, TRADES_DIR  # noqa: E402
+from custos.core.paths import BASE, HOLDINGS_DIR  # noqa: E402
 from custos.core.paths import json_nan_to_none, read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 import sys
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 PY = Path(sys.executable)
 TECH = BASE / "src" / "custos" / "pipeline" / "market_timing" / "technical_monitor.py"
 HOLD = HOLDINGS_DIR
-TRADES = TRADES_DIR / "current_positions.json"
+TRADES = POSITIONS_FILE
 
 # code -> analysis dict（或 {"__error__": msg}）。一次运行内的 memo，避免重复计算。
 _ANALYSIS_CACHE: dict[str, dict] = {}

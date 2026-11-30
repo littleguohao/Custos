@@ -48,6 +48,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.paths import MARKET_DIR, iter_jsonl  # noqa: E402,F401  (照 src 惯例统一入口)
 from custos.core.indicators import pct_change  # noqa: E402
+from custos.core.paths import AMV_LEDGER_FILE  # noqa: E402  v0.627 单一定义
 
 DEFAULT_COMPASS_ROOT = Path(r"E:\Compass")
 DAY_VDAT_REL = Path("WavMain") / "ANALYSE" / "Data" / "ChinaStk" / "Z_SK" / "day.vdat"
@@ -62,7 +63,7 @@ TRUTH_PAIRS = 30  # 真值比对取最近 confirmed 记录条数
 TRUTH_MIN_PRESENT = 3  # 真值日期至少落在链内 N 条才可判定
 TRUTH_MATCH_RATIO = 0.9  # 真值匹配率下限
 TRUTH_TOL = 0.05  # change_pct 匹配容差（百分点）
-DEFAULT_TRUTH_LEDGER = MARKET_DIR / "0amv_observations.jsonl"
+DEFAULT_TRUTH_LEDGER = AMV_LEDGER_FILE
 
 
 def _compass_root(root: Optional[str] = None) -> Path:

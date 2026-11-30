@@ -45,8 +45,10 @@ from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx import compass_amv  # noqa: E402
 from custos.core.runtime_guards import trading_day_status  # noqa: E402
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import AMV_LEDGER_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
 
-LEDGER = MARKET_DIR / "0amv_observations.jsonl"
+LEDGER = AMV_LEDGER_FILE
 DEFAULT_WINDOW_DAYS = 30
 
 
@@ -86,24 +88,17 @@ def merge_ledger(
             continue
         existing.add(r["date"])
         lines.append(
-            json.dumps(
-                {
-                    "date": r["date"],
-                    "amv_change_pct": round(pct, 2),
-                    "as_of": r["date"],
-                    "quality": quality,
-                    "source": "compass_day_vdat",
-                    "recorded_at": now,
-                },
-                ensure_ascii=False,
-            )
+            {
+                "date": r["date"],
+                "amv_change_pct": round(pct, 2),
+                "as_of": r["date"],
+                "quality": quality,
+                "source": "compass_day_vdat",
+                "recorded_at": now,
+            }
         )
         added += 1
-    if lines:
-        ledger_path.parent.mkdir(parents=True, exist_ok=True)
-        with ledger_path.open("a", encoding="utf-8") as f:
-            for line in lines:
-                f.write(line + "\n")
+    append_jsonl(ledger_path, lines)  # v0.627 JSONL 唯一写法（行尾统一 \\n）
     return added, skipped
 
 

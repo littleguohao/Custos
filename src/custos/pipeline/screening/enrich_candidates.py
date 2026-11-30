@@ -114,7 +114,6 @@ from custos.core.paths import (
     RISK_DIR,
     SCREEN_FORMULA_REGISTRY_FILE,
     SECTORS_DIR,
-    TRADES_DIR,
 )  # noqa: E402
 from custos.pipeline.screening import signal_labels  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
@@ -147,6 +146,7 @@ INDEX_CODE = "999999"  # 上证指数 vipdoc 代码（reader.daily 里 000001 �
 # 持仓链、选股链不动 —— 2026-08-07 补收敛。默认值见 b1_thresholds。
 # v0.86（因子化批 C）：判定（原 _reversal_flags）迁入 factors/entry_patterns.py。
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 # 默认日线加载根数（get_ohlcv_table(count=...)）。它同时是 list_days 的**上界**：
 # 加载器内部 `df.tail(count)`，所以 len(df)==OHLCV_LOAD_BARS 只说明"至少这么多根"，
@@ -294,7 +294,7 @@ def load_risk_high_codes(date: str) -> set[str]:
 
 
 def load_holding_codes() -> set[str]:
-    data = _load_json(TRADES_DIR / "current_positions.json", [])
+    data = _load_json(POSITIONS_FILE, [])
     out = set()
     for x in data if isinstance(data, list) else []:
         code = code6_of(x.get("代码"))

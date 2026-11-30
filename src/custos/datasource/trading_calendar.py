@@ -10,11 +10,14 @@ from typing import Any
 
 
 from custos.core.runtime_guards import trading_day_status  # noqa: E402
-from custos.core.paths import CONTRACTS_DIR, cn_today, cn_now, MARKET_DIR
+from custos.core.paths import cn_today, cn_now
 from custos.core.paths import read_json as load_json
+from custos.core.paths import CALENDAR_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import CALENDAR_CACHE_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import write_json  # noqa: E402  v0.627 单一定义
 
-CONFIG = CONTRACTS_DIR / "CN_TRADING_CALENDAR.json"
-CACHE = MARKET_DIR / "CN_TRADING_CALENDAR_CACHE.json"
+CONFIG = CALENDAR_FILE
+CACHE = CALENDAR_CACHE_FILE
 DEFAULT_ENDPOINT = "http://127.0.0.1:17709/"
 
 
@@ -179,10 +182,7 @@ def refresh(
         status = "cache_preserved"
         days = []
     cfg["timezone"] = config.get("timezone", "Asia/Shanghai")
-    CACHE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE.write_text(
-        json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    write_json(CACHE, cfg)  # v0.627 写 JSON 唯一写法
     return {
         "status": status,
         "start": start.isoformat(),

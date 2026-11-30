@@ -86,6 +86,9 @@ from custos.pipeline.close_review.cooldowns import (  # noqa: E402
     stop_cooldowns,
 )
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import calendar_cache_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
 
 # 规则阈值
 STOP_LOSS_PCT = -7.0  # b1 短线止损线：已实现亏损超过该值 = 止损偏慢
@@ -346,7 +349,7 @@ def trading_days_of_week(base: Path, days: list[str]) -> dict[str, bool | None]:
     from custos.core.runtime_guards import trading_day_status  # noqa: PLC0415
 
     cfg = base / CALENDAR_RELPATH
-    cache = base / "data" / "market" / "CN_TRADING_CALENDAR_CACHE.json"
+    cache = calendar_cache_file(base / "data" / "market")
     return {
         day: trading_day_status(day, config_path=cfg, cache_path=cache)[
             "is_trading_day"
@@ -529,7 +532,7 @@ def _holding_daily_prices(
 def _holding_name_fallbacks(base: Path) -> dict[str, str | None]:
     """名称兜底：current_positions.json 的 {代码: 名称}。"""
     names: dict[str, str | None] = {}
-    for p in load_json(base / "data" / "trades" / "current_positions.json", []) or []:
+    for p in load_json(positions_file(base / "data" / "trades"), []) or []:
         if p.get("代码"):
             names[str(p["代码"])] = p.get("名称")
     return names
@@ -1106,7 +1109,7 @@ def _bear_regime_stats(
     ⚠️ 取不到 regime 台账时 `bear_loss_share` 留 None 而不是 0 ——
     「空头期没亏」与「不知道空头是哪几天」必须可区分。
     """
-    amv_path = base / "data" / "market" / "0amv_observations.jsonl"
+    amv_path = amv_ledger_file(base / "data" / "market")
     regimes = load_amv_regimes(amv_path)
     if regimes is None:
         unavailable.append(f"0AMV 历史缺失：{amv_path}")

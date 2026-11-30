@@ -14,7 +14,7 @@ readings crossing a threshold are recorded but keep the prior locked state.
 """
 
 from __future__ import annotations
-import argparse, json, os, sys
+import argparse, json, sys
 
 
 from custos.core.paths import (
@@ -26,10 +26,13 @@ from custos.core.paths import (
 )  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
+from custos.core.paths import write_jsonl_atomic  # noqa: E402  v0.627 单一定义
 
 MARKET = MARKET_DIR
 STATE = MARKET / "0amv_regime_history.json"
-LEDGER = MARKET / "0amv_observations.jsonl"
+LEDGER = amv_ledger_file(MARKET)
 
 # 0AMV regime 切换阈值（**全链唯一来源**）：单日涨幅严格大于 +4% ⇒ 做多；
 # 单日跌幅严格小于 −2.3% ⇒ 空头；之间粘滞。collector 的越线提示、
@@ -83,12 +86,7 @@ def _supersede_conflicts(existing: list, conflicted: list, record: dict, day: st
             f"同日不同值纠错：{x.get('amv_change_pct')} 被 {record['amv_change_pct']} 覆盖"
         )
         x["superseded_at"] = record["recorded_at"]
-    tmp = LEDGER.with_suffix(".jsonl.tmp")
-    tmp.write_text(
-        "\n".join(json.dumps(x, ensure_ascii=False) for x in existing) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(tmp, LEDGER)
+    write_jsonl_atomic(LEDGER, existing)  # v0.627 JSONL 唯一写法（tmp + replace）
     print(
         f"[WARN] 0AMV {day} 纠错：旧值 {[x.get('amv_change_pct') for x in conflicted]}"
         f" → 新值 {record['amv_change_pct']}（旧记录已标 superseded 留痕）",
@@ -125,9 +123,7 @@ def append_observation(day: str, amv: dict):
     conflicted = [x for x in existing if _is_conflicted(x, day, record)]
     if conflicted:
         _supersede_conflicts(existing, conflicted, record, day)
-    LEDGER.parent.mkdir(parents=True, exist_ok=True)
-    with LEDGER.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    append_jsonl(LEDGER, [record])  # v0.627 JSONL 唯一写法
     return record
 
 

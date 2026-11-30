@@ -11,15 +11,10 @@
 
 from __future__ import annotations
 
-import math
+from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 
 
-def _finite_or_none(value) -> float | None:
-    try:
-        x = float(value)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
+_finite_or_none = fnum  # v0.627 可空有限数值唯一实现 code_utils.fnum
 
 
 def num_text(value, digits: int = 2, missing: str = "待确认") -> str:

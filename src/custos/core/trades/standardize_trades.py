@@ -46,6 +46,7 @@ from custos.core.paths import cn_now, TRADES_DIR  # noqa: E402
 from custos.core.code_utils import clean_code  # noqa: E402
 from custos.core import positions_history  # noqa: E402
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
 OUT_DIR = TRADES_DIR
 
@@ -125,9 +126,7 @@ def main() -> None:
     pos = pos[pos["代码"].notna() & (pos["代码"] != "汇总")].copy()
     pos["代码"] = pos["代码"].apply(clean_code)
     pos_rows = pos.to_dict(orient="records")
-    write_json(
-        OUT_DIR / "current_positions.json", pos_rows, default=str, nan_as_null=True
-    )
+    write_json(positions_file(OUT_DIR), pos_rows, default=str, nan_as_null=True)
     print(f"[trades] current_positions.json: {len(pos_rows)} holdings")
     # #49：同步归档当日快照，供 entities(date) 历史回填
     positions_history.archive_snapshot(pos_rows, cn_now().date().isoformat())

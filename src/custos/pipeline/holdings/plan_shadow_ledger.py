@@ -24,7 +24,6 @@ shadow 恒为 plan_missing——写主批永远采不到事件（v0.310 核实�
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Any, Optional
@@ -36,6 +35,8 @@ from custos.core.paths import (
     cn_now,
     iter_jsonl,
 )  # noqa: E402
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
+from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 
 #: 台账行 schema 版本（contracts.SPECS 同名键）
 SCHEMA = "plan_shadow_observation/v1"
@@ -60,12 +61,7 @@ def _existing_keys(path: Path) -> set[tuple[str, str, str]]:
 def _f(x: Any) -> Optional[float]:
     """数值字段统一转 float（v0.314：numpy.int64/float64 会被 contracts 判
     「期望数字，得到 int64」——旁路字段在源头归一，不给校验失败留机会）。"""
-    if x is None:
-        return None
-    try:
-        return float(x)
-    except (TypeError, ValueError):
-        return None
+    return fnum(x)  # v0.627 可空有限数值唯一实现（NaN / ±inf 也归 None）
 
 
 def build_row(
@@ -131,9 +127,7 @@ def append_shadow(  # 一条观测的五要素+测试注入缝，打包反而添
     row = build_row(stage, day, code, b1_state, extra)
     require("plan_shadow_observation", row)
     _backup_ledger_daily(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    append_jsonl(path, [row])  # v0.627 JSONL 唯一写法
     return True
 
 

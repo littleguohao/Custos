@@ -45,11 +45,14 @@ from custos.core import positions_history  # noqa: E402
 from custos.core.trades import position_plans  # noqa: E402
 from custos.core.paths import read_json, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
+from custos.core.paths import write_json_atomic  # noqa: E402  v0.627 单一定义
 
 TD = TRADES_DIR
 LEDGER = TD / "master_trade_ledger.csv"
 AUDIT = TD / "ledger_append_audit.jsonl"
-POS = TD / "current_positions.json"
+POS = positions_file(TD)
 CONFIRM = TD / "position_confirmations.json"
 STOCK_JSON = TD / "trades_stock.json"
 
@@ -246,14 +249,6 @@ def _sync_plans_best_effort(new, before: list[dict], rows: list[dict]) -> None:
         print(f"[WARN] position_plans 同步失败（不影响导入）: {e!r}", file=sys.stderr)
 
 
-def _write_atomic(path: Path, text: str) -> None:
-    """Write via temp file + os.replace so readers never see a partial file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
-
-
 def _stage(path: Path, writer) -> Path:
     """Write content to ``path``'s temp sibling and return the temp path."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -283,7 +278,7 @@ def _write_confirmation(day: str) -> None:
         "no_trades": True,
         "note": f"用户确认：{day} 今日无交易动作",
     }
-    _write_atomic(CONFIRM, json.dumps(confirmations, ensure_ascii=False, indent=2))
+    write_json_atomic(CONFIRM, confirmations)  # v0.627 写 JSON 唯一写法
 
 
 def _load_existing():
@@ -416,9 +411,7 @@ def main(argv=None) -> dict:
         "no_trades_confirmed": bool(a.confirm_no_trades),
         "transaction_ids": new["transaction_id"].tolist(),
     }
-    AUDIT.parent.mkdir(parents=True, exist_ok=True)
-    with AUDIT.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(audit, ensure_ascii=False) + "\n")
+    append_jsonl(AUDIT, [audit])  # v0.627 JSONL 唯一写法
     print(json.dumps(audit, ensure_ascii=False, indent=2))
     return audit
 

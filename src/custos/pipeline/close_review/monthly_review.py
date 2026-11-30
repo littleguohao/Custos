@@ -60,6 +60,8 @@ from custos.pipeline.close_review.weekly_review import (
     sse_daily_map,
 )
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
 # 月报 JSON 落点（v0.179 起）：.md 人读报告留 artifacts/reports/monthly/（仍随 --base
 # 改道），.json 机器接口归 data/review/monthly/ 与报告分层（同 weekly_review 的
@@ -218,7 +220,7 @@ def _month_environment(
     base: Path, trading_days: list[str], unavailable: list[str]
 ) -> dict:
     """板块 1：市场环境（0AMV regime 分布）。"""
-    amv_path = base / "data" / "market" / "0amv_observations.jsonl"
+    amv_path = amv_ledger_file(base / "data" / "market")
     regimes = load_amv_regimes(amv_path)
     if regimes is None:
         unavailable.append(f"0AMV 历史缺失：{amv_path}")
@@ -308,7 +310,7 @@ def _month_discipline(
 def _month_concentration(base: Path, rng: dict, unavailable: list[str]) -> dict | None:
     """期末组合集中度（成本口径；current_positions 是当前快照，
     只有复盘「刚结束的当月」时它才约等于期末持仓——更早月份标 unavailable）。"""
-    pos_path = base / "data" / "trades" / "current_positions.json"
+    pos_path = positions_file(base / "data" / "trades")
     if rng["label"] != month_range(None)["label"]:
         unavailable.append(
             "组合集中度：current_positions 是当前快照，仅复盘上个月时可用"

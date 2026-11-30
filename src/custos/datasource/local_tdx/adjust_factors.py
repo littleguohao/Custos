@@ -42,6 +42,7 @@ import pandas as pd
 from custos.core.code_utils import market_of  # noqa: E402
 from custos.core.paths import cn_now, MARKET_DIR  # noqa: E402
 from custos.core.paths import read_json_strict, write_json_atomic  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.code_utils import finite  # noqa: E402  v0.627 单一定义
 
 CACHE_DIR = MARKET_DIR / "xdxr"
 
@@ -219,12 +220,9 @@ def normalize_xdxr(df: Any) -> list[dict[str, Any]]:
             continue
 
         def _f(k: str) -> float:
-            v: Any = r.get(k)
-            try:
-                x = float(v)
-            except (TypeError, ValueError):
-                return 0.0
-            return 0.0 if x != x else x  # NaN → 0
+            return finite(
+                r.get(k), 0.0
+            )  # v0.627 有限数值唯一实现（失败 / NaN / ±inf ⇒ 0）
 
         ev: dict[str, Any] = {
             "date": date,
@@ -271,12 +269,9 @@ def normalize_shares(df: Any) -> list[dict[str, Any]]:
             continue
 
         def _f(k: str) -> float:
-            v: Any = r.get(k)
-            try:
-                x = float(v)
-            except (TypeError, ValueError):
-                return 0.0
-            return 0.0 if x != x else x  # NaN → 0
+            return finite(
+                r.get(k), 0.0
+            )  # v0.627 有限数值唯一实现（失败 / NaN / ±inf ⇒ 0）
 
         total = _f("houzongguben") * 10000.0  # 万股 → 股
         flt = _f("panhouliutong") * 10000.0

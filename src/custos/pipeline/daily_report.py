@@ -30,6 +30,7 @@ from custos.datasource.news.premarket_intel_schema import (  # noqa: E402
     load_premarket_intelligence,
     premarket_intelligence_path,
 )
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
 PLAN = PLANS
 # 前日 final_review.json 的新落点（v0.179 起 data/review/，与报告分层）——模块常量，
@@ -184,7 +185,7 @@ def _gather_inputs(day: str, cal_day: str) -> dict[str, Any]:
     audit_inputs = [
         DATA / "decisions" / f"{day}_chief_decision.json",
         DATA / "market" / f"{cal_day}_market_timing_input.json",
-        DATA / "trades" / "current_positions.json",
+        positions_file(DATA / "trades"),
         intel_path
         or (DATA / "news" / "premarket" / f"{cal_day}_premarket_intelligence.json"),
         cls_priority_path,
@@ -192,8 +193,8 @@ def _gather_inputs(day: str, cal_day: str) -> dict[str, Any]:
     return {
         "chief": chief,
         "market": market,
-        "positions": load(DATA / "trades" / "current_positions.json", []),
-        "positions_available": (DATA / "trades" / "current_positions.json").exists(),
+        "positions": load(positions_file(DATA / "trades"), []),
+        "positions_available": (positions_file(DATA / "trades")).exists(),
         "prior": prior,
         "intel_path": intel_path,
         "intel_check": intel_check,

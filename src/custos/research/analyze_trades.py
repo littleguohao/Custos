@@ -30,13 +30,14 @@ if hasattr(sys.stderr, "reconfigure"):
 
 
 from custos.core.paths import ARTIFACT_LOGS, TRADES_DIR
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 # 一次性研究产物，归 logs 而非报告链路
 OUTPUT_DIR = ARTIFACT_LOGS / "trade_review"
 
 LEDGER_CSV = TRADES_DIR / "master_trade_ledger.csv"
 CLOSED_JSON = TRADES_DIR / "closed_positions.json"
-POSITIONS_JSON = TRADES_DIR / "current_positions.json"
+POSITIONS_JSON = POSITIONS_FILE
 
 # JSON 文件中字段名的中文映射（原始 JSON 可能存在 GBK 乱码）
 # 通过 CSV 的列名作为权威来源，JSON 用位置索引解析

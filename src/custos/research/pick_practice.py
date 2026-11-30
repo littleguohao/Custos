@@ -36,6 +36,8 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from custos.core.paths import PICK_PRACTICE_LEDGER, cn_now
+from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
+from custos.core.paths import backup_ledger_daily  # noqa: E402  v0.627 单一定义
 
 #: B1 现行出场参数（与 plan_rules_replay.LIVE_PARAMS 同口径；止损在本工具里锚定开盘价）
 LIVE_STOP_PCT = 10.0
@@ -88,16 +90,11 @@ def append_picks(
     new = [c for c in dict.fromkeys(codes) if (day, c) not in have]
     if not new:
         return []
-    if p.is_file():
-        bak = p.with_name(f"{p.name}.bak_{cn_now().strftime('%Y%m%d')}")
-        if not bak.exists():
-            bak.write_bytes(p.read_bytes())
-    p.parent.mkdir(parents=True, exist_ok=True)
+    backup_ledger_daily(p, "选股练习台账")  # v0.627 唯一实现
     stamp = cn_now().isoformat(timespec="seconds")
-    with p.open("a", encoding="utf-8", newline="\n") as fh:
-        for c in new:
-            rec = {"date": day, "code": c, "note": note, "recorded_at": stamp}
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    append_jsonl(  # v0.627 JSONL 唯一写法
+        p, [{"date": day, "code": c, "note": note, "recorded_at": stamp} for c in new]
+    )
     return new
 
 

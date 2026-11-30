@@ -19,13 +19,13 @@ import time
 from pathlib import Path
 
 
-from custos.core.paths import TRADES_DIR  # noqa: E402
 from custos.core.code_utils import norm_code, is_a_share_position  # noqa: E402
 
 
 from custos.datasource.local_tdx import local_tdx_data as ltd  # type: ignore  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # type: ignore  # noqa: E402
 from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 # 指数：上证 / 深成指 / 创业板指 / 科创50 / 科创综指 / 北证50
 INDEX_CODES = [
@@ -40,7 +40,7 @@ INDEX_CODES = [
 # 880 系列：全市场成交额 / 涨家数 / 涨跌停 / 细分指数
 BREADTH_880_CODES = ["880001.SH", "880005.SH", "880006.SH", "880390.SH", "880863.SH"]
 
-POSITIONS_PATH = TRADES_DIR / "current_positions.json"
+POSITIONS_PATH = POSITIONS_FILE
 
 # tqcenter 建议单次 refresh_kline 不要塞太多标的（会堵塞），分批调用
 VERIFY_CODE = "999999.SH"

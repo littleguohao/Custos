@@ -66,6 +66,7 @@ from custos.datasource.eastmoney_pagination import (  # noqa: E402
 )
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 
 API = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -89,7 +90,7 @@ _brief = brief
 
 
 def _f(v):
-    return None if v is None else float(v)
+    return fnum(v)  # v0.627 可空有限数值唯一实现（无法解析 / NaN ⇒ None）
 
 
 def _page_params(trade_date: str, page: int, page_size: int) -> dict[str, Any]:

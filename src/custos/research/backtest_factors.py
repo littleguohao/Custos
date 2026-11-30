@@ -4565,40 +4565,31 @@ def _amv_ledger_records(
     （带行号和原因），其余行照常；此前整个循环包在一个 try 里，一行坏 ⇒
     返回 [] ⇒ load_amv_regime 静默回落停更的 vdat 兜底，所有回测 regime 无声漂移。"""
     if ledger_path is None:
-        from custos.core.paths import MARKET_DIR  # noqa: PLC0415
+        from custos.core.paths import amv_ledger_file  # noqa: PLC0415
 
-        ledger_path = MARKET_DIR / "0amv_observations.jsonl"
+        ledger_path = amv_ledger_file()
     if not ledger_path.is_file():
         return []
     try:
         lines = ledger_path.read_text(encoding="utf-8").splitlines()
     except Exception:  # noqa: BLE001
         return []  # 只有文件整体不可读才走兜底
-    latest: dict[str, tuple[str, float]] = {}
-    for lineno, line in enumerate(lines, start=1):
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            r = json.loads(line)
-            d = str(r.get("date") or "")
-            pct = r.get("amv_change_pct")
-            if (
-                r.get("quality") == "confirmed"
-                and not r.get("superseded")  # v0.153：被纠错作废的记录不读
-                and pct is not None
-                and len(d) == 10
-                and d >= since
-                and (after_date is None or d > after_date)
-            ):
-                if d not in latest or str(r.get("recorded_at", "")) >= latest[d][0]:
-                    latest[d] = (str(r.get("recorded_at", "")), float(pct))
-        except Exception as exc:  # noqa: BLE001
-            print(
-                f"[WARN] 0AMV 台账 {ledger_path} 第 {lineno} 行损坏已跳过：{exc}",
-                file=sys.stderr,
-            )
-    return [{"date": d, "change_pct": pct} for d, (_, pct) in sorted(latest.items())]
+    from custos.pipeline.market_timing.amv_context import (  # noqa: PLC0415
+        ledger_confirmed,
+    )
+
+    def _warn(lineno: int, exc: Exception) -> None:
+        print(
+            f"[WARN] 0AMV 台账 {ledger_path} 第 {lineno} 行损坏已跳过：{exc}",
+            file=sys.stderr,
+        )
+
+    # v0.627：confirmed / 非 superseded / 同日取 recorded_at 最晚 —— 与 live 同一份实现
+    return [
+        {"date": r["date"], "change_pct": r["chg"]}
+        for r in ledger_confirmed(lines, on_bad=_warn)
+        if r["date"] >= since and (after_date is None or r["date"] > after_date)
+    ]
 
 
 def load_amv_regime(

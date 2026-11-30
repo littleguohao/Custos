@@ -13,13 +13,15 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from custos.core.paths import BASE, CN_TZ, DATA, KIMI_WORK_CACHE, cn_now
+from custos.core.paths import BASE, CN_TZ, KIMI_WORK_CACHE, cn_now
 from custos.core.runtime_guards import previous_confirmed_trading_day
 from custos.datasource.kimiwork_data import KimiWorkDataError, call_api, csv_table
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import write_json_atomic  # noqa: E402  v0.627 单一定义
 
 CST = CN_TZ  # v0.624 时区唯一定义在 core/paths（原固定 +08:00 偏移，ISO 输出相同）
-POSITIONS = DATA / "trades" / "current_positions.json"
+POSITIONS = POSITIONS_FILE
 CONTENT_LIMIT = 2000
 
 
@@ -176,12 +178,7 @@ def collect(
     document["remaining_skipped"] = sum(
         item["status"] == "skipped" for item in document["holdings"]
     )
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_suffix(output.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    temporary.replace(output)
+    write_json_atomic(output, document)  # v0.627 写 JSON 唯一写法
     return {
         "date": day,
         "status": document["status"],

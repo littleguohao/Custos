@@ -27,7 +27,7 @@ from pathlib import Path
 import pandas as pd
 
 
-from custos.core.paths import HOLDINGS_DIR, TRADES_DIR  # noqa: E402
+from custos.core.paths import HOLDINGS_DIR  # noqa: E402
 from custos.core.code_utils import code6_of, market_of, suffix  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx.tq_sector import TQSectorSession  # noqa: E402
@@ -42,9 +42,10 @@ from custos.datasource.local_tdx.tdx_block_files import (  # noqa: E402
 )
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 OUT_DIR = HOLDINGS_DIR
-DEFAULT_POSITIONS = TRADES_DIR / "current_positions.json"
+DEFAULT_POSITIONS = POSITIONS_FILE
 
 LOCAL_SOURCE = "local_block"
 NOT_COVERED_DIMS = ["概念", "风格", "指数", "地区"]

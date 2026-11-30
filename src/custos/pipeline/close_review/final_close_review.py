@@ -49,6 +49,7 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  L3 同层�
 )
 from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
 REV = REVIEWS / "daily"
 # 盘后复盘 JSON 落点（v0.179 起）：.md 人读报告留 REV 下（文件名带 1700 时点标记），
@@ -998,7 +999,7 @@ def main():
     chief, market, gate, tech, sectors, quote_snapshot, news, execution, enrichment = (
         _load_inputs(paths)
     )
-    positions = load(DATA / "trades" / "current_positions.json", [])
+    positions = load(positions_file(DATA / "trades"), [])
     trades = load(DATA / "trades" / "trades_stock.json", [])
     today = [x for x in trades if str(x.get("成交日期", "")).startswith(day)]
     amv = market.get("amv_0", {})
@@ -1072,7 +1073,7 @@ def main():
         "close_review",
         [
             *paths.values(),
-            DATA / "trades" / "current_positions.json",
+            positions_file(DATA / "trades"),
             DATA / "trades" / "trades_stock.json",
             mfe_path,
             ff_path,

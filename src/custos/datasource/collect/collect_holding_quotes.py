@@ -37,7 +37,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 from custos.core.net_retry import call_with_reconnect  # noqa: E402
-from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR, TRADES_DIR  # noqa: E402
+from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR  # noqa: E402
 from custos.core.indicators import pct_change
 from custos.core.code_utils import norm_code, fnum as _fnum  # noqa: E402
 from custos.core.code_utils import code6_of, market_of, is_a_share_position  # noqa: E402
@@ -50,6 +50,7 @@ from mootdx.quotes import Quotes  # noqa: E402
 from mootdx.consts import MARKET_SH, MARKET_SZ  # noqa: E402
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
 
 _reader = None  # lazy init: local .day access only when actually needed
 _client = None  # lazy init: only connect when online access is actually needed
@@ -580,7 +581,7 @@ def main(argv=None) -> int:
     target = args.date
 
     # Load positions
-    raw = read_json_strict(TRADES_DIR / "current_positions.json")
+    raw = read_json_strict(POSITIONS_FILE)
     holdings = raw if isinstance(raw, list) else raw.get("holdings", [])
 
     holding_quotes = []

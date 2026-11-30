@@ -66,6 +66,16 @@ REGISTRY = {
     "写 JSON（allow_nan=False）": ("core/paths.py", "write_json"),
     "原子写 JSON": ("core/paths.py", "write_json_atomic"),
     "表格 NaN ⇒ null": ("core/paths.py", "json_nan_to_none"),
+    # v0.627（owner 2026-11-30「可统一的全部统一」）
+    "追加 JSONL": ("core/paths.py", "append_jsonl"),
+    "整份重写 JSONL": ("core/paths.py", "write_jsonl_atomic"),
+    "持仓快照路径": ("core/paths.py", "positions_file"),
+    "0AMV 台账路径": ("core/paths.py", "amv_ledger_file"),
+    "交易日历缓存路径": ("core/paths.py", "calendar_cache_file"),
+    "0AMV 台账 confirmed 读取": (
+        "pipeline/market_timing/amv_context.py",
+        "ledger_confirmed",
+    ),
     "北京时间当前时刻": ("core/paths.py", "cn_now"),
     "stage 输出末行": ("core/pipeline_kit.py", "last_line"),
     "跑 stage 并记计时日志": ("core/pipeline_kit.py", "run_and_log"),
@@ -141,6 +151,7 @@ ALLOWED = {
         "_sector_name_map",
     ): "委托 tq_sector.load_sector_names_or_empty（测试 patch 点）",
     ("datasource/tzzb_trades.py", "_number"): "账本字段取值，委托 finite_number",
+    ("core/paths.py", "_jsonl_line"): "append_jsonl / write_jsonl_atomic 共用的单行序列化（allow_nan=False）",
     ("datasource/tzzb_account.py", "_number"): "账本项目取值，委托 finite_number",
     (
         "pipeline/close_review/weekly_review.py",
@@ -686,3 +697,141 @@ def test_json_read_write_semantics_v0625(tmp_path):
     assert read_json_strict(tmp_path / "t.json") == {"x": None, "y": [None, 1.5]}
     write_json_atomic(tmp_path / "c.json", {"k": "中"}, indent=None)
     assert (tmp_path / "c.json").read_text(encoding="utf-8") == '{"k": "中"}'
+
+
+_WRITE_ATTRS = {"write", "write_text", "write_bytes", "writelines"}
+
+
+def _dumps_to_file_sites():
+    """v0.627：v0.625 的钉测只认 ``write_text(json.dumps(...))``，漏了「dumps 结果拼 \\n」「交给自写 writer」
+    「encode 后 write_bytes」「append 进行列表再写」等写法。这里按「dumps 的结果最终进了文件」判。"""
+    out = []
+    for p in _files():
+        rel = _rel(p)
+        if rel in ("core/paths.py", "core/code_freeze.py"):
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+        for n in ast.walk(tree):
+            if not (
+                isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "dumps"
+                and isinstance(n.func.value, ast.Name)
+                and n.func.value.id in ("json", "_json")
+            ):
+                continue
+            up, stmt = parent.get(n), n
+            while stmt in parent and not isinstance(stmt, ast.stmt):
+                stmt = parent[stmt]
+            func = stmt
+            while func in parent and not isinstance(
+                func, (ast.FunctionDef, ast.AsyncFunctionDef)
+            ):
+                func = parent[func]
+            calls = {
+                getattr(c.func, "attr", getattr(c.func, "id", ""))
+                for c in ast.walk(stmt)
+                if isinstance(c, ast.Call)
+            }
+            reason = None
+            if calls & (_WRITE_ATTRS | {"_write_atomic"}):
+                reason = "同一语句写文件"
+            elif isinstance(up, ast.BinOp) and isinstance(up.op, ast.Add):
+                reason = "拼接换行（JSONL 行）"
+            elif isinstance(up, ast.Call) and getattr(up.func, "attr", "") == "append":
+                reason = "进行列表"
+            elif (
+                isinstance(up, ast.Attribute)
+                and up.attr == "encode"
+                and isinstance(stmt, ast.Assign)
+            ):
+                names = {t.id for t in stmt.targets if isinstance(t, ast.Name)}
+                for c in ast.walk(func):
+                    if (
+                        isinstance(c, ast.Call)
+                        and getattr(c.func, "attr", "") == "write_bytes"
+                        and any(
+                            isinstance(a, ast.Name) and a.id in names for a in c.args
+                        )
+                    ):
+                        reason = "encode 后 write_bytes"
+            if reason:
+                out.append(f"{rel}:{n.lineno} {reason}")
+    return out
+
+
+def test_json_dumps_never_hand_written_to_file_v0627():
+    """JSON / JSONL 落盘只走 write_json / write_json_atomic / append_jsonl / write_jsonl_atomic（都 allow_nan=False）。"""
+    bad = _dumps_to_file_sites()
+    assert not bad, "JSON 落盘请走 core/paths 的统一函数：\n  " + "\n  ".join(bad)
+
+
+def test_no_hand_opened_append_v0627():
+    """追加写只有 ``paths.append_jsonl`` 一处 ``open("a")``（行尾统一 \\n、整批序列化后再写）。"""
+    bad = []
+    for p in _files():
+        rel = _rel(p)
+        if rel == "core/paths.py":
+            continue
+        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            if (
+                isinstance(n, ast.Call)
+                and getattr(n.func, "attr", getattr(n.func, "id", "")) == "open"
+                and any(
+                    isinstance(a, ast.Constant) and a.value in ("a", "ab", "a+")
+                    for a in n.args
+                )
+            ):
+                bad.append(f"{rel}:{n.lineno}")
+    assert not bad, "追加写请走 paths.append_jsonl：\n  " + "\n  ".join(bad)
+
+
+_DATA_FILENAMES = {
+    "current_positions.json",
+    "0amv_observations.jsonl",
+    "CN_TRADING_CALENDAR.json",
+    "CN_TRADING_CALENDAR_CACHE.json",
+}
+
+
+def test_data_filenames_defined_once_v0627():
+    """持仓快照 / 0AMV 台账 / 交易日历这几个文件名只在 paths 里拼路径（研究侧也算）。"""
+    roots = list(PROD) + [ROOT / "research"]
+    bad = []
+    for r in roots:
+        for p in r.rglob("*.py"):
+            if "__pycache__" in p.parts or _rel(p) == "core/paths.py":
+                continue
+            for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
+                    for side in (n.left, n.right):
+                        if (
+                            isinstance(side, ast.Constant)
+                            and side.value in _DATA_FILENAMES
+                        ):
+                            bad.append(f"{_rel(p)}:{n.lineno} {side.value}")
+    assert not bad, (
+        "请用 paths.positions_file / amv_ledger_file / calendar_cache_file / CALENDAR_FILE：\n  "
+        + "\n  ".join(bad)
+    )
+
+
+def test_jsonl_writers_semantics_v0627(tmp_path):
+    import pytest
+
+    from custos.core.paths import append_jsonl, iter_jsonl, write_jsonl_atomic
+
+    f = tmp_path / "x.jsonl"
+    append_jsonl(f, [{"a": 1}, {"b": "中\u2028"}])
+    append_jsonl(f, [])
+    assert f.read_bytes().count(b"\n") == 2 and b"\r" not in f.read_bytes()
+    with pytest.raises(ValueError):
+        append_jsonl(f, [{"ok": 1}, {"bad": float("nan")}])
+    assert list(iter_jsonl(f)) == [
+        {"a": 1},
+        {"b": "中\u2028"},
+    ]  # 有一条写不出 ⇒ 整批不写
+    write_jsonl_atomic(f, [{"k": 1, "v": [1, 2]}], compact=True)
+    assert f.read_text(encoding="utf-8") == '{"k":1,"v":[1,2]}\n'
+    assert not (tmp_path / "x.jsonl.tmp").exists()

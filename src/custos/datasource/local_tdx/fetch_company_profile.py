@@ -29,7 +29,6 @@ BUSINESS_SCOPE），按行业地位关键词（唯一/龙头/最大/第一/领�
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import time
 from pathlib import Path
@@ -39,6 +38,7 @@ import requests
 
 from custos.core.code_utils import market_of  # noqa: E402
 from custos.core.paths import DATA, cn_today, iter_jsonl  # noqa: E402
+from custos.core.paths import write_jsonl_atomic  # noqa: E402  v0.627 单一定义
 
 API = "https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -145,15 +145,7 @@ def load_ledger(path: Optional[Path] = None) -> dict[str, dict]:
 def _write_ledger(records: dict[str, dict], path: Optional[Path] = None) -> None:
     """全量原子落盘（tmp + replace）——中断不留半截 JSONL。"""
     p = path or LEDGER
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".jsonl.tmp")
-    with tmp.open("w", encoding="utf-8") as f:
-        for code in sorted(records):
-            f.write(
-                json.dumps(records[code], ensure_ascii=False, separators=(",", ":"))
-                + "\n"
-            )
-    tmp.replace(p)
+    write_jsonl_atomic(p, (records[c] for c in sorted(records)), compact=True)  # v0.627
 
 
 def main(argv: Optional[list] = None) -> int:

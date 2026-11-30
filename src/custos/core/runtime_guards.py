@@ -8,13 +8,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from custos.core.code_utils import bare_code
-from custos.core.paths import CN_TZ, CONTRACTS_DIR, cn_now, DATA
+from custos.core.paths import CN_TZ, cn_now, DATA
 from custos.core.paths import read_json as load_json
 from custos.core.contracts import require
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import CALENDAR_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import calendar_cache_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 
-CALENDAR_CONFIG = CONTRACTS_DIR / "CN_TRADING_CALENDAR.json"
-CALENDAR_CACHE = DATA / "market" / "CN_TRADING_CALENDAR_CACHE.json"
+CALENDAR_CONFIG = CALENDAR_FILE
+CALENDAR_CACHE = calendar_cache_file(DATA / "market")
 
 
 _CALENDAR_JSON_CACHE: dict[tuple, Any] = {}
@@ -667,7 +670,7 @@ def _position_gate(
 def write_runtime_gate(day: str, expected_day: str | None = None) -> dict[str, Any]:
     market_path = DATA / "market" / f"{day}_market_timing_input.json"
     market = load_json(market_path, {})
-    positions = load_json(DATA / "trades" / "current_positions.json", [])
+    positions = load_json(positions_file(DATA / "trades"), [])
     freshness = position_freshness_with_confirmation(day)
     market_quality = market_quality_gate(market, day, expected_day=expected_day)
     quote_path, quote_snapshot, quotes_current, unverified = _quote_gate_inputs(

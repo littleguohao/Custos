@@ -637,6 +637,8 @@
 | 2026-11-30 | v0.625 | JSON 写入统一：41 处手写落盘 + 4 处 tmp 换名改调 write_json / write_json_atomic（allow_nan=False，NaN 当场报错）。表格来源记录（current_positions、closed_positions、持仓快照归档、持仓板块映射、选股充实）的 NaN 写成 null，持仓技术汇总读入旧文件时同样清洗。本地 1,996 个持仓技术分析样本无 NaN。钉测：paths 之外手写读写 JSON 为 0（code_freeze 自举除外） | owner 2026-11-30 | — |
 | 2026-11-30 | v0.626 | 删无用代码（owner 2026-11-30）：全仓无引用的 21 个符号及级联（如 RESONANCE_MATRIX、fetch_yahoo、候选表旧行组装函数）；只剩测试调用的旧接口 apply_positions（持仓只走 main 两阶段提交）、status_from_score、sstar_level、read_vipdoc_raw、local_tdx_data 五个、latest_amv、market_cap、total_shares_at、resolve_name_map、dongcai_a50_daily；wechat_summary.py；未启用的 RSSHub 路由候选表。配套测试删除或改走现行入口 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.626 | 技术信号旧版本删除：一波流 v3、非一波流 v2、五日战法 v2 的实现与参数、calib 模块 b1_structure_v2 / v3，候选表去掉「一波流（提醒，v3 旧口径）」；b1_structure v11（detect 少 one_wave_v3，其余判定不变）。enrich_candidates 删 17 个只给测试转手的导入和已停用的板块相位传参；sector_phase 登记改 debug / none（v0.529 起 live 不再加载） | owner 2026-11-30 | — |
+| 2026-11-30 | v0.627 | 统一（owner 2026-11-30「可统一的全部统一」）：JSONL 写入收成 paths.append_jsonl / write_jsonl_atomic（0AMV 台账追加与纠错重写、影子台账、成交审计、指南针同步、公司概况、研究三本台账；allow_nan=False，行尾统一 \n，此前两处在 Windows 落 \r\n）。v0.625 漏网的 4 处 JSON 落盘（无交易确认、交易日历缓存、Wind 公告、RSS 原始响应）改调 write_json(_atomic) | owner 2026-11-30 | — |
+| 2026-11-30 | v0.627 | 持仓快照 / 0AMV 台账 / 交易日历路径只在 paths 定义（positions_file / amv_ledger_file / calendar_cache_file，24 处改调）；研究读 0AMV 台账委托 amv_context.ledger_confirmed（产物逐位不变）；fmt / 影子台账 / MFE 的可空数值改调 fnum（NaN、±inf 归 None），市值 _f 改 fnum、权息 _f 改 finite。钉测：dumps 结果进文件、手写 open("a")、三个文件名拼路径，paths 之外为 0 | owner 2026-11-30 | — |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

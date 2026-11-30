@@ -597,15 +597,15 @@ def main():
                     end=int(now.timestamp()),
                     max_pages=20,
                 )
-                raw = json.dumps(entries, ensure_ascii=False).encode("utf-8")
+                raw_path = day / f"{src['id']}.json"
+                write_json(raw_path, entries, indent=None)  # v0.627 写 JSON 唯一写法
                 row.update(
                     http_status=200,
                     final_url=src["url"],
                     content_type="application/json",
-                    bytes=len(raw),
+                    bytes=raw_path.stat().st_size,
                     window_start=start_ts,
                 )
-                (day / f"{src['id']}.json").write_bytes(raw)
                 items = parse_cls_telegraphs(entries, src, fetched, verified)
                 normalized.extend(items)
                 row.update(status="ok", items=len(items))
@@ -622,14 +622,14 @@ def main():
                         "走环境变量或 ~/.openclaw-tdxclaw/secrets/jin10_mcp_token）"
                     )
                 entries = fetch_jin10_flash(src["url"], token, ctx, a.timeout)
-                raw = json.dumps(entries, ensure_ascii=False).encode("utf-8")
+                raw_path = day / f"{src['id']}.json"
+                write_json(raw_path, entries, indent=None)  # v0.627 写 JSON 唯一写法
                 row.update(
                     http_status=200,
                     final_url=src["url"],
                     content_type="application/json",
-                    bytes=len(raw),
+                    bytes=raw_path.stat().st_size,
                 )
-                (day / f"{src['id']}.json").write_bytes(raw)
                 items = parse_jin10_flash(entries, src, fetched, verified)[
                     : a.limit_per_feed
                 ]
