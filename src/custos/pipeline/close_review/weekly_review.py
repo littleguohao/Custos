@@ -68,6 +68,7 @@ from pathlib import Path
 
 
 from custos.core.paths import (  # noqa: E402
+    iter_jsonl,
     read_json_or,
     BASE,
     CALENDAR_RELPATH,
@@ -311,16 +312,9 @@ def load_amv_regimes(path: Path) -> dict[str, dict] | None:
     if not path.exists():
         return None
     regimes: dict[str, dict] = {}
+    bad: list[str] = []
     skipped = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            rec = json.loads(line)
-        except json.JSONDecodeError:
-            skipped += 1
-            continue
+    for rec in iter_jsonl(path, on_bad=bad.append):  # v0.624 JSONL 唯一写法
         if not isinstance(rec, dict):
             skipped += 1
             continue
@@ -337,6 +331,7 @@ def load_amv_regimes(path: Path) -> dict[str, dict] | None:
             "多头" if pct > AMV_BULL_PCT else ("空头" if pct < AMV_BEAR_PCT else "震荡")
         )
         regimes[day] = {"amv_change_pct": pct, "regime": regime}
+    skipped += len(bad)
     if skipped:
         print(
             f"[WARN] 0AMV 历史跳过 {skipped} 条无法解析的记录: {path}", file=sys.stderr

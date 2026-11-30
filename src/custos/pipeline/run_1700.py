@@ -31,9 +31,11 @@ from custos.core.paths import (
 from custos.core.paths import REVIEWS as _REVIEWS_ROOT
 from custos.core.paths import daily_report_dir
 from custos.core.pipeline_kit import (
+    last_line,
     log_stage,
     md_to_digest,
     now_iso,
+    run_and_log,
     write_run_log,
     run_stage_quiet as _stage,
     calendar_gate,
@@ -77,10 +79,7 @@ def _no_trades_flag(target: str) -> list[str]:
     return []
 
 
-def _last_line(text: str) -> str:
-    """取 stage 输出的最后一行非空文本(脚本摘要行)。"""
-    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
-    return lines[-1] if lines else ""
+_last_line = last_line  # v0.624 唯一实现在 pipeline_kit
 
 
 def _reconcile_note(target: str) -> str:
@@ -101,13 +100,9 @@ def _reconcile_note(target: str) -> str:
 def _run_stage(
     stages_log: list[dict], cmd: list[str], name: str, note: str = ""
 ) -> dict:
-    s_started = _now_iso()
-    s_t0 = time.time()
-    r = _stage(cmd, name)
-    stages_log.append(
-        _log_stage(name, r, s_started, _now_iso(), time.time() - s_t0, note=note)
-    )
-    return r
+    return run_and_log(
+        stages_log, cmd, name, note, runner=_stage
+    )  # v0.624 唯一实现在 pipeline_kit
 
 
 def _collect_market_data(target: str, stages_log: list[dict]) -> None:

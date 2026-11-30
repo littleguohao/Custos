@@ -43,6 +43,7 @@ FACTOR: dict[str, Any] = {
 # 与同目录（因子层惯例：同目录扁平 import 的路径由消费方设置，见 factors/__init__.py）。
 
 
+from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays  # noqa: E402
 from custos.core.b1_thresholds import (  # noqa: E402  反转K / J 阈值唯一来源（live 同口径，round-2；v0.620 J<13、振幅 ≤7 不再写死）
     J_LOW_THRESHOLD,
     REVERSAL_AMPLITUDE_PCT,
@@ -123,12 +124,9 @@ SSTAR_MID = 40.0
 
 
 def _arrays(df: pd.DataFrame):
-    close = df["close"].astype(float).to_numpy()
-    high = df["high"].astype(float).to_numpy()
-    low = df["low"].astype(float).to_numpy()
-    vol = df["volume"].astype(float).to_numpy()
-    open_ = df["open"].astype(float).to_numpy()
-    return close, high, low, vol, open_
+    """(close, high, low, vol, open)；前四列走 ``_util.ohlcv_arrays``（v0.624 唯一写法）。"""
+    close, high, low, vol = _ohlcv_arrays(df)
+    return close, high, low, vol, df["open"].astype(float).to_numpy()
 
 
 # ---------- 7 个分项检测器（每项含 points 与实际值，绝不 raise）----------

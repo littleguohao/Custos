@@ -40,7 +40,6 @@ from __future__ import annotations
 from typing import Any
 
 import argparse
-import json
 import statistics
 import sys
 import time
@@ -50,8 +49,9 @@ from pathlib import Path
 import requests
 
 
-from custos.core.paths import cn_today, DATA, merge_write_jsonl  # noqa: E402
+from custos.core.paths import cn_today, DATA, iter_jsonl, merge_write_jsonl  # noqa: E402
 from custos.datasource.eastmoney_pagination import (  # noqa: E402
+    PAGE_SLEEP,
     FetchIncomplete,
     as_int,
     brief,
@@ -83,7 +83,6 @@ VALUE_FIELDS = {
 _REFUSED_FIELDS = ("YSTZ", "SJLTZ", "YSHZ", "SJLHZ")
 A_SHARE_TYPES = {"A股"}
 
-PAGE_SLEEP = 0.35  # 翻页间隔（秒）：东财 datacenter 无官方配额，连打会被静默限流
 
 # 保留原私有名称作为兼容通道；分页协议本体只有 eastmoney_pagination 一份。
 _as_int = as_int
@@ -285,15 +284,7 @@ def merge_write(records: list[dict], path: str | Path = LEDGER) -> dict:
 
 def load_ledger(path: str | Path = LEDGER) -> list[dict]:
     path = Path(path)
-    if not path.exists():
-        return []
-    out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue
+    out = list(iter_jsonl(path))  # v0.624 JSONL 唯一写法
     # 快照污染兜底（TODO #116 review #2）：PIT 的禁带比 K 线多一段
     # （增量只从 2020-01-01 起）；快照里出现禁带 notice_date ⇒ 快照被污染，当场炸。
     from custos.core import paths as _paths  # noqa: PLC0415

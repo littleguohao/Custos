@@ -792,7 +792,7 @@
     },
     "s_shape": {
       "version": 3,
-      "source_digest": "24bbac450b53a5ab7f78",
+      "source_digest": "9d1a0a6620d2b48eb578",
       "history": [
         {
           "version": 1,
@@ -838,6 +838,11 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "OHLCV 数组 / JSONL 读取改调唯一写法（对拍逐位一致）"
         }
       ]
     },

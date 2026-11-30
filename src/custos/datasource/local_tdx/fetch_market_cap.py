@@ -55,8 +55,9 @@ from pathlib import Path
 import requests
 
 
-from custos.core.paths import cn_today, DATA, merge_write_jsonl  # noqa: E402
+from custos.core.paths import cn_today, DATA, iter_jsonl, merge_write_jsonl  # noqa: E402
 from custos.datasource.eastmoney_pagination import (  # noqa: E402
+    PAGE_SLEEP,
     FetchIncomplete,
     as_int,
     brief,
@@ -78,8 +79,6 @@ SAMPLES = OUT_DIR / "share_change_samples.json"
 # 月采样首点已对齐到本日(见 sample_dates),否则 2018-01-02~27 会"护栏放行但 shares 全空"。
 MV_START = "2018-01-02"
 
-
-PAGE_SLEEP = 0.35  # 翻页间隔（秒）：东财 datacenter 无官方配额，连打会被静默限流
 
 # 保留原私有名称作为兼容通道；分页协议本体只有 eastmoney_pagination 一份。
 _as_int = as_int
@@ -460,15 +459,7 @@ def merge_write(events: list[dict], path: str | Path = LEDGER) -> dict:
 
 def load_events(path: str | Path = LEDGER) -> list[dict]:
     path = Path(path)
-    if not path.exists():
-        return []
-    out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            try:
-                out.append(json.loads(line))
-            except ValueError:
-                continue
+    out = list(iter_jsonl(path))  # v0.624 JSONL 唯一写法
     return out
 
 

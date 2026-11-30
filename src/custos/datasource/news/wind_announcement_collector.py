@@ -9,15 +9,15 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from custos.core.paths import BASE, DATA, KIMI_WORK_CACHE, cn_now
+from custos.core.paths import BASE, CN_TZ, DATA, KIMI_WORK_CACHE, cn_now
 from custos.core.runtime_guards import previous_confirmed_trading_day
 from custos.datasource.kimiwork_data import KimiWorkDataError, call_api, csv_table
 
-CST = timezone(timedelta(hours=8))
+CST = CN_TZ  # v0.624 时区唯一定义在 core/paths（原固定 +08:00 偏移，ISO 输出相同）
 POSITIONS = DATA / "trades" / "current_positions.json"
 CONTENT_LIMIT = 2000
 

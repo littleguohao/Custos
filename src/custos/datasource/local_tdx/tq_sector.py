@@ -25,7 +25,6 @@ import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -34,7 +33,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 from custos.core.code_utils import bare_code  # noqa: E402
-from custos.core.paths import SECTORS_DIR, TDX_PYPLUGINS, TDX_ROOT  # noqa: E402
+from custos.core.paths import SECTORS_DIR, TDX_PYPLUGINS, TDX_ROOT, cn_now  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 
 SOURCE = "tq_tqcenter"
@@ -145,6 +144,16 @@ def load_sector_names(path: Optional[Path] = None) -> dict:
         if names:
             return names
     return {}
+
+
+def load_sector_names_or_empty(warn: str = "") -> dict:
+    """板块名称表（tdxzs.cfg）；不可用返回 ``{}``，``warn`` 非空时打一行 WARN（v0.624 从 sector_daily_rank / final_close_review 两份收来）。"""
+    try:
+        return load_sector_names() or {}
+    except Exception:  # noqa: BLE001 —— 名称表缺失只影响展示名 / 宇宙
+        if warn:
+            print(f"[WARN] {warn}", file=sys.stderr)
+        return {}
 
 
 def classify_sector(code: str, tdx_type: Optional[str] = None) -> dict:
@@ -298,7 +307,9 @@ class TQSectorSession:
         此前单板块失败只进 errors 列表，430 个全失败也照样"成功"。
         """
         started = time.monotonic()
-        as_of = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+        as_of = cn_now().isoformat(
+            timespec="seconds"
+        )  # v0.624 时钟唯一写法（原取本机时区）
 
         init_err = self._ensure_initialized()
         if init_err is not None:

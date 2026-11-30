@@ -58,6 +58,18 @@ REGISTRY = {
     "TDX 失败重建连接重试": ("core/net_retry.py", "call_with_reconnect"),
     "投资账本数值校验": ("datasource/tzzb_trades.py", "finite_number"),
     "交易日": ("core/runtime_guards.py", "trading_day_status"),
+    # v0.624（owner 2026-11-30「再看看还有哪些重复逻辑」）
+    "逐行读 JSONL": ("core/paths.py", "iter_jsonl"),
+    "北京时间当前时刻": ("core/paths.py", "cn_now"),
+    "stage 输出末行": ("core/pipeline_kit.py", "last_line"),
+    "跑 stage 并记计时日志": ("core/pipeline_kit.py", "run_and_log"),
+    "定点小数文本": ("core/fmt.py", "num_text"),
+    "带符号定点小数文本": ("core/fmt.py", "signed_num_text"),
+    "板块名称表（不可用 ⇒ 空）": (
+        "datasource/local_tdx/tq_sector.py",
+        "load_sector_names_or_empty",
+    ),
+    "OHLCV 数组": ("core/factors/_util.py", "ohlcv_arrays"),
     "A 股个股资格": ("core/code_utils.py", "is_ashare_stock"),
     "交易所识别": ("core/code_utils.py", "market_of"),
     "可空有限数值解析": ("core/code_utils.py", "fnum"),
@@ -75,12 +87,59 @@ NAME_PAT = re.compile(
     r"|is_ashare_stock|is_bj|market_of|to_float|latest_tq_sector_map"
     r"|resolve_(numeric|capital|tech)_weights|page_done"
     r"|backup_ledger|merge_write|reconnect|client_call|client_retry|strip_suffix|code6|load_json"
-    r"|cross_up|cross_down|golden|death_cross|candle_body|upper_shadow|trading_day",
+    r"|cross_up|cross_down|golden|death_cross|candle_body|upper_shadow|trading_day"
+    r"|jsonl|last_line|run_stage|sector_name|num_text|_number\b",
     re.I,
 )
 
 # 名字像、但不是另一份实现的函数（委托 / 包装 / 消费方 / 不同概念），逐个写理由
 ALLOWED = {
+    # v0.624 合并后留下的委托 / 不同概念
+    (
+        "core/factors/sector_mainstream.py",
+        "sector_name",
+    ): "板块代码 → 名称查表，不读名称文件",
+    ("core/pipeline_kit.py", "run_stage"): "stage 子进程执行器（run_and_log 的下层）",
+    ("core/pipeline_kit.py", "run_stage_quiet"): "stage 子进程执行器（静默版）",
+    (
+        "datasource/local_tdx/tq_sector.py",
+        "load_sector_names",
+    ): "名称文件解析本体（会抛错；load_sector_names_or_empty 包它）",
+    (
+        "pipeline/screening/enrich_candidates.py",
+        "sector_name_matches",
+    ): "板块名匹配，不读名称表",
+    (
+        "pipeline/close_review/holdout_tracking.py",
+        "_load_jsonl",
+    ): "调 iter_jsonl，只留 dict 行",
+    (
+        "pipeline/run_1700.py",
+        "_run_stage",
+    ): "委托 pipeline_kit.run_and_log（传本模块 _stage，测试 patch 点）",
+    (
+        "pipeline/run_1800.py",
+        "_run_stage",
+    ): "main 内闭包，委托 pipeline_kit.run_and_log（传本模块 _stage）",
+    ("pipeline/close_review/holding_bbi.py", "_number"): "委托 fmt.num_text",
+    (
+        "pipeline/close_review/holding_bbi.py",
+        "_signed_number",
+    ): "委托 fmt.signed_num_text",
+    (
+        "pipeline/market_timing/sector_daily_rank.py",
+        "_load_sector_name_map",
+    ): "委托 tq_sector.load_sector_names_or_empty（带 WARN）",
+    (
+        "pipeline/close_review/final_close_review.py",
+        "_sector_name_map",
+    ): "委托 tq_sector.load_sector_names_or_empty（测试 patch 点）",
+    ("datasource/tzzb_trades.py", "_number"): "账本字段取值，委托 finite_number",
+    ("datasource/tzzb_account.py", "_number"): "账本项目取值，委托 finite_number",
+    (
+        "pipeline/close_review/weekly_review.py",
+        "_load_daily_review_json",
+    ): "按新旧落点依次找单日复盘 JSON，不是 JSONL",
     (
         "core/factors/b2_surge_factor.py",
         "_b2_upper_shadow",
@@ -491,3 +550,43 @@ def test_cross_with_threshold_v0622():
     assert not cross_up(
         wc, m
     )  # 前周 < 线、当周 = 线：v0.622 起不算上穿（🔄 原「当周 ≥ 线」算）
+
+
+RAW_JSONL = re.compile(r"json\.loads\(\s*(line|ln)\s*\)")
+RAW_TZ = re.compile(
+    r"ZoneInfo\(\s*[\"']Asia/Shanghai|timezone\(\s*timedelta\(\s*hours\s*=\s*8|datetime\.now\(\s*(timezone\.utc)?\s*\)\.astimezone\("
+)
+
+
+def test_jsonl_and_clock_single_writing_v0624():
+    """owner 2026-11-30「再看看还有哪些重复逻辑」：逐行 json.loads 只在 paths.iter_jsonl；北京时区 / 本机时钟只在 paths。"""
+    skip = ("core/paths.py",)
+    # amv_context.ledger_confirmed 解析调用方已读出的行（纯函数，坏行与坏字段在同一个 try 里跳过），不读文件
+    jsonl_skip = skip + ("pipeline/market_timing/amv_context.py",)
+    assert _count_outside(RAW_JSONL, jsonl_skip) == 0, (
+        "逐行读 JSONL 请调 paths.iter_jsonl"
+    )
+    assert _count_outside(RAW_TZ, skip) == 0, (
+        "北京时区请用 paths.CN_TZ，当前时刻请用 paths.cn_now"
+    )
+
+
+def test_iter_jsonl_semantics_v0624(tmp_path):
+    import pytest
+
+    from custos.core.paths import iter_jsonl
+
+    p = tmp_path / "x.jsonl"
+    p.write_text(
+        '{"a": 1}\n\n  \n{bad\n[1, 2]\n{"b": "x\u2028y"}\r\n', encoding="utf-8"
+    )
+    bad = []
+    assert list(iter_jsonl(p, on_bad=bad.append)) == [
+        {"a": 1},
+        [1, 2],
+        {"b": "x\u2028y"},
+    ]
+    assert bad == ["{bad"]
+    with pytest.raises(ValueError):
+        list(iter_jsonl(p, strict=True))
+    assert list(iter_jsonl(tmp_path / "missing.jsonl")) == []

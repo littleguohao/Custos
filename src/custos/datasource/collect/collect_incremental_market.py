@@ -20,9 +20,7 @@ from custos.core.indicators import pct_change
 
 from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR
 
-import urllib.request, urllib.parse
 
-from custos.core.net_retry import retry_call
 import sys
 
 BREADTH_CODES = [
@@ -84,14 +82,10 @@ def parse_yahoo_payload(symbol: str, data: dict) -> dict:
 
 
 def fetch_yahoo(symbol: str) -> dict:
-    encoded = urllib.parse.quote(symbol, safe="")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range=5d&interval=1d"
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
-    )
-    with retry_call(lambda: urllib.request.urlopen(req, timeout=15)) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return parse_yahoo_payload(symbol, data)
+    """Yahoo 日线图表 → 解析后的行情（v0.624：抓取走 overseas_market_collector._fetch_chart_json 唯一实现）。"""
+    from custos.datasource.overseas_market_collector import _fetch_chart_json  # noqa: PLC0415
+
+    return parse_yahoo_payload(symbol, _fetch_chart_json(symbol))
 
 
 def _checked_wind_rows(

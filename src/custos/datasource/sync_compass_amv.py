@@ -34,7 +34,13 @@ from typing import Any, Optional
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from custos.core.paths import cn_today, cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
+from custos.core.paths import (
+    cn_today,
+    cn_now,
+    iter_jsonl,
+    write_json_atomic,
+    MARKET_DIR,
+)  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.local_tdx import compass_amv  # noqa: E402
 from custos.core.runtime_guards import trading_day_status  # noqa: E402
@@ -45,15 +51,10 @@ DEFAULT_WINDOW_DAYS = 30
 
 def _existing_dates(ledger_path: Path) -> set:
     dates: set[str] = set()
-    if not ledger_path.is_file():
-        return dates
-    for line in ledger_path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
+    for rec in iter_jsonl(ledger_path):  # v0.624 JSONL 唯一写法
         try:
-            dates.add(json.loads(line)["date"])
-        except (json.JSONDecodeError, KeyError):
+            dates.add(rec["date"])
+        except KeyError:
             continue
     return dates
 

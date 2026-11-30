@@ -30,7 +30,12 @@ from pathlib import Path
 from typing import Any, Optional
 
 from custos.core.contracts import require  # noqa: E402
-from custos.core.paths import PLAN_SHADOW_LEDGER, backup_ledger_daily, cn_now  # noqa: E402
+from custos.core.paths import (
+    PLAN_SHADOW_LEDGER,
+    backup_ledger_daily,
+    cn_now,
+    iter_jsonl,
+)  # noqa: E402
 
 #: 台账行 schema 版本（contracts.SPECS 同名键）
 SCHEMA = "plan_shadow_observation/v1"
@@ -47,20 +52,8 @@ def _backup_ledger_daily(path: Path) -> None:
 def _existing_keys(path: Path) -> set[tuple[str, str, str]]:
     """已落盘的 (date, code, stage) 键集（幂等判定；损坏行跳过不炸链）。"""
     keys: set[tuple[str, str, str]] = set()
-    if not path.exists():
-        return keys
-    with path.open("r", encoding="utf-8") as f:
-        for ln in f:
-            ln = ln.strip()
-            if not ln:
-                continue
-            try:
-                row = json.loads(ln)
-            except ValueError:
-                continue
-            keys.add(
-                (str(row.get("date")), str(row.get("code")), str(row.get("stage")))
-            )
+    for row in iter_jsonl(path):  # v0.624 JSONL 唯一写法
+        keys.add((str(row.get("date")), str(row.get("code")), str(row.get("stage"))))
     return keys
 
 

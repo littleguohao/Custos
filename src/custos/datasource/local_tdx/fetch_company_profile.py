@@ -38,7 +38,7 @@ from typing import Any, Optional
 import requests
 
 from custos.core.code_utils import market_of  # noqa: E402
-from custos.core.paths import DATA, cn_today  # noqa: E402
+from custos.core.paths import DATA, cn_today, iter_jsonl  # noqa: E402
 
 API = "https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax"
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -135,16 +135,7 @@ def load_ledger(path: Optional[Path] = None) -> dict[str, dict]:
     """读台账 → {code6: record}。缺失/坏行跳过（坏行不炸全量）。"""
     p = path or LEDGER
     out: dict[str, dict] = {}
-    if not p.is_file():
-        return out
-    for ln in p.read_text(encoding="utf-8").splitlines():
-        ln = ln.strip()
-        if not ln:
-            continue
-        try:
-            rec = json.loads(ln)
-        except ValueError:
-            continue
+    for rec in iter_jsonl(p):  # v0.624 JSONL 唯一写法
         code = str(rec.get("code") or "")[:6]
         if code:
             out[code] = rec

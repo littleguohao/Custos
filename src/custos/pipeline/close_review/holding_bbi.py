@@ -3,31 +3,19 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
+
+from custos.core.fmt import num_text, signed_num_text
 
 
 def _number(value: Any, digits: int = 2) -> str:
-    """定点小数文本；缺失 / 非有限值渲染「待确认」。
-
-    ⚠️ 2026-08-07 补 `isfinite`：只 catch `TypeError/ValueError` 是不够的 ——
-    `f"{float('nan'):.2f}"` **不抛异常**，而是渲染出字符串 `"nan"`，
-    于是报告里出现「BBI nan」这种既不是数也不是「待确认」的东西。
-    """
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return "待确认"
-    return f"{number:.{digits}f}" if math.isfinite(number) else "待确认"
+    """定点小数文本；缺失 / 非有限值渲染「待确认」（v0.624 唯一实现 ``fmt.num_text``）。"""
+    return num_text(value, digits)
 
 
 def _signed_number(value: Any, digits: int = 2) -> str:
-    """带符号定点小数文本；非有限值同样渲染「待确认」（理由见 `_number`）。"""
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return "待确认"
-    return f"{number:+.{digits}f}" if math.isfinite(number) else "待确认"
+    """带符号定点小数文本（v0.624 唯一实现 ``fmt.signed_num_text``）。"""
+    return signed_num_text(value, digits)
 
 
 def bbi_basis(row: dict[str, Any]) -> dict[str, Any]:

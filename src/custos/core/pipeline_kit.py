@@ -24,7 +24,7 @@ from __future__ import annotations
 import io
 
 import contextlib
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import json
 import os
@@ -461,6 +461,35 @@ def log_stage(
     if note:
         entry["note"] = note
     return entry
+
+
+def last_line(text: str) -> str:
+    """取 stage 输出的最后一行非空文本（脚本摘要行；v0.624 从 run_1700 / run_1800 两份收来）。"""
+    lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    return lines[-1] if lines else ""
+
+
+def run_and_log(
+    stages_log: list[dict],
+    cmd: list[str],
+    name: str,
+    note: str = "",
+    timeout: int | None = None,
+    *,
+    runner: Any = None,
+) -> dict:
+    """跑一个 stage 并把计时日志追加进 ``stages_log``（v0.624 从 run_1700 / run_1800 两份 ``_run_stage`` 收来）。
+    ``runner`` = 各 runner 模块的 ``_stage``（调用时传入，测试对模块 ``_stage`` 的 patch 照样生效）；缺省 ``run_stage_quiet``。"""
+    import time as _time
+
+    run = runner or run_stage_quiet
+    started = now_iso()
+    t0 = _time.time()
+    r = run(cmd, name) if timeout is None else run(cmd, name, timeout=timeout)
+    stages_log.append(
+        log_stage(name, r, started, now_iso(), _time.time() - t0, note=note)
+    )
+    return r
 
 
 def write_run_log(

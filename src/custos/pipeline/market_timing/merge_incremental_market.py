@@ -24,7 +24,13 @@ from pathlib import Path
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from custos.core.paths import cn_today, write_json_atomic, MARKET_DIR, QUALITY_DIR  # noqa: E402
+from custos.core.paths import (
+    cn_today,
+    iter_jsonl,
+    write_json_atomic,
+    MARKET_DIR,
+    QUALITY_DIR,
+)  # noqa: E402
 from custos.core.indicators import pct_change  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 
@@ -211,11 +217,7 @@ def _ledger_amv_observation(target: str) -> tuple | None:
     if not ledger_path.exists():
         return None
     result = None
-    for line in ledger_path.read_text(encoding="utf-8").splitlines():
-        try:
-            obs = json.loads(line)
-        except ValueError:
-            continue
+    for obs in iter_jsonl(ledger_path):  # v0.624 JSONL 唯一写法
         if (
             obs.get("date") == target
             and obs.get("quality") == "confirmed"

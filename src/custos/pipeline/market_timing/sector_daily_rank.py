@@ -396,11 +396,9 @@ def run_dates(
 def _load_sector_name_map() -> dict:
     from custos.datasource.local_tdx import tq_sector  # noqa: PLC0415
 
-    try:
-        return tq_sector.load_sector_names() or {}
-    except Exception:  # noqa: BLE001
-        print("[WARN] 板块名称表(tdxzs.cfg)不可用，宇宙将为空", file=sys.stderr)
-        return {}
+    return tq_sector.load_sector_names_or_empty(
+        "板块名称表(tdxzs.cfg)不可用，宇宙将为空"
+    )
 
 
 def normalize_member_keys(members: dict) -> dict:

@@ -5,10 +5,10 @@ from __future__ import annotations
 import argparse, json, re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
-from zoneinfo import ZoneInfo
 
 
 from custos.core.paths import (
+    CN_TZ,
     DATA,
     LOGS,
     RSS_FILTER_CONFIG_FILE,
@@ -32,7 +32,7 @@ from custos.datasource.news.industry_news import (  # noqa: E402
 LOG = LOGS / "rss"
 CFG = RSS_FILTER_CONFIG_FILE
 REG = RSS_SOURCE_REGISTRY_FILE
-SH = ZoneInfo("Asia/Shanghai")
+SH = CN_TZ  # v0.624 时区唯一定义在 core/paths
 
 
 def norm_text(s):

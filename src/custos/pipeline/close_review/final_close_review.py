@@ -371,10 +371,9 @@ def _sector_name_map() -> dict:
     """板块名称表（tdxzs.cfg）；不可用返回空 —— 兜底榜退化为代码名，不算失败。"""
     try:
         from custos.datasource.local_tdx import tq_sector  # noqa: PLC0415 惰性：与 sector_daily_rank 同例
-
-        return tq_sector.load_sector_names() or {}
-    except Exception:  # noqa: BLE001 —— 名称表缺失只影响展示名，不影响涨跌幅
+    except Exception:  # noqa: BLE001 —— 导不到同样只影响展示名
         return {}
+    return tq_sector.load_sector_names_or_empty()  # v0.624 唯一实现在 tq_sector
 
 
 def _sector_rank_fallback(day: str, index_dir) -> dict | None:

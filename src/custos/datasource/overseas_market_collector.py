@@ -18,10 +18,9 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 
-from custos.core.paths import cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
+from custos.core.paths import CN_TZ, cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.indicators import pct_change  # noqa: E402  涨跌幅判定/显示统一 round-2
 
@@ -125,9 +124,7 @@ def _chart_result_dict(
         if meta.get("marketState") == "REGULAR" or asia_live
         else "收盘",
         "last_timestamp": last_ts,
-        "last_time_local_hint": datetime.fromtimestamp(
-            last_ts, ZoneInfo("Asia/Shanghai")
-        ).isoformat()
+        "last_time_local_hint": datetime.fromtimestamp(last_ts, CN_TZ).isoformat()
         if isinstance(last_ts, (int, float))
         else None,
         "recent_closes": [
@@ -160,7 +157,7 @@ def _fetch_chart_legacy(symbol: str, region: str = "") -> dict[str, Any]:
     closes = quote.get("close") or []
     change_pct = _derive_change_pct(closes, price, prev, change_pct)
     last_ts = meta.get("regularMarketTime") or (timestamps[-1] if timestamps else None)
-    local_now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    local_now = datetime.now(CN_TZ)
     asia_live = region in {"jp", "kr"} and 8 <= local_now.hour < 15
     return _chart_result_dict(
         symbol, meta, price, prev, change_pct, last_ts, closes, asia_live
@@ -272,7 +269,7 @@ def _mark_stale_details(
     details: dict[str, Any], *, now: datetime | None = None
 ) -> list[str]:
     """标记超过 4 天或显著未来的单项数据，禁止全组最大时间戳掩盖陈旧。"""
-    current = now or datetime.now(ZoneInfo("Asia/Shanghai"))
+    current = now or datetime.now(CN_TZ)
     stale = []
     for key, item in details.items():
         if not isinstance(item, dict):
@@ -281,9 +278,7 @@ def _mark_stale_details(
         ts = item.get("last_timestamp")
         if item.get("change_pct") is None or not isinstance(ts, (int, float)):
             continue
-        age_seconds = (
-            current - datetime.fromtimestamp(ts, ZoneInfo("Asia/Shanghai"))
-        ).total_seconds()
+        age_seconds = (current - datetime.fromtimestamp(ts, CN_TZ)).total_seconds()
         if age_seconds > 4 * 86400 or age_seconds < -900:
             item["stale"] = True
             stale.append(key)
@@ -456,9 +451,9 @@ def main():
         if isinstance(d, dict) and isinstance(d.get("last_timestamp"), (int, float))
     ]
     if ts_vals:
-        overseas["as_of"] = datetime.fromtimestamp(
-            max(ts_vals), ZoneInfo("Asia/Shanghai")
-        ).isoformat(timespec="seconds")
+        overseas["as_of"] = datetime.fromtimestamp(max(ts_vals), CN_TZ).isoformat(
+            timespec="seconds"
+        )
         overseas["as_of_basis"] = "max(last_timestamp) across symbols"
     else:
         # ⚠️ **不编 as_of**（2026-08-10，TODO #52 路子①）。
@@ -475,9 +470,7 @@ def main():
         overseas["as_of"] = None
         overseas["as_of_basis"] = "no_timestamp_from_any_symbol"
         # 采集时刻本身有排障价值，但它**不是数据新鲜度** —— 换个键名存，别让它冒充。
-        overseas["collected_at"] = datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(
-            timespec="seconds"
-        )
+        overseas["collected_at"] = datetime.now(CN_TZ).isoformat(timespec="seconds")
     overseas["quality"] = "auto" if not errors and not stale_symbols else "degraded"
 
     dq = data.setdefault("data_quality", {})

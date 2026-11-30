@@ -23,7 +23,6 @@ Python 会建**两个模块对象**。而本模块持有**可变的模块级缓�
 
 from __future__ import annotations
 
-import json
 from typing import Optional
 
 _SHARE_IDX: Optional[dict] = None
@@ -52,15 +51,13 @@ def shares_idx() -> dict:
         idx: dict[str, list] = {}
         rows: Optional[list] = None
         try:
-            from custos.core.paths import DATA  # noqa: PLC0415
+            from custos.core.paths import DATA, iter_jsonl  # noqa: PLC0415
 
             p = DATA / "fundamentals" / "share_changes.jsonl"
             if p.is_file():
-                rows = [
-                    json.loads(line)
-                    for line in p.read_text(encoding="utf-8").splitlines()
-                    if line.strip()
-                ]
+                rows = list(
+                    iter_jsonl(p, strict=True)
+                )  # v0.624 JSONL 唯一写法（坏行 ⇒ 整体加载失败，同原行为）
                 idx = events_to_idx(rows)
         except Exception:  # noqa: BLE001
             idx = {}

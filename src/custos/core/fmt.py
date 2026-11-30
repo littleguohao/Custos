@@ -25,15 +25,17 @@ def _finite_or_none(value) -> float | None:
 def num_text(value, digits: int = 2, missing: str = "待确认") -> str:
     """定点小数文本；缺失 / 非有限值渲染 `missing`。
 
-    ⚠️ `close_review/holding_bbi.py` 里有一份（v0.619 前 `holding_structure.py` 也有，随持仓 N 结构停用删除）
-    逐字相同的 `_number()`，**故意没有合并到这里**：那两个文件是不导入
-    任何本地模块的纯库，为省 5 行重复而给它们加一层依赖，
-    等于用一个新的耦合面换一点去重 —— 不划算。它们各自就地补了同样的有限性判定。
-
-    本 API 当前由测试钉住（src 无生产调用方），属有意保留的公共面。
+    🔄 v0.624（owner 2026-11-30「重复逻辑统一」）：`close_review/holding_bbi.py` 的 `_number` / `_signed_number`
+    改为调用这里（原注「两个纯库故意不合并」作废）。带符号版本见 `signed_num_text`。
     """
     number = _finite_or_none(value)
     return missing if number is None else f"{number:.{digits}f}"
+
+
+def signed_num_text(value, digits: int = 2, missing: str = "待确认") -> str:
+    """带符号定点小数文本（``+1.23`` / ``-0.50``）；缺失 / 非有限值渲染 `missing`（v0.624）。"""
+    number = _finite_or_none(value)
+    return missing if number is None else f"{number:+.{digits}f}"
 
 
 def pct_text(value, digits: int = 2, missing: str = "unavailable") -> str:

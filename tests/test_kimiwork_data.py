@@ -189,7 +189,7 @@ def test_overseas_chart_does_not_replace_newer_daily_with_older_quote(monkeypatc
 
 
 def test_overseas_marks_stale_symbols_and_gate_and_report_expose_them():
-    now = omc.datetime(2026, 11, 3, 9, 0, tzinfo=omc.ZoneInfo("Asia/Shanghai"))
+    now = omc.datetime(2026, 11, 3, 9, 0, tzinfo=omc.CN_TZ)
     details = {
         "nikkei": {
             "name": "日经225",

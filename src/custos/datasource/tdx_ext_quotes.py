@@ -29,6 +29,7 @@ import sys
 import time
 
 from custos.core.indicators import pct_change
+from custos.datasource.local_tdx.local_tdx_data import CLIENT_MAX_AGE_SEC  # noqa: E402  v0.624 连接时效唯一定义
 from typing import Any, Optional
 
 # Yahoo symbol → (ext market, code, 是否为代理, 说明)
@@ -48,7 +49,6 @@ EXT_MAP: dict[str, tuple[int, str, bool, str]] = {
 
 _client = None
 _client_created_at = 0.0
-CLIENT_MAX_AGE_SEC = 600.0  # 与 local_tdx_data 同口径：超时连接必须重建而非复用
 
 
 def _get_ext_client(timeout: int = 12):

@@ -46,7 +46,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-from custos.core.paths import MARKET_DIR  # noqa: E402,F401  (照 src 惯例统一入口)
+from custos.core.paths import MARKET_DIR, iter_jsonl  # noqa: E402,F401  (照 src 惯例统一入口)
 from custos.core.indicators import pct_change  # noqa: E402
 
 DEFAULT_COMPASS_ROOT = Path(r"E:\Compass")
@@ -213,14 +213,7 @@ def _load_truth(truth_path: Optional[str] = None) -> list:
     try:
         if not path.is_file():
             return []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                continue
+        for rec in iter_jsonl(path):  # v0.624 JSONL 唯一写法
             if rec.get("quality") != "confirmed":
                 continue
             d, p = rec.get("date"), rec.get("amv_change_pct")

@@ -232,6 +232,31 @@ def read_json_or(path: Path, default: Any) -> Any:
         return default
 
 
+def iter_jsonl(path: Path, *, strict: bool = False, on_bad: Any = None) -> Any:
+    """逐行读 JSONL（**全项目唯一写法**，v0.624）：跳过空行；坏行（JSON 解析失败）宽松模式跳过并回调 ``on_bad(行)``，
+    ``strict=True`` 时抛 ``ValueError``。文件不存在 ⇒ 什么也不产出（要区分「缺文件」的调用方自己先判）。
+
+    按文件行迭代（只认换行符），不用 ``str.splitlines()``：后者会在 U+2028 / U+0085 处切断记录，而
+    ``ensure_ascii=False`` 写出的 JSON 字符串里这些字符是原样的——原写法遇到它们会丢记录（宽松）或炸（严格）。"""
+    import json as _json
+
+    path = Path(path)
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8", newline=None) as fh:
+        for line in fh:
+            s = line.strip(" \t\r\n")
+            if not s:
+                continue
+            try:
+                yield _json.loads(s)
+            except ValueError:
+                if strict:
+                    raise
+                if on_bad is not None:
+                    on_bad(s)
+
+
 def backup_ledger_daily(path: Path, label: str) -> None:
     """append-only 台账每日首写前快照到 ``<name>.bak_YYYYMMDD``（已存在跳过；失败只 WARN 不阻断主链写）。
 
@@ -261,15 +286,8 @@ def merge_write_jsonl(path: Path, records: list[dict], key: Any, sort_key: Any) 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     existing: dict[tuple, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                r = _json.loads(line)
-            except ValueError:
-                continue
-            existing[key(r, lenient=True)] = r
+    for r in iter_jsonl(path):
+        existing[key(r, lenient=True)] = r
     before = len(existing)
     for r in records:
         existing[key(r, lenient=False)] = r

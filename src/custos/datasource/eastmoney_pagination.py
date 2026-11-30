@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+PAGE_SLEEP = 0.35  # 翻页间隔（秒）：东财 datacenter 无官方配额，连打会被限流（v0.624 从 PIT 财务 / 股本两份收来）
+
 
 class FetchIncomplete(RuntimeError):
     """分页未拉完或响应残缺；残缺样本不得按成功落盘。"""

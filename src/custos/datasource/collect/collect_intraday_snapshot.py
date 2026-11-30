@@ -20,14 +20,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
 from typing import Any, Optional
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
-from custos.core.paths import MARKET_DIR, write_json_atomic  # noqa: E402
+from custos.core.paths import MARKET_DIR, cn_now, write_json_atomic  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.indicators import pct_change  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # noqa: E402
@@ -73,7 +72,9 @@ def _num(value: Any) -> Any:
 
 def collect() -> dict:
     """采集全部指数快照，任何失败结构化返回，绝不 raise。"""
-    as_of = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    as_of = cn_now().isoformat(
+        timespec="seconds"
+    )  # v0.624 时钟唯一写法（原取本机时区）
     indices: dict[str, Any] = {}
     ok_count = 0
     for code, spec in INDEX_SPECS.items():

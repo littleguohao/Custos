@@ -79,10 +79,16 @@ def em_stock_url(code) -> str:
 
 
 def _get_reader():
+    """本地 vipdoc 读取器：复用 local_tdx_data 的单例（v0.624 唯一实现；导不到才退回本模块自建）。"""
     global _reader
-    if _reader is None:
-        _reader = Reader.factory(market="std", tdxdir=str(TDX_ROOT))
-    return _reader
+    try:
+        from custos.datasource.local_tdx import local_tdx_data as _ltd
+
+        return _ltd._get_reader()
+    except ImportError:
+        if _reader is None:
+            _reader = Reader.factory(market="std", tdxdir=str(TDX_ROOT))
+        return _reader
 
 
 def _get_client(force_new: bool = False):

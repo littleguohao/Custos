@@ -118,6 +118,11 @@
 | 去后缀裸码 / 6 位代码 | `code_utils.bare_code` / `code6_of` | 裸码 = 去空白、转大写、切后缀；6 位 = 再去 SH/SZ/BJ 前缀、纯数字 ≤6 位左补 0，空值为空串（v0.622 取代各处手写 split / zfill；台账去 .0 仍用 clean_code） |
 | 台账每日快照 / JSONL 合并写 / 读 JSON 缺省 | `paths.backup_ledger_daily` / `merge_write_jsonl` / `read_json_or` | append-only 台账首写前快照；去重原子写；缺失损坏返回默认值（v0.622 周报、主题追踪也改用） |
 | TDX 重建连接重试 | `net_retry.call_with_reconnect` | 第 2 次起强制新连接 |
+| 逐行读 JSONL | `paths.iter_jsonl` | 跳空行；坏行宽松跳过（可回调计数）或 strict 抛错；按换行符切行，不在 U+2028 处断记录（v0.624） |
+| 北京时区 / 当前时刻 | `paths.CN_TZ` / `cn_now` | 不再各写 ZoneInfo / 固定 +08:00 / 取本机时区（v0.624） |
+| stage 末行 / 跑 stage 记日志 | `pipeline_kit.last_line` / `run_and_log` | runner 1700 / 1800 共用；run_and_log 接收各 runner 的 _stage（v0.624） |
+| 定点小数文本 | `fmt.num_text` / `signed_num_text` | 缺失 / 非有限值渲染「待确认」（v0.624 持仓 BBI 文案改用） |
+| 板块名称表（不可用 ⇒ 空） | `tq_sector.load_sector_names_or_empty` | 选股板块榜与收盘复盘兜底榜共用（v0.624） |
 | 量比 | `indicators.vol_ratio` / `vol_ma_prev` | 量 / 前 5 日均量（不含当根） |
 | MACD / EMA | `indicators.macd_series` / `ema` | 中式 ×2 柱 |
 | A 股个股 / 交易所识别 | `code_utils.is_ashare_stock` / `market_of` | 显式后缀优先；880 / 881 裸码为板块指数，不按 8 前缀误放 BJ；689 CDR 维持选股宇宙排除口径 |

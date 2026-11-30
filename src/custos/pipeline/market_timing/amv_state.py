@@ -17,7 +17,13 @@ from __future__ import annotations
 import argparse, json, os, sys
 
 
-from custos.core.paths import backup_ledger_daily, cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
+from custos.core.paths import (
+    backup_ledger_daily,
+    cn_now,
+    iter_jsonl,
+    write_json_atomic,
+    MARKET_DIR,
+)  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 
@@ -43,13 +49,9 @@ def _quality_rank(quality) -> int:
 
 
 def _load_ledger() -> list:
-    if not LEDGER.exists():
-        return []
-    return [
-        json.loads(line)
-        for line in LEDGER.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
+    return list(
+        iter_jsonl(LEDGER, strict=True)
+    )  # v0.624 JSONL 唯一写法；坏行照旧抛错（0AMV 台账不许静默丢行）
 
 
 def _is_duplicate(x: dict, day: str, record: dict) -> bool:

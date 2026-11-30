@@ -12,14 +12,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 
 from custos.datasource.local_tdx import tq_sector  # noqa: E402  复用其 TdxW 探测 + tqcenter 惰性导入
 from custos.core.code_utils import bare_code, code6_of  # noqa: E402
-from custos.core.paths import MARKET_DIR, TDX_ROOT  # noqa: E402
+from custos.core.paths import MARKET_DIR, TDX_ROOT, cn_now  # noqa: E402
 
 # TQ 的周期串是 "1d"(探针 governance/data/TDX_LOCAL_INTERFACES.md「周期串是 1d」:缺省或写错报
 # ErrorId=5 periodstr error)。此前默认 "day" → 400+ 板块逐个报错、日复一日刷不到数据。
@@ -332,7 +331,9 @@ def write_fetch_status(
         "ok" if (total and rate >= min_rate) else ("empty" if not ok else "degraded")
     )
     payload = {
-        "as_of": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "as_of": cn_now().isoformat(
+            timespec="seconds"
+        ),  # v0.624 时钟唯一写法（原取本机时区）
         "total": total,
         "ok": ok,
         "failed": len(failed),

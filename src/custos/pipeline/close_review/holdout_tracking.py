@@ -68,7 +68,7 @@ from typing import Any, Callable, Optional
 
 from custos.core.code_utils import code6_of
 from custos.core.contracts import require
-from custos.core.paths import cn_now, write_json
+from custos.core.paths import cn_now, iter_jsonl, write_json
 from custos.pipeline.close_review.weekly_review import fifo_pair, parse_ledger
 
 #: 前向 holdout 起点（研究纪律：≥2026-09-05 的数据不用于选型/判定，live 跟踪正当使用）
@@ -392,19 +392,7 @@ def _pick_block_from_report(rep: dict[str, Any], month: str) -> dict[str, Any]:
 
 def _load_jsonl(path: Path) -> list[dict]:
     """台账读松惯例：坏行跳过不炸链（同 pick_practice.load_picks）。"""
-    if not path.exists():
-        return []
-    rows = []
-    for ln in path.read_text(encoding="utf-8").splitlines():
-        ln = ln.strip()
-        if not ln:
-            continue
-        try:
-            rec = json.loads(ln)
-        except ValueError:
-            continue
-        if isinstance(rec, dict):
-            rows.append(rec)
+    rows = [r for r in iter_jsonl(path) if isinstance(r, dict)]  # v0.624 JSONL 唯一写法
     return rows
 
 
