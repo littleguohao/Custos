@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -22,6 +21,7 @@ from custos.core.runtime_guards import trading_day_status
 from custos.datasource.tzzb_trades import (
     OAUTH_FILE,
     TzzbError,
+    finite_number,
     mcp_call,
     resolve_account,
     validate_sync_time,
@@ -37,15 +37,9 @@ def account_snapshot_path(day: str, trades_dir: Path | None = None) -> Path:
 
 
 def _number(value: Any, label: str, *, positive: bool = False) -> float:
-    if value is None or isinstance(value, bool):
-        raise TzzbError(f"投资账本项目 {label} 非数值: {value!r}")
-    try:
-        number = float(str(value).strip())
-    except (TypeError, ValueError) as exc:
-        raise TzzbError(f"投资账本项目 {label} 非数值: {value!r}") from exc
-    if not math.isfinite(number) or number < 0 or (positive and number <= 0):
-        raise TzzbError(f"投资账本项目 {label} 超出有效范围: {value!r}")
-    return number
+    return finite_number(
+        value, f"项目 {label}", positive=positive
+    )  # v0.621 唯一校验在 tzzb_trades
 
 
 def validate_snapshot_window(

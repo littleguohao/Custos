@@ -260,17 +260,22 @@ def validate_sync_time(last_sync: str, day: str) -> None:
         )
 
 
-def _number(row: dict[str, Any], key: str, *, positive: bool = False) -> float:
-    value = row.get(key)
+def finite_number(value: Any, what: str, *, positive: bool = False) -> float:
+    """投资账本数值字段的唯一校验（v0.621 从成交 / 账户两份 ``_number`` 收来）：非数值、非有限、负数（``positive`` 时 ≤0）
+    一律抛 TzzbError，文案 = ``投资账本{what} 非数值 / 超出有效范围: 原值``。"""
     if value is None or isinstance(value, bool):
-        raise TzzbError(f"投资账本成交字段 {key} 非数值: {value!r}")
+        raise TzzbError(f"投资账本{what} 非数值: {value!r}")
     try:
         number = float(str(value).strip())
     except (TypeError, ValueError) as exc:
-        raise TzzbError(f"投资账本成交字段 {key} 非数值: {value!r}") from exc
-    if not math.isfinite(number) or (positive and number <= 0) or number < 0:
-        raise TzzbError(f"投资账本成交字段 {key} 超出有效范围: {value!r}")
+        raise TzzbError(f"投资账本{what} 非数值: {value!r}") from exc
+    if not math.isfinite(number) or number < 0 or (positive and number <= 0):
+        raise TzzbError(f"投资账本{what} 超出有效范围: {value!r}")
     return number
+
+
+def _number(row: dict[str, Any], key: str, *, positive: bool = False) -> float:
+    return finite_number(row.get(key), f"成交字段 {key}", positive=positive)
 
 
 def normalize_trades(payload: dict[str, Any], day: str) -> list[dict[str, Any]]:

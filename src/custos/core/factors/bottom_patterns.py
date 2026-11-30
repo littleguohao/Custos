@@ -25,7 +25,7 @@ from typing import Any
 import pandas as pd
 
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays  # noqa: E402
-from custos.core.indicators import candle_side, macd_series  # noqa: E402  DIF/DEA、阴阳唯一实现
+from custos.core.indicators import body_pct, candle_side, macd_series  # noqa: E402  DIF/DEA、阴阳、实体幅度唯一实现
 
 FACTOR: dict[str, Any] = {
     "id": "bottom_patterns",
@@ -197,14 +197,10 @@ def _rf_count_area(close, open_, vol, seg) -> dict[str, Any]:
     bulls = [t for t in seg if side[t] > 0]
     bears = [t for t in seg if side[t] < 0]
     bull_bodies = [
-        abs(close[t] / open_[t] - 1) * 100
-        for t in bulls
-        if open_[t] and close[t] != open_[t]
+        body_pct(open_[t], close[t]) for t in bulls if open_[t] and close[t] != open_[t]
     ]
     bear_bodies = [
-        abs(close[t] / open_[t] - 1) * 100
-        for t in bears
-        if open_[t] and close[t] != open_[t]
+        body_pct(open_[t], close[t]) for t in bears if open_[t] and close[t] != open_[t]
     ]
     count_hit = bool(bulls and bears and len(bulls) > len(bears))
     area_hit = bool(
@@ -368,7 +364,7 @@ def detect_red_green_v2(df, code: str = "") -> dict[str, Any]:
         }  # v0.593 底部区间
         bulls = [t for t in rest if side[t] > 0]
         bears = [t for t in rest if side[t] < 0]
-        body = lambda t: abs(close[t] / open_[t] - 1) * 100 if open_[t] else 0.0  # noqa: E731
+        body = lambda t: body_pct(open_[t], close[t]) if open_[t] else 0.0  # noqa: E731
         bv, sv = float(sum(vol[t] for t in bulls)), float(sum(vol[t] for t in bears))
         bb = sum(body(t) for t in bulls) / len(bulls) if bulls else 0.0
         sb = sum(body(t) for t in bears) / len(bears) if bears else 0.0

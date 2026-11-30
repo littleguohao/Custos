@@ -109,6 +109,12 @@ def bare_code(code) -> str:
     return str(code or "").split(".")[0]
 
 
+def strip_suffix(code) -> str:
+    """去后缀的大写裸码（v0.621 唯一写法）：``str(code).strip().upper().split(".")[0]``——``"880431.sh "`` → ``"880431"``。
+    与 ``bare_code`` 的区别：这里先 strip / upper、None 变 ``"NONE"``；``bare_code`` 原样切、None 变 ``""``。需要 6 位时调用方再 ``.zfill(6)``。"""
+    return str(code).strip().upper().split(".")[0]
+
+
 def is_index(code: str) -> bool:
     """代码是否为指数（而非可交易个股）。复权与 ST 判定都要靠它。
 

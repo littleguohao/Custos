@@ -12,7 +12,7 @@ from typing import Any
 from custos.core.runtime_guards import normalize_regime  # noqa: E402
 
 from custos.core.paths import DATA  # noqa: E402
-from custos.core.code_utils import norm_code  # noqa: E402
+from custos.core.code_utils import bare_code, norm_code  # noqa: E402
 from custos.core.b1_thresholds import (
     J_LOW_THRESHOLD,
     REVERSAL_AMPLITUDE_PCT,  # noqa: E402
@@ -374,7 +374,7 @@ def evaluate(
     reduction_range = REDUCTION_PCT_OF_HOLDING.get(final["priority"], [0, 0])
     return {
         "version": "B1-holding-v1",
-        "code": str(row.get("code") or "").split(".")[0],
+        "code": bare_code(row.get("code")),
         "as_of": row.get("latest_date"),
         "price_date": price_date or technical_date,
         "price_volume_current": price_volume_current,

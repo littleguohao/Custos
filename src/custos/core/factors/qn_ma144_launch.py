@@ -30,7 +30,7 @@ from typing import Any
 
 from custos.core.code_utils import is_limit_up
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
-from custos.core.indicators import macd_series
+from custos.core.indicators import ma as _ma, macd_series, pct_change
 
 FACTOR: dict[str, Any] = {
     "id": "qn_ma144_launch",
@@ -94,7 +94,7 @@ def _leg_cross_forms(
 
     ⚠️ 简化：未判源规则的价格位穿越（左风定位价），当日出现任一形式即算过
     （spec 表批准的转译简化，命中率偏松）。"""
-    chg = (close[-1] / close[-2] - 1) * 100 if close[-2] else 0.0
+    chg = pct_change(close[-1], close[-2], digits=None, default=0.0)
     limit_up = is_limit_up(
         code, chg, close=close[-1], prev_close=close[-2]
     )  # v0.590 唯一口径
@@ -132,8 +132,8 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
             close, high, low, vol = _ohlcv_arrays(df)
             open_ = df["open"].astype(float).to_numpy()
             c = df["close"].astype(float)
-            ma144 = c.rolling(QN_MA_WIN).mean().to_numpy()
-            ma25_last = float(c.rolling(QN_MA25_WIN).mean().iloc[-1])
+            ma144 = _ma(c, QN_MA_WIN).to_numpy()
+            ma25_last = float(_ma(c, QN_MA25_WIN).iloc[-1])
             dif, dea, _h = macd_series(df["close"])
             dv, ev = float(dif.iloc[-1]), float(dea.iloc[-1])
         else:

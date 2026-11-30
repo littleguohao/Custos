@@ -24,6 +24,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 from custos.core.paths import (  # noqa: E402
+    read_json_or,
     PLANS,
     QUALITY_DIR,
     SCREEN_FORMULA_REGISTRY_FILE,
@@ -61,12 +62,7 @@ def _fmt(v: Any, suffix: str = "") -> str:
     return f"{v}{suffix}"
 
 
-def _load_json(path, default):
-    """读 JSON，缺失/损坏返回 default（门控提示是补强信息，不得让渲染失败）。"""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+_load_json = read_json_or  # v0.621 缺失 / 损坏返回 default 的唯一实现（core/paths）
 
 
 def _sig_nm(c: dict) -> str:

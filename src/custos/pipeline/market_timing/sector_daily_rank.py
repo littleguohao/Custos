@@ -27,7 +27,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from custos.core.code_utils import price_limit_pct
+from custos.core.code_utils import price_limit_pct, strip_suffix
 from custos.core.factors.sector_mainstream import invert_members
 from custos.core.paths import (
     MARKET_DIR,
@@ -410,7 +410,9 @@ def normalize_member_keys(members: dict) -> dict:
     data_quality.missing_members 恒为全宇宙、code2secs 与宇宙对不上、
     涨跌停家数恒 0（2026-09-04 榜一猪肉 +6.01% limit_up_count=0 即此 bug）。
     """
-    return {str(k).strip().upper().split(".")[0]: v for k, v in (members or {}).items()}
+    return {
+        strip_suffix(k): v for k, v in (members or {}).items()
+    }  # v0.621 去后缀唯一写法
 
 
 def _load_stock_names() -> dict:

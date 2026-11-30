@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from custos.core.contracts import require  # noqa: E402
-from custos.core.paths import PLAN_SHADOW_LEDGER, cn_now  # noqa: E402
+from custos.core.paths import PLAN_SHADOW_LEDGER, backup_ledger_daily, cn_now  # noqa: E402
 
 #: 台账行 schema 版本（contracts.SPECS 同名键）
 SCHEMA = "plan_shadow_observation/v1"
@@ -40,24 +40,8 @@ STAGES = ("1445", "1700")
 
 
 def _backup_ledger_daily(path: Path) -> None:
-    """每日首写前把台账快照到 ``<name>.bak_YYYYMMDD``（已存在则跳过）。
-
-    0AMV 事故纪律（2026-09-21 覆盖式写入灭失 8215 行）：任何写路径先进
-    这里留当日快照——幂等，成本每天一次 copy；快照失败只 WARN 不阻断
-    主链写（主防线上层纪律：append-only，禁覆盖写）。
-    """
-    if not path.exists():
-        return
-    bak = path.with_name(f"{path.name}.bak_{cn_now().strftime('%Y%m%d')}")
-    if bak.exists():
-        return
-    try:
-        bak.write_bytes(path.read_bytes())
-    except Exception as exc:  # noqa: BLE001 — 快照失败不阻断主链写  # pylint: disable=broad-exception-caught
-        print(
-            f"[WARN] plan 影子台账当日快照失败: {type(exc).__name__}: {exc}",
-            file=sys.stderr,
-        )
+    """每日首写前快照 ``<name>.bak_YYYYMMDD``（v0.621 唯一实现 ``paths.backup_ledger_daily``）。"""
+    backup_ledger_daily(path, "plan 影子台账")
 
 
 def _existing_keys(path: Path) -> set[tuple[str, str, str]]:

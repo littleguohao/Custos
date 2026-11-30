@@ -30,7 +30,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.paths import DATA, SCREEN_FORMULA_REGISTRY_FILE  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
-from custos.core.code_utils import is_ashare_stock, market_of  # noqa: E402
+from custos.core.code_utils import bare_code, is_ashare_stock, market_of, strip_suffix  # noqa: E402
 from custos.datasource.local_tdx import tq_http  # noqa: E402
 from custos.datasource.local_tdx.tq_sector import is_tdxw_running  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
@@ -60,7 +60,7 @@ def load_registry(path: Optional[Path] = None) -> dict:
 
 
 def _strip_suffix(code: str) -> str:
-    return str(code).strip().upper().split(".")[0].zfill(6)
+    return strip_suffix(code).zfill(6)  # v0.621 去后缀唯一写法
 
 
 def _is_bj(code: str) -> bool:
@@ -468,7 +468,7 @@ def _candidate_codes(result: dict) -> list[str]:
     codes: list[str] = []
     for f in result.get("formulas") or []:
         for h in f.get("hits") or []:
-            c = str(h.get("code") or "").split(".")[0]
+            c = bare_code(h.get("code"))
             if c:
                 codes.append(c)
     return sorted(set(codes))
@@ -494,7 +494,7 @@ def _refresh_candidate_names(
         return
     for f in result.get("formulas") or []:
         for h in f.get("hits") or []:
-            c = str(h.get("code") or "").split(".")[0]
+            c = bare_code(h.get("code"))
             if c in names:
                 h["name"] = names[c]
     result["name_map_source"] = diag.get(

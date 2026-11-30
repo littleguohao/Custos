@@ -32,7 +32,12 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
-from custos.core.paths import RESEARCH_DIR, cn_now, is_snapshot_mode  # noqa: E402
+from custos.core.paths import (
+    RESEARCH_DIR,
+    backup_ledger_daily,
+    cn_now,
+    is_snapshot_mode,
+)  # noqa: E402
 
 #: 台账路径（治理数据；测试由 conftest autouse 改道 tmp）
 LEDGER = RESEARCH_DIR / "window_usage.jsonl"
@@ -55,19 +60,8 @@ FROZEN_WINDOWS = frozenset({"judgment", "pre2019"})
 
 
 def _backup_ledger_daily(path: Path) -> None:
-    """每日首写前快照 ``<name>.bak_YYYYMMDD``（已存在跳过；失败只 WARN）。"""
-    if not path.exists():
-        return
-    bak = path.with_name(f"{path.name}.bak_{cn_now().strftime('%Y%m%d')}")
-    if bak.exists():
-        return
-    try:
-        bak.write_bytes(path.read_bytes())
-    except Exception as exc:  # noqa: BLE001 — 快照失败不阻断主链写  # pylint: disable=broad-exception-caught
-        print(
-            f"[WARN] 判定窗台账当日快照失败: {type(exc).__name__}: {exc}",
-            file=sys.stderr,
-        )
+    """每日首写前快照 ``<name>.bak_YYYYMMDD``（v0.621 唯一实现 ``paths.backup_ledger_daily``）。"""
+    backup_ledger_daily(path, "判定窗台账")
 
 
 def count_uses(window: str, *, path: Optional[Path] = None) -> int:

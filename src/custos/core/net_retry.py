@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import time
 from typing import Any, Callable
 
@@ -133,3 +134,33 @@ def retry_call(
                 raise
             time.sleep(_sleep_seconds(attempt, backoff, jitter, exc, max_sleep))
     raise RuntimeError("unreachable")  # pragma: no cover
+
+
+def call_with_reconnect(
+    fn: Any,
+    get_client: Any,
+    *,
+    tries: int = 2,
+    what: str = "tdx",
+    error: type[Exception] = RuntimeError,
+    chain: bool = False,
+) -> Any:
+    """调用 TDX 协议，失败时**重建连接**再试（第 2 次起 ``get_client(force_new=True)``；用同一个死连接重试没有意义）。
+
+    v0.621 从 collect_holding_quotes._client_call / local_tdx_data._with_client_retry 两份收来：
+    全部失败抛 ``error(f"{what} 连续 {tries} 次失败: {last}")``，``chain=True`` 时 ``from last``。"""
+    last: Exception | None = None
+    for i in range(max(1, tries)):
+        try:
+            return fn(get_client(force_new=(i > 0)))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            if i + 1 < tries:
+                print(
+                    f"[WARN] {what} 第 {i + 1} 次失败（{type(e).__name__}: {e}），"
+                    f"重建连接重试",
+                    file=sys.stderr,
+                )
+    if chain:
+        raise error(f"{what} 连续 {tries} 次失败: {last}") from last
+    raise error(f"{what} 连续 {tries} 次失败: {last}")

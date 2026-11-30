@@ -41,6 +41,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 from custos.core.paths import (
+    read_json_or,
     DATA,
     MARKET_DIR,
     SCREEN_FORMULA_REGISTRY_FILE,
@@ -253,11 +254,7 @@ def normalize_sector_score(
     return max(0.0, min(100.0, val / smax * 100.0))
 
 
-def _load_json(path: Path, default: Any) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+_load_json = read_json_or  # v0.621 缺失 / 损坏返回 default 的唯一实现（core/paths）
 
 
 def cap_bucket(bucket: str, cap: str) -> str:

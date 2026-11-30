@@ -55,7 +55,7 @@ from pathlib import Path
 import requests
 
 
-from custos.core.paths import cn_today, DATA  # noqa: E402
+from custos.core.paths import cn_today, DATA, merge_write_jsonl  # noqa: E402
 from custos.datasource.eastmoney_pagination import (  # noqa: E402
     FetchIncomplete,
     as_int,
@@ -448,30 +448,14 @@ def backfill_equity_history(
 
 
 def merge_write(events: list[dict], path: str | Path = LEDGER) -> dict:
-    """按 (code, observed_on) 去重合并写 JSONL(原子写)。"""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existing: dict[tuple, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                r = json.loads(line)
-            except ValueError:
-                continue
-            existing[(r.get("code"), r.get("observed_on"))] = r
-    before = len(existing)
-    for e in events:
-        existing[(e["code"], e["observed_on"])] = e
-    rows = sorted(existing.values(), key=lambda r: (r["observed_on"], r["code"]))
-    tmp = path.with_suffix(".jsonl.tmp")
-    tmp.write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
-        encoding="utf-8",
+    """按 (code, observed_on) 去重合并写 JSONL(原子写；v0.621 唯一实现 ``paths.merge_write_jsonl``)。"""
+    keys = ("code", "observed_on")
+    return merge_write_jsonl(
+        Path(path),
+        events,
+        lambda r, lenient: tuple(r.get(k) if lenient else r[k] for k in keys),
+        lambda r: (r["observed_on"], r["code"]),
     )
-    tmp.replace(path)
-    return {"before": before, "after": len(rows), "added": len(rows) - before}
 
 
 def load_events(path: str | Path = LEDGER) -> list[dict]:

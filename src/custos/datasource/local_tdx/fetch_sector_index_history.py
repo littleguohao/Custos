@@ -18,6 +18,7 @@ from typing import Any
 
 
 from custos.datasource.local_tdx import tq_sector  # noqa: E402  复用其 TdxW 探测 + tqcenter 惰性导入
+from custos.core.code_utils import strip_suffix  # noqa: E402
 from custos.core.paths import MARKET_DIR, TDX_ROOT  # noqa: E402
 
 # TQ 的周期串是 "1d"(探针 governance/data/TDX_LOCAL_INTERFACES.md「周期串是 1d」:缺省或写错报
@@ -41,9 +42,9 @@ def _suffixed(code: str) -> str:
     return c if "." in c else f"{c}.SH"
 
 
-def _bare(code: str) -> str:
-    """裸码归一(880431.SH → 880431)——宇宙、members 查找统一用裸码。"""
-    return str(code).strip().upper().split(".")[0]
+_bare = (
+    strip_suffix  # 裸码归一(880431.SH → 880431)；v0.621 去后缀唯一写法（code_utils）
+)
 
 
 def build_universe(tq_codes: list, name_map: dict) -> list:

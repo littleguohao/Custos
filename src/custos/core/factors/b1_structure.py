@@ -188,7 +188,7 @@ def _repair_shrink_stop(
 ) -> tuple[bool, Optional[float], Optional[float]]:
     """修复信号②：缩量止跌（量比 <= REPAIR_VOL_SHRINK 且涨跌幅在 ±REPAIR_CHANGE_PCT 内）。"""
     vr = vol_ratio(vol, n - 1) if n >= 6 else None  # v0.595 量比唯一实现
-    change = (close[-1] / close[-2] - 1) * 100 if n >= 2 and close[-2] else None
+    change = pct_change(close[-1], close[-2], digits=None) if n >= 2 else None
     hit = bool(
         vr is not None
         and vr <= REPAIR_VOL_SHRINK

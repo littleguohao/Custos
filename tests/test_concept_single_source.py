@@ -43,6 +43,20 @@ REGISTRY = {
     "MACD 序列": ("core/indicators.py", "macd_series"),
     "EMA": ("core/indicators.py", "ema"),
     "大阴线（跌幅 ≥ 4%）": ("core/indicators.py", "is_big_bear"),
+    # v0.621（owner 2026-11-30「合并」）
+    "收盘均线 MA": ("core/indicators.py", "ma"),
+    "涨跌幅（百分数）": ("core/indicators.py", "pct_change"),
+    "K 线实体": ("core/indicators.py", "candle_body"),
+    "上影线": ("core/indicators.py", "upper_shadow"),
+    "上穿（金叉）": ("core/indicators.py", "cross_up"),
+    "下穿（死叉）": ("core/indicators.py", "cross_down"),
+    "去后缀大写裸码": ("core/code_utils.py", "strip_suffix"),
+    "读 JSON（缺失 / 损坏 ⇒ 默认值）": ("core/paths.py", "read_json_or"),
+    "append-only 台账每日快照": ("core/paths.py", "backup_ledger_daily"),
+    "JSONL 去重合并写": ("core/paths.py", "merge_write_jsonl"),
+    "TDX 失败重建连接重试": ("core/net_retry.py", "call_with_reconnect"),
+    "投资账本数值校验": ("datasource/tzzb_trades.py", "finite_number"),
+    "交易日": ("core/runtime_guards.py", "trading_day_status"),
     "A 股个股资格": ("core/code_utils.py", "is_ashare_stock"),
     "交易所识别": ("core/code_utils.py", "market_of"),
     "可空有限数值解析": ("core/code_utils.py", "fnum"),
@@ -58,12 +72,97 @@ NAME_PAT = re.compile(
     r"swing|pivot|fractal|rally_seg|limit_up|platform_seg|divergence|n_structure|price_zone"
     r"|candle_side|vol_ratio|vol_ma_prev|top_bear|price_limit|trend_state|big_bear|large_bear"
     r"|is_ashare_stock|is_bj|market_of|to_float|latest_tq_sector_map"
-    r"|resolve_(numeric|capital|tech)_weights|page_done",
+    r"|resolve_(numeric|capital|tech)_weights|page_done"
+    r"|backup_ledger|merge_write|reconnect|client_call|client_retry|strip_suffix|load_json"
+    r"|cross_up|cross_down|golden|death_cross|candle_body|upper_shadow|trading_day",
     re.I,
 )
 
 # 名字像、但不是另一份实现的函数（委托 / 包装 / 消费方 / 不同概念），逐个写理由
 ALLOWED = {
+    (
+        "core/factors/b2_surge_factor.py",
+        "_b2_upper_shadow",
+    ): "冲刺 B2 的无上影线腿，调 candle_body / upper_shadow",
+    (
+        "pipeline/close_review/holdout_tracking.py",
+        "_load_jsonl",
+    ): "JSONL 读松（坏行跳过），与读单个 JSON 不是一回事",
+    (
+        "pipeline/close_review/weekly_review.py",
+        "load_json",
+    ): "⚠️ 口径差异未合并：解码错误会抛（read_json_or 返回默认值），留待 owner 定",
+    (
+        "pipeline/market_timing/theme_tracker_report.py",
+        "load_json",
+    ): "⚠️ 口径差异未合并：损坏文件会抛（read_json_or 返回默认值），留待 owner 定",
+    (
+        "pipeline/close_review/weekly_review.py",
+        "next_trading_day",
+    ): "周报内闭包：查 trading_days_of_week 的结果表往后找",
+    # v0.621 合并后留下的委托（保留原名：模块内调用点 / 测试 patch 点 / 连接卫生钉测的标志名）
+    (
+        "pipeline/holdings/plan_shadow_ledger.py",
+        "_backup_ledger_daily",
+    ): "委托 paths.backup_ledger_daily（文案「plan 影子台账」）",
+    (
+        "pipeline/market_timing/amv_state.py",
+        "_backup_ledger_daily",
+    ): "委托 paths.backup_ledger_daily（调用时读 LEDGER）",
+    (
+        "datasource/local_tdx/fetch_pit_financials.py",
+        "merge_write",
+    ): "委托 paths.merge_write_jsonl（键 code/report_date/notice_date）",
+    (
+        "datasource/local_tdx/fetch_market_cap.py",
+        "merge_write",
+    ): "委托 paths.merge_write_jsonl（键 code/observed_on）",
+    (
+        "datasource/collect/collect_holding_quotes.py",
+        "_client_call",
+    ): "委托 net_retry.call_with_reconnect（本模块 _get_client）",
+    (
+        "datasource/local_tdx/local_tdx_data.py",
+        "_with_client_retry",
+    ): "委托 net_retry.call_with_reconnect（LocalTdxError from last）",
+    (
+        "datasource/local_tdx/local_tdx_data.py",
+        "_strip_suffix",
+    ): "strip_suffix + zfill(6)",
+    (
+        "pipeline/screening/formula_screen.py",
+        "_strip_suffix",
+    ): "strip_suffix + zfill(6)",
+    (
+        "core/factors/qn_kdj_neg_day.py",
+        "_find_death_cross",
+    ): "往回找最近一次死叉，逐根调 cross_down",
+    ("core/factors/qn_kdj_neg_day.py", "_kd20_golden"): "KD20 金叉腿，调 cross_up",
+    (
+        "core/factors/ignition.py",
+        "zx_recent_golden",
+    ): "消费 zhixing_state.days_since_golden_cross，不重算",
+    (
+        "core/runtime_guards.py",
+        "previous_confirmed_trading_day",
+    ): "逐日调 trading_day_status 往回找",
+    (
+        "core/pipeline_kit.py",
+        "check_trading_day",
+    ): "runner 日历门，消费 trading_day_status",
+    (
+        "pipeline/close_review/weekly_review.py",
+        "trading_days_of_week",
+    ): "逐日调 trading_day_status（base 注入路径）",
+    (
+        "pipeline/close_review/weekly_review.py",
+        "_trading_days_and_reviews",
+    ): "消费 trading_days_of_week",
+    (
+        "pipeline/market_timing/sector_daily_rank.py",
+        "_calendar_days",
+    ): "自然日序列，不判交易日",
+    ("datasource/trading_calendar.py", "calendar_days"): "自然日序列，不判交易日",
     ("core/indicators.py", "vol_ma_prev"): "量比分母（vol_ratio 的一半）",
     ("core/indicators.py", "candle_sides"): "candle_side 的序列版",
     (
@@ -166,6 +265,18 @@ RAW_VOL_MA5_MAX = 3  # vol[..-5..].mean() / [-6:-1].mean()：enrich / technical_
 RAW_YIN = re.compile(r"(close|c)\[[^\]]+\]\s*[<>]=?\s*(open_?|o|opn)\[")
 RAW_VR = re.compile(
     r"vol\w*\[[^\]\n]*-\s*5\s*:[^\]\n]*\]\.mean\(\)|\[-6:-1\]\.mean\(\)"
+)
+
+
+RAW_MA_MAX = 6  # .rolling(N).mean()（indicators.py 之外）：剩下的是量均线、典型价均线等非收盘 MA，只减不增（v0.621）
+RAW_MA = re.compile(r"\.rolling\(\s*\w+\s*\)\.mean\(\)")
+# 内联日涨跌幅 close[t] / close[t−1] − 1：剩下的没有「前收为 0」守卫（b1_dual_factor、b2 ×2、wave_type、hot_sectors），合并会改 0 前收时的行为；只减不增（v0.621）
+RAW_CHG_MAX = 5
+RAW_CHG = re.compile(
+    r"\b(close|c)\[(-1|\w+)\]\s*/\s*(close|c)\[(-2|\w+ - 1)\]\s*-\s*1\b"
+)
+RAW_BODY = re.compile(
+    r"abs\(\s*close(\[[^\]]+\])?\s*/\s*open_?(\[[^\]]+\])?\s*-\s*1\s*\)"
 )
 
 
@@ -281,3 +392,56 @@ def test_big_bear_drop_4pct_all_boards_v0618():
     assert not is_big_bear(9.0, 9.5, 10.0)  # 跌 5% 但收 > 开（假阴真阳另论）
     assert is_big_bear(10.0, 9.6004, 10.0)  # −3.996% round-2 = −4.00
     assert not is_big_bear(10.0, 9.0, 0.0)
+
+
+def _count_outside(pat, skip=("core/indicators.py",)):
+    n = 0
+    for p in _files():
+        if _rel(p) in skip:
+            continue
+        for line in p.read_text(encoding="utf-8").split("\n"):
+            if not line.strip().startswith("#") and pat.search(line):
+                n += 1
+    return n
+
+
+def test_raw_ma_and_change_only_decrease_v0621():
+    """owner 2026-11-30「合并」：收盘均线走 indicators.ma、日涨跌幅走 indicators.pct_change；内联写法只减不增。"""
+    n = _count_outside(RAW_MA)
+    assert n <= RAW_MA_MAX, (
+        f"indicators.py 之外 .rolling(N).mean() {n} 处 > 基线 {RAW_MA_MAX}：收盘均线请调 indicators.ma"
+    )
+    m = _count_outside(RAW_CHG)
+    assert m <= RAW_CHG_MAX, (
+        f"内联涨跌幅 {m} 处 > 基线 {RAW_CHG_MAX}：请调 indicators.pct_change"
+    )
+    b = _count_outside(RAW_BODY)
+    assert b == 0, f"内联实体幅度 {b} 处：请调 indicators.body_pct"
+
+
+def test_shared_helpers_bitwise_semantics_v0621():
+    import numpy as np
+
+    from custos.core.indicators import (
+        body_pct,
+        candle_body,
+        cross_down,
+        cross_up,
+        ma,
+        pct_change,
+        upper_shadow,
+    )
+
+    assert pct_change(10.5, 10.0, digits=None) == (10.5 / 10.0 - 1) * 100
+    assert pct_change(1.0, 0.0, digits=None, default=0.0) == 0.0
+    assert pct_change(1.0, 0.0, digits=None) is None and pct_change(10.5, 10.0) == 5.0
+    assert candle_body(10.0, 9.0) == 1.0 and upper_shadow(10.0, 10.5, 9.0) == 0.5
+    assert body_pct(10.0, 9.0) == abs(9.0 / 10.0 - 1) * 100
+    assert cross_up(np.array([1, 2.0]), np.array([1.5, 1.5])) and not cross_up(
+        np.array([2, 3.0]), np.array([1, 1.0])
+    )
+    assert cross_down(np.array([2, 1.0]), np.array([1.5, 1.5]))
+    import pandas as pd
+
+    c = pd.Series([1.0, 2, 3, 4])
+    assert ma(c, 2).equals(c.rolling(2).mean())

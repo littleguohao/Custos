@@ -37,7 +37,9 @@ from custos.core.indicators import (
     bbi_state,
     zhixing_state,
     _infer_price_limit,
+    body_pct as _body_pct,
     is_big_bear,
+    ma as _ma,
     pct_change,
 )
 from custos.core.indicators import ema  # noqa: E402  包 API 面：market_timing/__init__ re-export
@@ -185,9 +187,9 @@ def slope(vals: pd.Series, n: int) -> float | None:
         return None
     prev = float(vals.iloc[-n - 1])
     now = float(vals.iloc[-1])
-    if prev == 0:
-        return None
-    return (now / prev - 1) * 100
+    return pct_change(
+        now, prev, digits=None
+    )  # v0.621 涨跌幅唯一写法（prev == 0 ⇒ None）
 
 
 def _pv_snapshot(x: pd.DataFrame) -> dict[str, Any]:
@@ -215,7 +217,7 @@ def _pv_snapshot(x: pd.DataFrame) -> dict[str, Any]:
     #    live 实现都不一致 ⇒ 同一支票在选股链与持仓链可能得出相反的反转K 结论。
     #    实测约 2% 的日 K 在 7% 门槛上因此翻转，且方向是缩量回踩形态时本式更严。
     amplitude_pct = amplitude_pct_of(high, low, previous_close)
-    body_pct = abs(close / open_ - 1) * 100 if open_ else None
+    body_pct = _body_pct(open_, close) if open_ else None  # v0.621 实体幅度唯一写法
     volume_ratio_5 = volume / volume_ma5 if volume_ma5 else None
     volume_ratio_20 = volume / volume_ma20 if volume_ma20 else None
     volume_rank20 = float((x["volume"].tail(20) <= volume).sum()) / 20
@@ -422,10 +424,10 @@ def price_volume_state(df: pd.DataFrame, code: str = "") -> dict[str, Any]:
 def _trend_metrics(df: pd.DataFrame) -> dict[str, Any]:
     """均线值 / 斜率（展示用；v0.589 起趋势三态不再由均线判定）。"""
     close = df["close"]
-    ma25 = close.rolling(TREND_MA_FAST).mean()
-    ma60 = close.rolling(TREND_MA_SLOW).mean()
-    ma144 = close.rolling(TREND_MA_LONG1).mean()
-    ma240 = close.rolling(TREND_MA_LONG2).mean()
+    ma25 = _ma(close, TREND_MA_FAST)
+    ma60 = _ma(close, TREND_MA_SLOW)
+    ma144 = _ma(close, TREND_MA_LONG1)
+    ma240 = _ma(close, TREND_MA_LONG2)
     return {
         "c": float(close.iloc[-1]),
         "ma25v": float(ma25.iloc[-1]),

@@ -111,6 +111,13 @@
 | K 线阴阳 | `indicators.candle_side` | 假阴真阳底部算阳、顶部算阴；一字板按前收；假阳真阴暂按阳 |
 | 大阴线 | `indicators.is_big_bear` | v0.618：阴线且跌幅 ≥ 4%（round-2），所有板块一样（owner 2026-11-30）；持仓放量大阴、S 形态放量大阴惩罚共用 |
 | 交易日 | `runtime_guards.trading_day_status` | 人工覆盖 > 官方年度安排 > 通达信缓存 > 周末 > unknown（fail-closed）；v0.620 周报改用 |
+| 收盘均线 MA | `indicators.ma` | `close.rolling(n).mean()`；v0.621 起因子 / 持仓趋势统一调用 |
+| 涨跌幅 | `indicators.pct_change` | `digits=None` 不舍入、`default` 给前收为 0 的兜底（v0.621） |
+| K 线实体 / 实体幅度 / 上影线 | `indicators.candle_body` / `body_pct` / `upper_shadow` | 实体 = \|收 − 开\|；实体幅度 = \|收 / 开 − 1\| × 100；上影 = 高 − max(收, 开) |
+| 上穿 / 下穿 | `indicators.cross_up` / `cross_down` | 前一根 ≤（≥）、当根 >（<）；KDJ 金叉死叉与 J 负值计数共用 |
+| 去后缀大写裸码 | `code_utils.strip_suffix` | `str(code).strip().upper().split(".")[0]`；需要 6 位再 zfill |
+| 台账每日快照 / JSONL 合并写 / 读 JSON 缺省 | `paths.backup_ledger_daily` / `merge_write_jsonl` / `read_json_or` | append-only 台账首写前快照；去重原子写；缺失损坏返回默认值 |
+| TDX 重建连接重试 | `net_retry.call_with_reconnect` | 第 2 次起强制新连接 |
 | 量比 | `indicators.vol_ratio` / `vol_ma_prev` | 量 / 前 5 日均量（不含当根） |
 | MACD / EMA | `indicators.macd_series` / `ema` | 中式 ×2 柱 |
 | A 股个股 / 交易所识别 | `code_utils.is_ashare_stock` / `market_of` | 显式后缀优先；880 / 881 裸码为板块指数，不按 8 前缀误放 BJ；689 CDR 维持选股宇宙排除口径 |

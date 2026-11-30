@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 from custos.core.factors._util import resample_ready
-from custos.core.indicators import macd_series, resample
+from custos.core.indicators import ma as _ma, macd_series, resample
 
 FACTOR: dict[str, Any] = {
     "id": "qn_weekly180_setup",
@@ -141,7 +141,7 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
                 }
             close = wk["close"].astype(float).to_numpy()
             vol = wk["volume"].astype(float).to_numpy()
-            ma180 = wk["close"].astype(float).rolling(QN_MA_WEEK).mean().to_numpy()
+            ma180 = _ma(wk["close"].astype(float), QN_MA_WEEK).to_numpy()
             dif, dea, _h = macd_series(wk["close"])
             dv, ev = float(dif.iloc[-1]), float(dea.iloc[-1])
         else:

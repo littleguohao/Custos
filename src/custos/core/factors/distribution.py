@@ -22,7 +22,11 @@ from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
 from custos.core.indicators import (
     vol_ratio,
     _infer_price_limit,
+    body_pct,
+    candle_body,
     candle_side,
+    pct_change,
+    upper_shadow,
     qsx_series,
     dks_series,
 )  # noqa: E402
@@ -80,7 +84,9 @@ DIST_WINDMILL_VOL_RATIO = 1.5  # 待回测：天量=信号 K 量 ≥ 前20日量
 
 def _pct_chg(close, t: int) -> float:
     """t 日涨跌幅%（t=0 或前收为 0 → 0.0）。"""
-    return (close[t] / close[t - 1] - 1) * 100 if t >= 1 and close[t - 1] else 0.0
+    return (
+        pct_change(close[t], close[t - 1], digits=None, default=0.0) if t >= 1 else 0.0
+    )
 
 
 def _vol_ratio5(vol, t: int) -> float | None:
@@ -180,14 +186,14 @@ def _top_seg_stats(close, open_, vol, n: int) -> tuple[list, list, list, list]:
         for t in seg
     }
     bear_bodies = [
-        abs(close[t] / open_[t] - 1) * 100
+        body_pct(open_[t], close[t])
         for t in seg
         if side[t] < 0
         and open_[t]
         and close[t] != open_[t]  # 一字板实体为 0，不稀释实体均值
     ]
     bull_bodies = [
-        abs(close[t] / open_[t] - 1) * 100
+        body_pct(open_[t], close[t])
         for t in seg
         if side[t] > 0
         and open_[t]
@@ -464,8 +470,8 @@ def detect_top_windmill(df, code: str = "") -> dict[str, Any]:
         top60 = float(high[-60:].max()) if n >= 60 else float(high.max())
         hit = None
         for t in range(n - 1, max(0, n - DIST_RECENT) - 1, -1):  # 取最近一根
-            body = abs(close[t] - open_[t])
-            upper = high[t] - max(close[t], open_[t])
+            body = candle_body(open_[t], close[t])
+            upper = upper_shadow(open_[t], high[t], close[t])
             # 振幅走 indicators.amplitude_pct（唯一实现，分母=前收）——不写内联
             # (high-low)/x（有单实现守卫）。
             amp = amplitude_pct_of(high[t], low[t], close[t - 1] if t >= 1 else None)

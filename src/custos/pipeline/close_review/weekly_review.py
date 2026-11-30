@@ -1144,16 +1144,22 @@ def _risk_levels_of_week(base, days):
     return risk_levels
 
 
-def _week_trade_stats(base: Path, week: dict, unavailable: list[str]) -> dict:
-    """台账加载与本周成交统计（笔数/金额/费用）。"""
+def period_trades(base: Path, rng: dict, unavailable: list[str]) -> tuple:
+    """台账加载 + 区间成交切分（周报 / 月报共用，v0.621）：(全部成交, 区间成交, 买入, 卖出)。台账缺失记 unavailable、按空表。"""
     ledger_path = base / "data" / "trades" / "master_trade_ledger.csv"
     all_trades = parse_ledger(ledger_path)
     if all_trades is None:
         unavailable.append(f"成交台账缺失：{ledger_path}")
         all_trades = []
-    week_trades = [t for t in all_trades if week["start"] <= t["date"] <= week["end"]]
-    buys = [t for t in week_trades if t["side"] == BUY]
-    sells = [t for t in week_trades if t["side"] == SELL]
+    period = [t for t in all_trades if rng["start"] <= t["date"] <= rng["end"]]
+    buys = [t for t in period if t["side"] == BUY]
+    sells = [t for t in period if t["side"] == SELL]
+    return all_trades, period, buys, sells
+
+
+def _week_trade_stats(base: Path, week: dict, unavailable: list[str]) -> dict:
+    """台账加载与本周成交统计（笔数/金额/费用）。"""
+    all_trades, week_trades, buys, sells = period_trades(base, week, unavailable)
     return {
         "all_trades": all_trades,
         "week_trades": week_trades,

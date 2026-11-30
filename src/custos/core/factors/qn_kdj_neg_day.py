@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from custos.core.indicators import kdj_series
+from custos.core.indicators import cross_down, cross_up, kdj_series
 
 FACTOR: dict[str, Any] = {
     "id": "qn_kdj_neg_day",
@@ -49,7 +49,7 @@ def _find_death_cross(k, d) -> Optional[int]:
     """末根之前最近一次死叉的位置（距末根的根数，0 不算——死叉当日不计入负值计数）。"""
     n = len(k)
     for i in range(n - 2, max(0, n - 1 - QN_CROSS_LOOKBACK), -1):
-        if k[i - 1] >= d[i - 1] and k[i] < d[i]:
+        if cross_down(k, d, i):  # v0.621 死叉唯一写法
             return n - 1 - i
     return None
 
@@ -91,7 +91,7 @@ def _smooth_decline(open_, close, j, cross_bars_ago: int) -> bool:
 
 def _kd20_golden(k, d, j) -> dict[str, Any]:
     """另腿：KD 20 以下金叉（K 上穿 D，且 K/D/J 均 < 20）。"""
-    cross_today = bool(k[-1] > d[-1] and k[-2] <= d[-2])
+    cross_today = cross_up(k, d)  # v0.621 金叉唯一写法
     low = bool(
         k[-1] < QN_KD20_LEVEL and d[-1] < QN_KD20_LEVEL and j[-1] < QN_KD20_LEVEL
     )

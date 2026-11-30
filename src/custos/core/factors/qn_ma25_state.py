@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Any
 
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
-from custos.core.indicators import macd_series
+from custos.core.indicators import ma as _ma, macd_series
 
 FACTOR: dict[str, Any] = {
     "id": "qn_ma25_state",
@@ -68,7 +68,7 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
         if _arr is None:
             close, _high, _low, vol = _ohlcv_arrays(df)
             open_ = df["open"].astype(float).to_numpy()
-            ma25 = df["close"].astype(float).rolling(QN_MA25_WIN).mean().to_numpy()
+            ma25 = _ma(df["close"].astype(float), QN_MA25_WIN).to_numpy()
             _dif, _dea, hist = macd_series(df["close"])
             macd_red = bool(float(hist.iloc[-1]) > 0)
         else:

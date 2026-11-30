@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
+from custos.core.indicators import ma as _ma
 
 FACTOR: dict[str, Any] = {
     "id": "qn_bullish_engulf",
@@ -62,8 +63,8 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
             close, _high, _low, vol = _ohlcv_arrays(df)
             open_ = df["open"].astype(float).to_numpy()
             c = df["close"].astype(float)
-            ma5 = c.rolling(5).mean().to_numpy()
-            ma10 = c.rolling(10).mean().to_numpy()
+            ma5 = _ma(c, 5).to_numpy()
+            ma10 = _ma(c, 10).to_numpy()
         else:
             close = _arr["close"][:n]
             open_ = _arr["open"][:n]

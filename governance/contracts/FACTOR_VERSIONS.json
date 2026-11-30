@@ -47,18 +47,23 @@
     },
     "b1_pullback_fit": {
       "version": 1,
-      "source_digest": "8d06bd3481eaa3dc00a7",
+      "source_digest": "94098ce94011fc60db3f",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "b1_structure": {
       "version": 10,
-      "source_digest": "534d6716ee8afba0f9d1",
+      "source_digest": "1ae0f399b3e513999d57",
       "history": [
         {
           "version": 1,
@@ -149,12 +154,17 @@
           "version": 10,
           "date": "2026-11-30",
           "change": "持仓上升 / 下降 N 结构停用并删除（owner 2026-11-30「持仓只看 BBI / 均线」）"
+        },
+        {
+          "version": 10,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "b2_surge_factor": {
       "version": 1,
-      "source_digest": "49743b055927f16bc6dd",
+      "source_digest": "92298940153f09baada9",
       "history": [
         {
           "version": 1,
@@ -165,6 +175,11 @@
           "version": 1,
           "date": "2026-11-10",
           "refactor": "v0.505 新增 b2_series 与 _arr_pre 预计算通道（研究提速）；判定逻辑同一函数体，逐前缀完整报告等价钉测，语义不变"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
@@ -181,7 +196,7 @@
     },
     "bottom_patterns": {
       "version": 3,
-      "source_digest": "9e5bea7cdbe5f7f4a14a",
+      "source_digest": "e73224a8e75d97dadc73",
       "history": [
         {
           "version": 1,
@@ -202,6 +217,11 @@
           "version": 3,
           "date": "2026-11-25",
           "change": "价格高低点改用 MACD 平台点、MACD 背离统一走 macd_divergence_v2_arrays；删分型摆点与旧背离 / 旧 ①② 实现（owner 2026-11-25）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
         }
       ]
     },
@@ -223,7 +243,7 @@
     },
     "distribution": {
       "version": 6,
-      "source_digest": "7764b3e07e2feb1295a9",
+      "source_digest": "f7cbcfd06d9506832924",
       "history": [
         {
           "version": 1,
@@ -284,6 +304,16 @@
           "version": 6,
           "date": "2026-11-25",
           "refactor": "量比分母改调 indicators.vol_ma_prev / vol_ratio 唯一实现（输出逐位不变，快照钉测通过）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
         }
       ]
     },
@@ -311,7 +341,7 @@
     },
     "ignition": {
       "version": 3,
-      "source_digest": "61e936cb688273bfef9b",
+      "source_digest": "33cd0a42316662a08dce",
       "history": [
         {
           "version": 1,
@@ -337,6 +367,16 @@
           "version": 3,
           "date": "2026-11-25",
           "refactor": "量比分母改调 indicators.vol_ma_prev / vol_ratio 唯一实现（输出逐位不变，快照钉测通过）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
         }
       ]
     },
@@ -513,29 +553,39 @@
     },
     "qn_bullish_engulf": {
       "version": 1,
-      "source_digest": "3db6658de37a36306e77",
+      "source_digest": "4b4c934b3fc2b5fae0af",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "qn_kdj_neg_day": {
       "version": 1,
-      "source_digest": "a52312f94d04093a8bdc",
+      "source_digest": "cb2c02dd24542883b934",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "qn_ma144_launch": {
       "version": 2,
-      "source_digest": "175c579782f7f1f66578",
+      "source_digest": "33b9a4b6be0e3619c3c5",
       "history": [
         {
           "version": 1,
@@ -546,28 +596,43 @@
           "version": 2,
           "date": "2026-11-25",
           "change": "涨停 / 涨跌停幅度统一口径（owner 2026-11-25：通达信 ZT 公式，限幅按代码前缀，去掉行情自纠）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "qn_ma25_state": {
       "version": 1,
-      "source_digest": "9aaa9be78093f87af3b1",
+      "source_digest": "6b9bacbdb31cd4e296bc",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "qn_ma_converge": {
       "version": 1,
-      "source_digest": "1492cd25c1334c57cea7",
+      "source_digest": "cd96c034da41879a6082",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
@@ -584,7 +649,7 @@
     },
     "qn_shrink_limit_up": {
       "version": 2,
-      "source_digest": "dd83234f6ffc8d66b5d5",
+      "source_digest": "43dae4090898863b7591",
       "history": [
         {
           "version": 1,
@@ -595,6 +660,11 @@
           "version": 2,
           "date": "2026-11-25",
           "change": "涨停 / 涨跌停幅度统一口径（owner 2026-11-25：通达信 ZT 公式，限幅按代码前缀，去掉行情自纠）"
+        },
+        {
+          "version": 2,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
@@ -611,23 +681,33 @@
     },
     "qn_volume_surge_cut": {
       "version": 1,
-      "source_digest": "4b9f44edc91e81602d34",
+      "source_digest": "a8da0ec9b68e6a80b777",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
     "qn_weekly180_setup": {
       "version": 1,
-      "source_digest": "ffd39c404795ebb1786e",
+      "source_digest": "1155876d0bdd18f7b68f",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
@@ -644,7 +724,7 @@
     },
     "reversal_quality": {
       "version": 1,
-      "source_digest": "d149717e78bc54e21c95",
+      "source_digest": "848b7488424e226632f1",
       "history": [
         {
           "version": 1,
@@ -655,6 +735,11 @@
           "version": 1,
           "date": "2026-11-25",
           "refactor": "量比分母改调 indicators.vol_ma_prev / vol_ratio 唯一实现（输出逐位不变，快照钉测通过）"
+        },
+        {
+          "version": 1,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
         }
       ]
     },
@@ -682,7 +767,7 @@
     },
     "s_shape": {
       "version": 3,
-      "source_digest": "e75fff93cf7e9c67176c",
+      "source_digest": "24bbac450b53a5ab7f78",
       "history": [
         {
           "version": 1,
@@ -718,6 +803,16 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "J<13、振幅 ≤7 改读 b1_thresholds（默认值同，输出逐位不变）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 3,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
         }
       ]
     },
@@ -833,7 +928,7 @@
     },
     "technical_monitor": {
       "version": 6,
-      "source_digest": "f802ed0d6504808aaaa8",
+      "source_digest": "f65277b158635c17f069",
       "history": [
         {
           "version": 1,
@@ -884,6 +979,16 @@
           "version": 6,
           "date": "2026-11-30",
           "change": "analyze 不再输出 n_structure / descending_n_structure（持仓 N 结构停用，owner 2026-11-30）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "均线 / 涨跌幅 / 实体上影 / 金叉死叉改调 indicators 唯一写法（对拍 190 根 × 17 项逐位一致）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
         }
       ]
     }

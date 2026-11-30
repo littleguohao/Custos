@@ -252,8 +252,11 @@ def cci(df: pd.DataFrame, n: int = 14) -> pd.Series:
     return out.replace([np.inf, -np.inf], np.nan)
 
 
-def pct_change(a, b, *, digits: int = 4) -> float | None:
-    """从 b 到 a 的涨跌幅（百分数，默认保留 4 位）；b 为 None/0 或 a 为 None 时返回 None。
+def pct_change(a, b, *, digits: int | None = 4, default: Any = None) -> Any:
+    """从 b 到 a 的涨跌幅（百分数，默认保留 4 位）；b 为 None/0 或 a 为 None 时返回 ``default``（缺省 None）。
+
+    v0.621：``digits=None`` = 不舍入（因子内联的 ``(c/前收 − 1) × 100`` 收到这里，逐位不变），
+    ``default`` 给原来写 ``... if 前收 else 0.0`` 的调用方。
 
     2026-08-07 从 `market_timing_collector` 与 `refresh_market_indices` 两份
     逐字相同的私有 `pct(a, b)` 收敛而来。
@@ -279,8 +282,39 @@ def pct_change(a, b, *, digits: int = 4) -> float | None:
     属口径变更，已记录于 CHANGELOG v0.43。
     """
     if b in (None, 0) or a is None:
-        return None
-    return round((a / b - 1) * 100, digits)
+        return default
+    v = (a / b - 1) * 100
+    return v if digits is None else round(v, digits)
+
+
+def ma(close: pd.Series, n: int) -> pd.Series:
+    """简单移动均线（**全项目唯一写法**，v0.621）：``close.rolling(n).mean()``，前 n−1 根 NaN。"""
+    return close.rolling(n).mean()
+
+
+def candle_body(open_, close):
+    """K 线实体（价差，非百分比；v0.621 唯一写法）：``|收 − 开|``。"""
+    return abs(close - open_)
+
+
+def body_pct(open_, close):
+    """实体幅度 %（相对开盘，v0.621 唯一写法）：``|收 / 开 − 1| × 100``；开盘为 0 的守卫由调用方按原样保留。"""
+    return abs(close / open_ - 1) * 100
+
+
+def upper_shadow(open_, high, close):
+    """上影线（价差；v0.621 唯一写法）：``高 − max(收, 开)``（参数顺序同原内联，NaN 行为不变）。"""
+    return high - max(close, open_)
+
+
+def cross_up(a, b, i: int = -1) -> bool:
+    """第 i 根 a 上穿 b（金叉，v0.621 唯一写法）：前一根 a ≤ b 且当根 a > b。a / b 为可位置索引的数组。"""
+    return bool(a[i - 1] <= b[i - 1] and a[i] > b[i])
+
+
+def cross_down(a, b, i: int = -1) -> bool:
+    """第 i 根 a 下穿 b（死叉，v0.621 唯一写法）：前一根 a ≥ b 且当根 a < b。"""
+    return bool(a[i - 1] >= b[i - 1] and a[i] < b[i])
 
 
 BIG_BEAR_DROP_PCT = 4.0  # 大阴线：跌幅 ≥ 4%，所有板块一样（owner 2026-11-30）
@@ -490,8 +524,8 @@ def kdj(df: pd.DataFrame, n=9, m1=3, m2=3) -> dict[str, Any]:
         "d": round(float(d.iloc[-1]), 4),
         "j": round(jv, 4),
         "j_prev": round(float(j.iloc[-2]), 4),
-        "golden_cross": bool(k.iloc[-2] <= d.iloc[-2] and k.iloc[-1] > d.iloc[-1]),
-        "death_cross": bool(k.iloc[-2] >= d.iloc[-2] and k.iloc[-1] < d.iloc[-1]),
+        "golden_cross": cross_up(k.to_numpy(), d.to_numpy()),
+        "death_cross": cross_down(k.to_numpy(), d.to_numpy()),
         "state": state,
     }
 
@@ -576,7 +610,7 @@ def zhixing_state(
     qsx_last = float(qsx.iloc[-1])
     dks_last = float(dks.iloc[-1])
     c = float(close.iloc[-1])
-    ma1 = float(close.rolling(60).mean().iloc[-1]) if len(close) >= 60 else None
+    ma1 = float(ma(close, 60).iloc[-1]) if len(close) >= 60 else None
     ma2 = float(ema(close, 13).iloc[-1])
     return {
         "available": True,

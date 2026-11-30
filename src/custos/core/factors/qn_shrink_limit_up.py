@@ -27,6 +27,7 @@ from typing import Any
 
 from custos.core.code_utils import is_limit_up
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
+from custos.core.indicators import ma as _ma, pct_change
 
 FACTOR: dict[str, Any] = {
     "id": "qn_shrink_limit_up",
@@ -71,7 +72,7 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
             open_ = df["open"].astype(float).to_numpy()
             v20 = df["volume"].astype(float).rolling(20).mean().to_numpy()
             c = df["close"].astype(float)
-            ma_lasts = {w: float(c.rolling(w).mean().iloc[-1]) for w in (25, 60, 144)}
+            ma_lasts = {w: float(_ma(c, w).iloc[-1]) for w in (25, 60, 144)}
         else:
             close = _arr["close"][:n]
             open_ = _arr["open"][:n]
@@ -83,7 +84,7 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
                 144: float(_arr["ma144"][n - 1]),
             }
         # 腿① 涨停
-        chg = (close[-1] / close[-2] - 1) * 100 if close[-2] else 0.0
+        chg = pct_change(close[-1], close[-2], digits=None, default=0.0)
         limit_up = is_limit_up(
             code, chg, close=close[-1], prev_close=close[-2]
         )  # v0.590 唯一口径

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 import numpy as np
-from custos.core.indicators import j_series as _j_canonical
+from custos.core.indicators import j_series as _j_canonical, ma as _ma
 
 
 FACTOR: dict[str, Any] = {
@@ -87,8 +87,8 @@ def compute_b1_pullback_fit(df=None, precomputed=None, n=None) -> dict[str, Any]
             c = df["close"].astype(float).reset_index(drop=True)
             v = df["volume"].astype(float).reset_index(drop=True)
             op = df["open"].astype(float).reset_index(drop=True)
-            ma5_last = c.rolling(5).mean().iloc[-1]
-            ma10_last = c.rolling(10).mean().iloc[-1]
+            ma5_last = _ma(c, 5).iloc[-1]
+            ma10_last = _ma(c, 10).iloc[-1]
             ma60_last = c.rolling(min(B1PB_TREND_MA, n)).mean().iloc[-1]
             jser = _j_canonical(df, fill_na=50.0)
         look = min(45, n)

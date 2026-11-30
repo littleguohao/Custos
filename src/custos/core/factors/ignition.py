@@ -31,7 +31,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays  # noqa: E402
-from custos.core.indicators import vol_ma_prev  # noqa: E402  量比唯一实现
+from custos.core.indicators import candle_body, pct_change, vol_ma_prev  # noqa: E402  量比 / 实体 / 涨跌幅唯一实现
 
 FACTOR: dict[str, Any] = {
     "id": "ignition",
@@ -79,7 +79,7 @@ def check_ignition(df) -> dict[str, Any]:
         if not base5:
             continue
         vr = float(vol[t] / base5)
-        chg = (close[t] / close[t - 1] - 1) * 100 if close[t - 1] else 0.0
+        chg = pct_change(close[t], close[t - 1], digits=None, default=0.0)
         is_bull = close[t] > open_[t]
         prev5 = vol[t - 10 : t - 5].mean()
         pre_contracted = (prev5 == 0) or (base5 <= prev5)
@@ -185,7 +185,7 @@ def check_pullback_shrink_v2(df, dks_last: Optional[float] = None) -> dict[str, 
     base5 = vol_ma_prev(vol, n - 1)
     vr = float(vol[-1] / base5) if base5 else None
     yin = bool(close[-1] < open_[-1])
-    body = abs(close[-1] - open_[-1]) / close[-2] * 100 if close[-2] else 0.0
+    body = candle_body(open_[-1], close[-1]) / close[-2] * 100 if close[-2] else 0.0
     # v0.594：前一有效低点 = 上涨段内最后一个已完成的 MACD 平台底（owner 2026-11-25「价格高低点改用平台点」；🔄 原收盘 3 根分型停用）
     from custos.core.factors.b1_structure import macd_platform_segments  # noqa: PLC0415
 

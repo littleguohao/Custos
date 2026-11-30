@@ -43,7 +43,12 @@ import pandas as pd
 
 # 原先的 screening/market_timing 两项已于 2026-08-08 删除：本模块只依赖 src 根
 
-from custos.core.indicators import j_series as _j_canonical  # noqa: E402
+from custos.core.indicators import (  # noqa: E402
+    candle_body,
+    j_series as _j_canonical,
+    ma as _ma,
+    upper_shadow,
+)
 from custos.core.b1_thresholds import J_LOW_THRESHOLD  # noqa: E402  L0 唯一来源；见 B2_J_LOW 注释
 
 FACTOR: dict[str, Any] = {
@@ -117,7 +122,7 @@ def b2_series(df: pd.DataFrame) -> dict[str, Any]:
         "low": low,
         "vol": vol,
         "open": open_,
-        "ma60": pd.Series(close).rolling(SURGE_MA_CROSS).mean().to_numpy(),
+        "ma60": _ma(pd.Series(close), SURGE_MA_CROSS).to_numpy(),
         "j": _j_series(df),
     }
 
@@ -147,8 +152,8 @@ def _b2_core_conditions(close, vol, j, t: int):
 
 def _b2_upper_shadow(close, high, open_, t: int):
     """⑤ 无上影线最好（加分项,不作硬条件）→ (body, upper, no_upper)。"""
-    body = float(abs(close[t] - open_[t]))
-    upper = float(high[t] - max(close[t], open_[t]))
+    body = float(candle_body(open_[t], close[t]))
+    upper = float(upper_shadow(open_[t], high[t], close[t]))
     no_upper = bool(body > 0 and upper <= body * B2_NO_UPPER_SHADOW_FRAC)
     return body, upper, no_upper
 
@@ -242,7 +247,7 @@ def detect_bottom_surge(
             close, vol, ma60 = _arr_pre["close"], _arr_pre["vol"], _arr_pre["ma60"]
         else:
             close, _high, _low, vol, _ = _arr(df)
-            ma60 = pd.Series(close).rolling(SURGE_MA_CROSS).mean().to_numpy()
+            ma60 = _ma(pd.Series(close), SURGE_MA_CROSS).to_numpy()
 
         best = None
         start = max(SURGE_NEW_HIGH_DAYS, n - lookback)

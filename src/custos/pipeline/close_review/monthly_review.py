@@ -47,8 +47,6 @@ from custos.pipeline.close_review.cooldowns import (  # noqa: E402
     win_rate_check,
 )
 from custos.pipeline.close_review.weekly_review import (
-    BUY,
-    SELL,
     _bear_regime_stats,
     _loss_structure,
     _no_trade_confirmations,
@@ -58,7 +56,7 @@ from custos.pipeline.close_review.weekly_review import (
     _trading_days_and_reviews,
     fifo_pair,
     load_amv_regimes,
-    parse_ledger,
+    period_trades,
     portfolio_trajectory,
     sse_daily_map,
 )
@@ -104,14 +102,7 @@ def month_dates(rng: dict) -> list[str]:
 
 def _month_trade_stats(base: Path, rng: dict, unavailable: list[str]) -> dict:
     """台账加载与本月成交统计（复用 weekly_review 的解析，口径只有一份）。"""
-    ledger_path = base / "data" / "trades" / "master_trade_ledger.csv"
-    all_trades = parse_ledger(ledger_path)
-    if all_trades is None:
-        unavailable.append(f"成交台账缺失：{ledger_path}")
-        all_trades = []
-    month_trades = [t for t in all_trades if rng["start"] <= t["date"] <= rng["end"]]
-    buys = [t for t in month_trades if t["side"] == BUY]
-    sells = [t for t in month_trades if t["side"] == SELL]
+    all_trades, month_trades, buys, sells = period_trades(base, rng, unavailable)
     return {
         "all_trades": all_trades,
         "month_trades": month_trades,

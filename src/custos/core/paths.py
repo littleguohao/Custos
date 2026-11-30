@@ -221,6 +221,68 @@ def read_json(path: Path, default: Any) -> Any:
     )
 
 
+def read_json_or(path: Path, default: Any) -> Any:
+    """读 JSON，缺失 / 损坏（OSError / ValueError）返回 default（v0.621 从 screening 三份 ``_load_json`` 收来，逐字同）。
+    编码保持 ``utf-8``（带 BOM 的文件按损坏处理、返回 default），与 ``read_json`` 的 ``utf-8-sig`` 不同——合并时保留原行为。"""
+    import json as _json
+
+    try:
+        return _json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def backup_ledger_daily(path: Path, label: str) -> None:
+    """append-only 台账每日首写前快照到 ``<name>.bak_YYYYMMDD``（已存在跳过；失败只 WARN 不阻断主链写）。
+
+    v0.621 从 amv_state / plan_shadow_ledger / window_usage 三份逐字同的 ``_backup_ledger_daily`` 收来；
+    纪律来源：2026-09-21 覆盖式写入灭失 0AMV 台账 8215 行。``label`` 只进 WARN 文案。"""
+    import sys as _sys
+
+    if not path.exists():
+        return
+    bak = path.with_name(f"{path.name}.bak_{cn_now().strftime('%Y%m%d')}")
+    if bak.exists():
+        return
+    try:
+        bak.write_bytes(path.read_bytes())
+    except Exception as exc:  # noqa: BLE001 — 快照失败不阻断主链写  # pylint: disable=broad-exception-caught
+        print(
+            f"[WARN] {label}当日快照失败: {type(exc).__name__}: {exc}",
+            file=_sys.stderr,
+        )
+
+
+def merge_write_jsonl(path: Path, records: list[dict], key: Any, sort_key: Any) -> dict:
+    """按 ``key(r)`` 去重合并写 JSONL（原子写；后来者覆盖），按 ``sort_key`` 排序。坏行跳过。
+    返回 ``{before, after, added}``。v0.621 从 fetch_pit_financials / fetch_market_cap 两份 ``merge_write`` 收来。"""
+    import json as _json
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    existing: dict[tuple, dict] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                r = _json.loads(line)
+            except ValueError:
+                continue
+            existing[key(r, lenient=True)] = r
+    before = len(existing)
+    for r in records:
+        existing[key(r, lenient=False)] = r
+    rows = sorted(existing.values(), key=sort_key)
+    tmp = path.with_suffix(".jsonl.tmp")
+    tmp.write_text(
+        "\n".join(_json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
+        encoding="utf-8",
+    )
+    tmp.replace(path)
+    return {"before": before, "after": len(rows), "added": len(rows) - before}
+
+
 def write_json(path, obj, *, indent: int = 2) -> None:
     """写 JSON 产物：建父目录 + `ensure_ascii=False` + **`allow_nan=False`**。
 

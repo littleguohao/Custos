@@ -37,6 +37,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
+from custos.core.net_retry import call_with_reconnect  # noqa: E402
 from custos.core.paths import TDX_ROOT, cn_today, cn_now, MARKET_DIR, TRADES_DIR  # noqa: E402
 from custos.core.indicators import pct_change
 from custos.core.code_utils import norm_code, fnum as _fnum  # noqa: E402
@@ -108,20 +109,8 @@ def _get_client(force_new: bool = False):
 
 
 def _client_call(fn, *, tries: int = 2, what: str = "tdx"):
-    """调用 TDX 协议，连接失效时**重建连接**再试（用同一个死连接重试没有意义）。"""
-    last = None
-    for i in range(max(1, tries)):
-        try:
-            return fn(_get_client(force_new=(i > 0)))
-        except Exception as e:  # noqa: BLE001
-            last = e
-            if i + 1 < tries:
-                print(
-                    f"[WARN] {what} 第 {i + 1} 次失败（{type(e).__name__}: {e}），"
-                    f"重建连接重试",
-                    file=sys.stderr,
-                )
-    raise RuntimeError(f"{what} 连续 {tries} 次失败: {last}")
+    """调用 TDX 协议，连接失效时**重建连接**再试（v0.621 唯一实现 ``net_retry.call_with_reconnect``）。"""
+    return call_with_reconnect(fn, _get_client, tries=tries, what=what)
 
 
 def get_market(code: str) -> int:

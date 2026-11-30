@@ -19,7 +19,7 @@ from custos.datasource.news.cls_priority import render_cls_article
 
 from custos.core.paths import DATA, PLANS, REVIEW_DIR, REVIEWS, cn_now, daily_report_dir
 from custos.core.paths import read_json as load
-from custos.core.code_utils import fnum
+from custos.core.code_utils import bare_code, fnum
 from custos.core import report_audit
 from custos.core.runtime_guards import previous_confirmed_trading_day
 
@@ -46,7 +46,7 @@ def clean(v: Any, d="待确认"):
 
 
 def code(v: Any):
-    return str(v or "").split(".")[0]
+    return bare_code(v)
 
 
 def num(v: Any, digits=2):

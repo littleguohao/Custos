@@ -28,8 +28,9 @@ import pandas as pd
 
 from custos.core.indicators import (
     amplitude_pct as amplitude_pct_of,
+    pct_change,
     vol_ma_prev,
-)  # 振幅唯一实现
+)  # 振幅 / 涨跌幅唯一实现
 
 # ⚠️ 阈值**保持与 backtest_factors 原值一致**（对称 ±2%）并**刻意不读环境变量** ——
 # 改了会作废已有回测数字，而那些数字已在重跑清单里（R2 P1）。
@@ -86,9 +87,8 @@ def score(
         pts = 0
         pts += int(vma5 > 0 and vol[-1] / vma5 <= REVK_VOL_RATIO)  # 缩量
         pts += int((v20 <= vol[-1]).mean() <= REVK_VOL_PCTILE)  # 量底10%
-        pts += int(
-            close[-2] and abs(close[-1] / close[-2] - 1) * 100 <= REVK_CHG_PCT
-        )  # 小实体
+        chg = pct_change(close[-1], close[-2], digits=None)  # v0.621 涨跌幅唯一写法
+        pts += int(chg is not None and abs(chg) <= REVK_CHG_PCT)  # 小实体
         # 振幅≤7%：收敛到 `indicators.amplitude_pct`（全项目唯一实现，2026-08-10）。
         # ⚠️ 它是**纯公式、不读 env**，所以收敛不违反本因子「阈值钉死」的原则
         #    （钉死的是 REVK_AMP_PCT 这个数，不是怎么算振幅）。

@@ -129,6 +129,7 @@ from custos.core.factors.j_low_gate import j_low_gate_hit  # noqa: E402  # noqa:
 
 
 from custos.core.paths import (
+    read_json_or,
     DATA,
     RISK_DIR,
     SCREEN_FORMULA_REGISTRY_FILE,
@@ -301,11 +302,7 @@ J_GATE_REQUIRED_DEFAULT = (
 FUND_FLOW_SECTOR_MIN_NAME = 2  # 板块名整名匹配所需最小长度（短于此视为不可判，不给分）
 
 
-def _load_json(path: Path, default: Any) -> Any:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+_load_json = read_json_or  # v0.621 缺失 / 损坏返回 default 的唯一实现（core/paths）
 
 
 def _append_reason(existing: str, new: str) -> str:

@@ -32,6 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
+from custos.core.net_retry import call_with_reconnect  # noqa: E402
 from custos.core.paths import (
     TDX_ROOT,
     cn_today,
@@ -40,6 +41,7 @@ from custos.core.paths import (
     snapshot_bar_violation,
 )  # noqa: E402
 from custos.core.code_utils import (
+    strip_suffix,
     ASHARE_STOCK_PREFIXES,
     SH_INDEX_BARE,
     market_of,
@@ -143,23 +145,10 @@ def _get_client(force_new: bool = False):
 
 
 def _with_client_retry(fn, *, tries: int = 2, what: str = "tdx"):
-    """调用 TDX 协议，连接失效时**重建连接**再试。
-
-    第 2 次起强制新建连接——重试用同一个死连接是没意义的（原实现的问题就在这）。
-    """
-    last: Optional[Exception] = None
-    for i in range(max(1, tries)):
-        try:
-            return fn(_get_client(force_new=(i > 0)))
-        except Exception as e:  # noqa: BLE001
-            last = e
-            if i + 1 < tries:
-                print(
-                    f"[WARN] {what} 第 {i + 1} 次失败（{type(e).__name__}: {e}），"
-                    f"重建连接重试",
-                    file=sys.stderr,
-                )
-    raise LocalTdxError(f"{what} 连续 {tries} 次失败: {last}") from last
+    """调用 TDX 协议，连接失效时**重建连接**再试（v0.621 唯一实现 ``net_retry.call_with_reconnect``；全部失败抛 LocalTdxError from 最后一次异常）。"""
+    return call_with_reconnect(
+        fn, _get_client, tries=tries, what=what, error=LocalTdxError, chain=True
+    )
 
 
 class LocalTdxError(RuntimeError):
@@ -234,10 +223,7 @@ def normalize_code(code: str) -> str:
 
 def _strip_suffix(code: str) -> str:
     """Return pure 6-digit code without suffix."""
-    s = str(code).strip().upper()
-    if "." in s:
-        s = s.split(".")[0]
-    return s.zfill(6)
+    return strip_suffix(code).zfill(6)  # v0.621 去后缀唯一写法
 
 
 def _get_market_code(code: str) -> int:

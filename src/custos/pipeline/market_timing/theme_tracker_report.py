@@ -43,7 +43,7 @@ from custos.core.paths import (  # noqa: E402
     SECTORS_DIR,
 )
 from custos.core.contracts import require  # noqa: E402
-from custos.core.code_utils import market_of  # noqa: E402
+from custos.core.code_utils import bare_code, market_of  # noqa: E402
 from custos.datasource.local_tdx import tq_sector as _tq_sector  # noqa: E402
 
 SECTOR_DIR = SECTORS_DIR
@@ -292,7 +292,7 @@ def holding_industry_names(date: str) -> dict[str, str]:
     records = load_json(files[-1], []) or []
     out: dict[str, str] = {}
     for r in records:
-        code6 = str(r.get("code") or "").split(".")[0]
+        code6 = bare_code(r.get("code"))
         industry = str(r.get("industry") or "").strip()
         if code6 and industry:
             out[code6] = industry
@@ -329,7 +329,7 @@ def pick_industry_sector(
     if not live:
         return None
     counts = {
-        str(s.get("code") or "").split(".")[0]: s.get("stock_count") or 0
+        bare_code(s.get("code")): s.get("stock_count") or 0
         for s in (sector_map.get("sectors") or [])
     }
     best = max(live, key=lambda c: (counts.get(c, 0), c))
@@ -424,7 +424,7 @@ def resolve_holding_sector(
     返回 (sector, status)：status ∈ fit / no_mapping（无候选板块）
     / fit_insufficient（有候选但贴合全无效）。sector 为 None 时是后两种。
     """
-    code6 = str(holding.get("code") or "").split(".")[0]
+    code6 = bare_code(holding.get("code"))
     industry_sector = (
         pick_industry_sector(industry_name, sector_map, fit_cache)
         if industry_name
@@ -459,7 +459,7 @@ def resolve_holding_rows(date: str) -> dict[str, dict[str, Any]]:
     fit_cache: dict[str, Any] = {}  # 同一报告内板块收益序列只读一次
     out: dict[str, dict[str, Any]] = {}
     for h in holdings:
-        code6 = str(h.get("code") or "").split(".")[0]
+        code6 = bare_code(h.get("code"))
         sector, source = resolve_holding_sector(
             h, sector_map, industry_names.get(code6), fit_cache
         )

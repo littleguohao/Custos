@@ -315,7 +315,7 @@ def compute_delta_catalyst(df) -> dict[str, Any]:
         return {"points": 0.0, "available": False}
     rng = float(high[-1] - low[-1])
     closing_strength = (float(close[-1] - low[-1]) / rng) if rng else 0.0
-    chg = (close[-1] / close[-2] - 1) * 100 if close[-2] else 0.0
+    chg = pct_change(close[-1], close[-2], digits=None, default=0.0)
     prev_bear = close[-2] < open_[-2]
     engulf = bool(close[-1] > open_[-1] and prev_bear and close[-1] >= open_[-2])
     low20 = float(low[-20:].min()) if n >= 20 else float(low.min())
@@ -561,7 +561,7 @@ def _is_reversal_k(close, high, low, n: int, j, extreme: bool) -> bool:
     2026-08-09 对齐 live 口径（enrich_candidates 经 b1_thresholds）：
     振幅分母 low→prev_close，涨跌幅判定改 round-2（change_in_range，2026-08-07 owner 拍板）。
     """
-    chg = (close[-1] / close[-2] - 1) * 100 if n >= 2 and close[-2] else 0.0
+    chg = pct_change(close[-1], close[-2], digits=None, default=0.0) if n >= 2 else 0.0
     # ⚠️ 收敛到 `indicators.amplitude_pct`（全项目唯一实现，2026-08-10）。
     #    算不出时它返回 **None** 而非 0.0 —— 0.0 会被 `<= 7` 判成「振幅很小」，
     #    把「算不出」显示成「符合条件」。本因子下游按数值比较，故保留 0.0 兜底，
@@ -900,7 +900,7 @@ def _delta_at(i: int, a: dict[str, Any]) -> float:
     close, high, low, open_ = a["close"], a["high"], a["low"], a["open"]
     rng_ = float(high[i] - low[i])
     closing_strength = (float(close[i] - low[i]) / rng_) if rng_ else 0.0
-    chg = (close[i] / close[i - 1] - 1) * 100 if close[i - 1] else 0.0
+    chg = pct_change(close[i], close[i - 1], digits=None, default=0.0)
     prev_bear = close[i - 1] < open_[i - 1]
     engulf = bool(close[i] > open_[i] and prev_bear and close[i] >= open_[i - 1])
     low20 = float(low[i - 19 : i + 1].min()) if nn >= 20 else float(low[: i + 1].min())
@@ -995,7 +995,9 @@ def _reversal_k_at(i: int, a: dict[str, Any], j: Optional[float]) -> bool:
     """_is_reversal_k 的第 i 点（extreme 复用缩量企稳段的传递）。"""
     nn = i + 1
     close, high, low = a["close"], a["high"], a["low"]
-    chg = (close[i] / close[i - 1] - 1) * 100 if nn >= 2 and close[i - 1] else 0.0
+    chg = (
+        pct_change(close[i], close[i - 1], digits=None, default=0.0) if nn >= 2 else 0.0
+    )
     _amp = amplitude_pct_of(high[i], low[i], close[i - 1]) if nn >= 2 else None
     amp = _amp if _amp is not None else 0.0
     return bool(

@@ -50,7 +50,7 @@ from pathlib import Path
 import requests
 
 
-from custos.core.paths import cn_today, DATA  # noqa: E402
+from custos.core.paths import cn_today, DATA, merge_write_jsonl  # noqa: E402
 from custos.datasource.eastmoney_pagination import (  # noqa: E402
     FetchIncomplete,
     as_int,
@@ -269,36 +269,18 @@ def normalize(
 
 
 def merge_write(records: list[dict], path: str | Path = LEDGER) -> dict:
-    """按 (code, report_date, notice_date) 去重合并写 JSONL(原子写)。
+    """按 (code, report_date, notice_date) 去重合并写 JSONL(原子写；v0.621 唯一实现 ``paths.merge_write_jsonl``)。
 
     保留同一报告期的**多个公告日版本**:同一 (code, report_date) 若出现新的 notice_date
     (更正/补披露),两条都留下,as-of 查询时按 notice_date <= T 取最新一条即可重现当时视角。
     """
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    existing: dict[tuple, dict] = {}
-    if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            try:
-                r = json.loads(line)
-            except ValueError:
-                continue
-            existing[(r.get("code"), r.get("report_date"), r.get("notice_date"))] = r
-    before = len(existing)
-    for r in records:
-        existing[(r["code"], r["report_date"], r["notice_date"])] = r
-    rows = sorted(
-        existing.values(), key=lambda r: (r["report_date"], r["code"], r["notice_date"])
+    keys = ("code", "report_date", "notice_date")
+    return merge_write_jsonl(
+        Path(path),
+        records,
+        lambda r, lenient: tuple(r.get(k) if lenient else r[k] for k in keys),
+        lambda r: (r["report_date"], r["code"], r["notice_date"]),
     )
-    tmp = path.with_suffix(".jsonl.tmp")
-    tmp.write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n",
-        encoding="utf-8",
-    )
-    tmp.replace(path)
-    return {"before": before, "after": len(rows), "added": len(rows) - before}
 
 
 def load_ledger(path: str | Path = LEDGER) -> list[dict]:

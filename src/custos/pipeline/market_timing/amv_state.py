@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse, json, os, sys
 
 
-from custos.core.paths import cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
+from custos.core.paths import backup_ledger_daily, cn_now, write_json_atomic, MARKET_DIR  # noqa: E402
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 
@@ -95,25 +95,9 @@ def _supersede_conflicts(existing: list, conflicted: list, record: dict, day: st
 
 
 def _backup_ledger_daily() -> None:
-    """每日首写前把台账快照到 ``0amv_observations.jsonl.bak_YYYYMMDD``（已存在则跳过）。
-
-    2026-09-21 事故：agent 误用覆盖式 write 工具追加台账，8215 行全历史灭失，
-    只靠 08-30 去重备份 + 当日记录手工合并救回。此后任何写路径（追加/纠错
-    重写）先进这里留当日快照——幂等，成本每天一次 copy；快照失败只 WARN
-    不阻断主链写（主防线上层纪律：append-only，禁覆盖写）。
-    """
-    if not LEDGER.exists():
-        return
-    bak = LEDGER.with_name(f"{LEDGER.name}.bak_{cn_now().strftime('%Y%m%d')}")
-    if bak.exists():
-        return
-    try:
-        bak.write_bytes(LEDGER.read_bytes())
-    except Exception as exc:  # noqa: BLE001 — 快照失败不阻断主链写
-        print(
-            f"[WARN] 0AMV 台账当日快照失败: {type(exc).__name__}: {exc}",
-            file=sys.stderr,
-        )
+    """每日首写前快照 ``0amv_observations.jsonl.bak_YYYYMMDD``（v0.621 唯一实现 ``paths.backup_ledger_daily``；
+    2026-09-21 覆盖式写入灭失 8215 行的教训见那里）。LEDGER 在调用时读取（测试 patch 有效）。"""
+    backup_ledger_daily(LEDGER, "0AMV 台账")
 
 
 def append_observation(day: str, amv: dict):

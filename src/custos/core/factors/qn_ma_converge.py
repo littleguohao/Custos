@@ -29,6 +29,7 @@ import numpy as np
 from typing import Any
 
 from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays
+from custos.core.indicators import ma as _ma
 
 FACTOR: dict[str, Any] = {
     "id": "qn_ma_converge",
@@ -65,7 +66,7 @@ def _bandwidth_from_mas(mas) -> tuple[Any, list]:
 def _bandwidth(df) -> Any:
     """慢路径：由 df 算三条 MA 再求带宽。"""
     c = df["close"].astype(float)
-    mas = [c.rolling(w).mean().to_numpy() for w in QN_MA_WINDOWS]
+    mas = [_ma(c, w).to_numpy() for w in QN_MA_WINDOWS]
     return _bandwidth_from_mas(mas)
 
 
@@ -98,7 +99,7 @@ def detect(df, code: str = "", _arr: dict | None = None) -> dict[str, Any]:
             close, _high, _low, vol = _ohlcv_arrays(df)
             open_ = df["open"].astype(float).to_numpy()
             bw, mas = _bandwidth(df)
-            ma144 = df["close"].astype(float).rolling(144).mean().to_numpy()
+            ma144 = _ma(df["close"].astype(float), 144).to_numpy()
         else:
             close = _arr["close"][:n]
             open_ = _arr["open"][:n]
