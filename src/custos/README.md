@@ -84,7 +84,7 @@ src/
 - `pipeline/market_timing/` — 择时评分、AMV/0AMV 状态机、技术监控、主题跟踪等。
 - `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与三份报告分离,TdxW 未运行时干净降级。
 - `pipeline/holdings/` — `b1_holding_state`(持仓状态机)、持仓技术分析、组合复盘报告。
-- `pipeline/close_review/` — 盘后执行对账与终审、周复盘、持仓 BBI/结构分析、`calc_mfe_mae`(持仓 MFE/MAE)；14:45 代码已删除，历史报告与台账行保留。仓位计算仅接受完整有效快照，待重估旧金额/比例不得用于账户权益估算。
+- `pipeline/close_review/` — 盘后执行对账与终审、周复盘、持仓 BBI/结构分析、`calc_mfe_mae`(持仓 MFE/MAE)；14:45 代码已删除，历史报告与台账行保留。仓位优先读取 `data/trades/account_snapshots/<date>.json`（16:50 投资账本权益快照），并核对代码/数量/市值；缺失或不一致时待确认，旧比例不得冒充有效权益。
 - `research/` — `backtest_factors`(研究回测器)、`analyze_trades`(交易复盘,手动运行)等;统一入口 `research/__main__.py`。
 - `core/factors/` — 可复用因子(S 形/反转K质量/板块相位/RSI 状态/主升浪等),选股链与研究回测共用。
 - `core/trades/` — 交易台账同步与标准化、增量台账、持仓对账。

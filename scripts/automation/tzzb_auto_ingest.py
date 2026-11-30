@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""交易日 16:50 投资账本成交同步（纯 Python、无聊天）。
+"""交易日 16:50 投资账本成交与权益快照同步（纯 Python、无聊天）。
 
-lastSyncTime 必须覆盖目标日 15:00；当日有成交才写标准 CSV 并经 incremental_ledger
-唯一入口幂等入库。零成交不自动登记 no_trades；未覆盖收盘只返回 waiting_sync。
-本任务不能触发 PC 客户端同步，每次检查投资账本插件均会消耗 credits。
+lastSyncTime 必须覆盖目标日 15:00；有成交才写标准 CSV 并经 incremental_ledger
+唯一入口幂等入库，零成交不写 no_trades。同步覆盖收盘时同时保存 queryStockPosition
+权益快照供 1700 仓位计算；快照失败不阻断成交入库，但必须显式留痕。未覆盖收盘只返回
+waiting_sync。本任务不能触发 PC 客户端同步，每次检查投资账本插件均会消耗 credits。
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "src") not in sys.path:
     sys.path.insert(0, str(REPO / "src"))
 
-from custos.datasource import tzzb_trades
+from custos.datasource import tzzb_account, tzzb_trades
 
 CST = timezone(timedelta(hours=8))
 
@@ -102,13 +103,15 @@ def run_sync(
     trading_day_fn: Callable[[str], bool] | None = None,
     fetch_fn: Callable[[str], tuple[list[dict[str, Any]], str]] | None = None,
     import_fn: Callable[[Path, str, Path], dict[str, Any]] | None = None,
+    account_fn: Callable[[str, Path], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """执行一次同步；依赖可注入，测试不触网、不写真实台账。"""
+    """同步成交与权益快照；依赖可注入，测试不触网、不写真实台账。"""
     datetime.strptime(day, "%Y-%m-%d")
     repo = Path(repo)
     trading_day_fn = trading_day_fn or (lambda d: _is_trading_day(d, repo))
     fetch_fn = fetch_fn or tzzb_trades.fetch_trades
     import_fn = import_fn or _import_csv
+    account_fn = account_fn or tzzb_account.write_account_snapshot
     base: dict[str, Any] = {
         "date": day,
         "trading_day": True,
@@ -136,11 +139,27 @@ def run_sync(
             "summary": str(exc),
         }
     base.update(last_sync=last_sync, row_count=len(rows))
+
+    # 权益快照是旁路增强：失败不阻断已经取得的成交入库，但必须在结果中显式留痕。
+    try:
+        snapshot = account_fn(day, repo / "data" / "trades")
+    except (tzzb_trades.TzzbError, OSError, ValueError, SystemExit) as exc:
+        base["account_snapshot_status"] = "failed"
+        base["account_snapshot_error"] = str(exc)[:300]
+        snapshot_note = "权益快照失败"
+        print(f"[WARN] 投资账本权益快照失败: {exc}", file=sys.stderr)
+    else:
+        base["account_snapshot_status"] = "written"
+        base["account_snapshot_path"] = str(snapshot.get("output") or "")
+        snapshot_note = "权益快照已保存"
+
     if not rows:
         return {
             **base,
             "status": "no_trades",
-            "summary": "投资账本当日 0 笔成交；仅记录，不写无交易确认",
+            "summary": (
+                "投资账本当日 0 笔成交；仅记录，不写无交易确认；" + snapshot_note
+            ),
         }
 
     csv_path = repo / "artifacts" / "cache" / "tzzb" / f"{day}_trades.csv"
@@ -156,7 +175,7 @@ def run_sync(
         "csv": str(csv_path),
         "summary": (
             f"投资账本成交 {len(rows)} 笔：新增 {appended} 笔，"
-            f"重复跳过 {skipped} 笔（PC 同步 {last_sync}）"
+            f"重复跳过 {skipped} 笔（PC 同步 {last_sync}）；{snapshot_note}"
         ),
     }
 

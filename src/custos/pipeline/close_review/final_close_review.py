@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 from custos.pipeline.holdings.b1_holding_state import evaluate as evaluate_b1_holding
 from custos.pipeline.holdings.b1_holding_state import shadow_compare_line
@@ -20,7 +21,14 @@ from custos.pipeline.market_timing.sector_daily_rank import (  # noqa: E402  L3 
     read_close_series,
 )
 
-from custos.core.paths import cn_now, DATA, REVIEW_DIR, REVIEWS, daily_report_dir  # noqa: E402
+from custos.core.paths import (
+    cn_now,
+    DATA,
+    REVIEW_DIR,
+    REVIEWS,
+    TRADES_DIR,
+    daily_report_dir,
+)  # noqa: E402
 from custos.core import report_audit  # noqa: E402
 from custos.core.b1_thresholds import J_LOW_THRESHOLD  # noqa: E402  L0，J<13 硬门槛唯一来源
 from custos.core.code_utils import market_of  # noqa: E402
@@ -854,8 +862,45 @@ def _total_assets(positions: list) -> float | None:
     return sorted(asset_samples)[len(asset_samples) // 2] if asset_samples else None
 
 
-def _position_summary(revalued: list, day: str):
-    """总仓位须同时满足行情完整、逐票比例完整；空集合绝不合成为 0。"""
+def _account_equity(
+    day: str, positions: list
+) -> tuple[float | None, dict | None, Path, str | None]:
+    """读取并核验投资账本权益；坏快照不得被旧持仓比例静默掩盖。"""
+    from custos.core.contracts import check  # noqa: PLC0415
+
+    path = TRADES_DIR / "account_snapshots" / f"{day}.json"
+    if not path.exists():
+        return _total_assets(positions), None, path, None
+    snapshot = load(path, {})
+    checked = check("account_equity_snapshot", snapshot)
+    if not checked["valid"] or snapshot.get("date") != day:
+        detail = "；".join(checked["errors"])[:240] or "快照日期不一致"
+        return None, None, path, f"账户权益快照无效：{detail}"
+    local = {
+        bare(row.get("代码")): optional_finite(row.get("持有数量")) for row in positions
+    }
+    remote = {
+        str(row.get("code")): optional_finite(row.get("quantity"))
+        for row in snapshot.get("holdings") or []
+    }
+    mismatch = set(local) != set(remote) or any(
+        local[code] is None or remote[code] is None or local[code] != remote[code]
+        for code in set(local) & set(remote)
+    )
+    if mismatch:
+        return None, None, path, "投资账本与本地持仓代码/数量不一致"
+    return float(snapshot["total_asset"]), snapshot, path, None
+
+
+def _position_summary(
+    revalued: list,
+    day: str,
+    account: dict | None = None,
+    account_error: str | None = None,
+):
+    """总仓位须满足行情、比例和账户对账；空账户在有效快照下可判 0。"""
+    if not revalued and account is not None and not account.get("holdings"):
+        return True, 0.0, "0.0%"
     quotes_current = bool(revalued) and all(
         optional_finite(x.get("close")) is not None and x.get("price_date") == day
         for x in revalued
@@ -867,8 +912,19 @@ def _position_summary(revalued: list, day: str):
         if quotes_current and weights_complete
         else None
     )
+    if actual_position is not None and account is not None:
+        values = [optional_finite(x.get("market_value")) for x in revalued]
+        if all(x is not None for x in values):
+            local_mv = sum(x for x in values if x is not None)
+            remote_mv = optional_finite(account.get("total_market_value"))
+            tolerance = max(100.0, (remote_mv or 0.0) * 0.01)
+            if remote_mv is None or abs(local_mv - remote_mv) > tolerance:
+                actual_position = None
+                account_error = "本地持仓市值与投资账本不一致"
     if actual_position is not None:
         position_text = f"{actual_position:.1%}"
+    elif quotes_current and account_error:
+        position_text = f"待确认（{account_error}）"
     elif quotes_current:
         position_text = "待确认（缺可信账户权益或有效仓位快照）"
     else:
@@ -895,6 +951,7 @@ def build_payload(
     technical_current: bool,
     gate: dict,
     out,
+    account_equity: dict | None = None,
 ) -> dict:
     """落盘 JSON payload（`require("final_review")` 校验的形状）。
 
@@ -923,6 +980,7 @@ def build_payload(
             gate.get("position_gate", {}).get("allow_precise_quantity")
         ),
         "output": str(out),
+        "account_equity": account_equity or {"status": "unavailable"},
     }
 
 
@@ -954,7 +1012,9 @@ def main():
         {str(x.get("latest_date")) for x in tech if x.get("latest_date")}
     )
     technical_current = technical_dates == [day]
-    total_assets = _total_assets(positions)
+    total_assets, account_snapshot, account_path, account_error = _account_equity(
+        day, positions
+    )
     # 持仓计划（v0.83 Phase C）：只喂影子判定与 §5 影子对比渲染，不进任何既有字段。
     plan_positions = load_plans().get("positions", {})
     revalued = revalue_positions(
@@ -969,7 +1029,36 @@ def main():
         total_assets,
         plans=plan_positions,
     )
-    quotes_current, actual_position, position_text = _position_summary(revalued, day)
+    quotes_current, actual_position, position_text = _position_summary(
+        revalued,
+        day,
+        account=account_snapshot,
+        account_error=account_error,
+    )
+    if account_snapshot is not None and actual_position is not None:
+        position_text = f"{actual_position:.1%}（投资账本权益）"
+    account_meta = {
+        "status": (
+            "confirmed"
+            if account_snapshot is not None
+            else "legacy_position_snapshot"
+            if total_assets is not None
+            else "unavailable"
+        ),
+        "source": (
+            account_snapshot.get("source")
+            if account_snapshot is not None
+            else "legacy_position_snapshot"
+            if total_assets is not None
+            else "unavailable"
+        ),
+        "path": str(account_path),
+        "last_sync": (
+            account_snapshot.get("last_sync") if account_snapshot is not None else None
+        ),
+        "total_asset": total_assets,
+        "error": account_error,
+    }
     indices = index_rows(market)
 
     quality = chief.get("market_quality") or {}
@@ -986,6 +1075,7 @@ def main():
             ff_path,
             rss_path,
             rank_path,
+            account_path,
         ],
     )
     # ⚠️ 标题区角色行必须留在 main 本体：test_daily_report 用 inspect.getsource(main) 钉住它。
@@ -1055,6 +1145,7 @@ def main():
         technical_current,
         gate,
         out,
+        account_equity=account_meta,
     )
     # .json 机器接口改道 data/review/（v0.179）；目录未必存在，写方负责建。
     json_out = REVIEW_JSON_DIR / f"{day}_final_review.json"

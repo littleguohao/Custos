@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from custos.core.contracts import check
+from custos.datasource import tzzb_account as ta
+from custos.datasource.tzzb_trades import TzzbError
+
+DAY = "2026-11-27"
+
+
+def payload():
+    return {
+        "totalAsset": "1250.0",
+        "totalMarketValue": "1000.0",
+        "holdings": [
+            {"stockCode": "600000.SH", "holdQuantity": "100", "marketValue": "600"},
+            {"stockCode": "000001.SZ", "holdQuantity": "40", "marketValue": "400"},
+            {"stockCode": "002366.SZ", "holdQuantity": "0", "marketValue": "0"},
+        ],
+    }
+
+
+def calendar(day: str):
+    return {"is_trading_day": day in {"2026-11-27", "2026-11-30"}}
+
+
+def test_snapshot_normalizes_and_satisfies_contract(tmp_path: Path):
+    out = ta.account_snapshot_path(DAY, tmp_path)
+    result = ta.write_account_snapshot(
+        DAY,
+        tmp_path,
+        account_fn=lambda **_kw: ("hidden", "2026-11-28 11:41:49"),
+        call_fn=lambda *_args, **_kw: payload(),
+        calendar_fn=calendar,
+        captured_at="2026-11-28T11:41:49+08:00",
+    )
+    assert Path(result["output"]) == out
+    saved = check("account_equity_snapshot", result)
+    assert saved["valid"], saved["errors"]
+    assert result["total_asset"] == 1250.0
+    assert [x["code"] for x in result["holdings"]] == ["000001", "600000"]
+    assert out.is_file()
+
+
+def test_weekend_and_preopen_sync_allowed_but_next_open_rejected():
+    for last_sync in ("2026-11-28 11:41:49", "2026-11-30 09:29:59"):
+        ta.validate_snapshot_window(DAY, last_sync, calendar_fn=calendar)
+    with pytest.raises(TzzbError, match="不得贴回"):
+        ta.validate_snapshot_window(DAY, "2026-11-30 09:30:00", calendar_fn=calendar)
+
+
+def test_sync_must_cover_target_close():
+    with pytest.raises(TzzbError, match="未覆盖"):
+        ta.validate_snapshot_window(DAY, "2026-11-27 14:59:59", calendar_fn=calendar)
+
+
+def test_internal_market_value_mismatch_rejected():
+    bad = payload()
+    bad["totalMarketValue"] = "1200"
+    with pytest.raises(TzzbError, match="不一致"):
+        ta.normalize_account_snapshot(
+            bad, DAY, "2026-11-28 11:41:49", captured_at="2026-11-28T12:00:00"
+        )
+
+
+def test_duplicate_holding_rejected():
+    bad = payload()
+    bad["holdings"].append(bad["holdings"][0])
+    with pytest.raises(TzzbError, match="重复"):
+        ta.normalize_account_snapshot(bad, DAY, "2026-11-28 11:41:49")
+
+
+def test_non_positive_equity_rejected():
+    bad = payload()
+    bad["totalAsset"] = "0"
+    with pytest.raises(TzzbError, match="有效范围"):
+        ta.normalize_account_snapshot(bad, DAY, "2026-11-28 11:41:49")

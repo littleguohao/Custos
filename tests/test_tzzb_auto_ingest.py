@@ -33,6 +33,16 @@ ROW = {
 }
 
 
+@pytest.fixture(autouse=True)
+def account_snapshot_stub(monkeypatch):
+    """默认权益快照写桩；专项用例可覆盖为失败或记录调用。"""
+
+    def write(day, trades_dir, **_kwargs):
+        return {"output": str(Path(trades_dir) / "account_snapshots" / f"{day}.json")}
+
+    monkeypatch.setattr(sync.tzzb_account, "write_account_snapshot", write)
+
+
 def test_non_trading_day_skips_without_fetch():
     result = sync.run_sync(
         DAY,
@@ -108,3 +118,40 @@ def test_other_tzzb_errors_remain_failures(tmp_path: Path):
             trading_day_fn=lambda _day: True,
             fetch_fn=fetch,
         )
+
+
+def test_zero_trades_still_saves_account_snapshot(tmp_path: Path):
+    calls = []
+
+    def account(day, trades_dir):
+        calls.append((day, Path(trades_dir)))
+        return {"output": str(Path(trades_dir) / "account.json")}
+
+    result = sync.run_sync(
+        DAY,
+        repo=tmp_path,
+        trading_day_fn=lambda _day: True,
+        fetch_fn=lambda _day: ([], "2026-11-24 16:36:38"),
+        account_fn=account,
+    )
+    assert result["status"] == "no_trades"
+    assert result["account_snapshot_status"] == "written"
+    assert calls == [(DAY, tmp_path / "data" / "trades")]
+
+
+def test_account_snapshot_failure_does_not_block_trade_import(tmp_path: Path):
+    def account(_day, _trades_dir):
+        raise tzzb_trades.TzzbError("持仓接口暂不可用")
+
+    result = sync.run_sync(
+        DAY,
+        repo=tmp_path,
+        trading_day_fn=lambda _day: True,
+        fetch_fn=lambda _day: ([ROW], "2026-11-24 16:36:38"),
+        import_fn=lambda *_args: {"appended_rows": 1, "duplicate_rows_skipped": 0},
+        account_fn=account,
+    )
+    assert result["status"] == "imported"
+    assert result["appended_rows"] == 1
+    assert result["account_snapshot_status"] == "failed"
+    assert "持仓接口" in result["account_snapshot_error"]

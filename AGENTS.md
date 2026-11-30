@@ -148,6 +148,8 @@ uv run --with mypy==2.4.0 mypy --config-file scripts/mypy.linux.ini src/   # 0 �
   交易日检查 lastSyncTime，覆盖 15:00 且有成交才走 `incremental_ledger`；零成交不写 no_trades，
   未覆盖仅 waiting_sync。不能触发 PC 同步；每个交易日调用插件消耗 credits，无聊天、无看板。
   v0.588 起当日 16:50 前飞书「有交易」只回执等待，不提前取数；跨日补录与 16:50 后即时补刷不变。
+  v0.617 起 16:50 同时经 `tzzb_account.py` 保存 `data/trades/account_snapshots/<date>.json`（gitignored）；
+  1700 只读该快照并核对代码/数量/市值，不再增加一次 17:00 插件调用；快照跨下一交易日开盘即拒绝贴回旧日期。
 
 ## 4. 治理纪律（全部有测试钉着，违反必红）
 

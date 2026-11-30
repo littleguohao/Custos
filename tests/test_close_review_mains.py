@@ -391,3 +391,37 @@ class TestZeroAmvGate:
             / DAY
             / f"{DAY}_1700_final_review.md"
         ).exists()
+
+
+def test_account_snapshot_drives_main_position(fcr_env, monkeypatch):
+    root = fcr_env / "account_root"
+    snapshot_path = root / "account_snapshots" / f"{DAY}.json"
+    monkeypatch.setattr(fcr, "TRADES_DIR", root)
+    _write(
+        fcr_env,
+        f"account_root/account_snapshots/{DAY}.json",
+        {
+            "schema": "account_equity_snapshot/v1",
+            "date": DAY,
+            "source": "tzzb_queryStockPosition",
+            "captured_at": "2026-08-08T12:00:00+08:00",
+            "last_sync": "2026-08-08 11:41:49",
+            "total_asset": 1000.0,
+            "total_market_value": 0.0,
+            "holdings": [],
+            "output": str(snapshot_path),
+        },
+    )
+    _run_fcr(monkeypatch)
+    payload = json.loads(
+        (fcr_env / "data" / "review" / f"{DAY}_final_review.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert payload["reference_position_pct"] == 0.0
+    assert payload["account_equity"]["status"] == "confirmed"
+    assert payload["account_equity"]["total_asset"] == 1000.0
+    body = (
+        fcr_env / "artifacts/reports/daily" / DAY / f"{DAY}_1700_final_review.md"
+    ).read_text(encoding="utf-8")
+    assert "0.0%（投资账本权益）" in body

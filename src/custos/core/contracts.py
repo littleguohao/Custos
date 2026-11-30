@@ -796,6 +796,42 @@ SPECS: dict[str, dict] = {
             "audit": _AUDIT_FIELD,
         },
     },
+    # tzzb_account.write_account_snapshot —— 16:50 写入、17:00 只读消费。
+    # 不写 fundKey/OAuth；持仓明细用于与本地代码、数量和市值对账。
+    "account_equity_snapshot": {
+        "kind": "object",
+        "fields": {
+            "schema": {"type": str, "required": True, "non_empty": True},
+            "date": {"type": str, "required": True, "non_empty": True},
+            "source": {"type": str, "required": True, "non_empty": True},
+            "captured_at": {"type": str, "required": True, "non_empty": True},
+            "last_sync": {"type": str, "required": True, "non_empty": True},
+            "total_asset": {"type": (int, float), "required": True, "finite": True},
+            "total_market_value": {
+                "type": (int, float),
+                "required": True,
+                "finite": True,
+            },
+            "holdings": {
+                "type": list,
+                "required": True,
+                "items": {
+                    "code": {"type": str, "required": True, "non_empty": True},
+                    "quantity": {
+                        "type": (int, float),
+                        "required": True,
+                        "finite": True,
+                    },
+                    "market_value": {
+                        "type": (int, float),
+                        "required": True,
+                        "finite": True,
+                    },
+                },
+            },
+            "output": {"type": str, "required": True, "non_empty": True},
+        },
+    },
     # final_close_review.main —— 17:00 复盘产物（md 之外的机器可读版）。
     # 落盘位置（v0.179 起）：.json 归 data/review/{day}_final_review.json
     # （机器接口与报告分层，名不带 1700 时点标记），.md 人读报告仍留

@@ -863,3 +863,62 @@ class TestPositionSummary:
         }
         assert fcr._total_assets([pending]) is None
         assert fcr._total_assets([{"持有金额": 1000.0, "仓位占比": 0.1}]) == 10000.0
+
+
+class TestAccountEquityInput:
+    def test_valid_snapshot_matches_local_quantity(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(fcr, "TRADES_DIR", tmp_path)
+        path = tmp_path / "account_snapshots" / "2026-11-27.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            __import__("json").dumps(
+                {
+                    "schema": "account_equity_snapshot/v1",
+                    "date": "2026-11-27",
+                    "source": "tzzb_queryStockPosition",
+                    "captured_at": "2026-11-28T12:00:00+08:00",
+                    "last_sync": "2026-11-28 11:41:49",
+                    "total_asset": 1250.0,
+                    "total_market_value": 1000.0,
+                    "holdings": [
+                        {"code": "600000", "quantity": 100.0, "market_value": 1000.0}
+                    ],
+                    "output": str(path),
+                }
+            ),
+            encoding="utf-8",
+        )
+        total, snapshot, _, error = fcr._account_equity(
+            "2026-11-27", [{"代码": "600000.SH", "持有数量": 100.0}]
+        )
+        assert total == 1250.0 and snapshot is not None and error is None
+
+        total, snapshot, _, error = fcr._account_equity(
+            "2026-11-27", [{"代码": "600000.SH", "持有数量": 99.0}]
+        )
+        assert total is None and snapshot is None and "数量不一致" in error
+
+
+def test_empty_confirmed_account_means_zero_position():
+    quotes_current, actual, text = fcr._position_summary(
+        [],
+        "2026-11-27",
+        account={"holdings": [], "total_market_value": 0.0},
+    )
+    assert quotes_current is True and actual == 0.0 and text == "0.0%"
+
+
+def test_account_market_value_mismatch_blocks_position():
+    _, actual, text = fcr._position_summary(
+        [
+            {
+                "close": 10.0,
+                "price_date": "2026-11-27",
+                "position_pct": 0.2,
+                "market_value": 1000.0,
+            }
+        ],
+        "2026-11-27",
+        account={"total_market_value": 2000.0, "holdings": [{}]},
+    )
+    assert actual is None and "市值" in text and "不一致" in text
