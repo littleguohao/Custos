@@ -90,6 +90,22 @@ class TestHelpers:
     def test_load_default(self, tmp_path):
         assert re_mod.load(tmp_path / "x.json", {"d": 1}) == {"d": 1}
 
+    def test_retired_n_structure_and_1445_wording_removed(self):
+        result = re_mod._build_result("2026-11-30", {}, [], [], [])
+        plan = re_mod._plan_dict(
+            "600000",
+            {},
+            {"action_plan": {}},
+            {"b1_action": "观察", "b1_priority": "P3", "b1_reason": ""},
+        )
+        assert (
+            result["rule_review"]["effective"][1]
+            == "B1按硬风险、BBI、量价与市场状态统一排序"
+        )
+        assert plan["intraday_scenario"].endswith("普通波段动作以收盘确认结果为准")
+        text = json.dumps({"result": result, "plan": plan}, ensure_ascii=False)
+        assert all(word not in text for word in ("N型", "趋势箱体", "14:45"))
+
 
 class TestMainPipeline:
     @pytest.fixture(autouse=True)

@@ -643,6 +643,7 @@
 | 2026-11-30 | v0.628 | 0AMV 当日分区唯一判定 amv_state.daily_zone、粘滞转移 sticky_state：collector.amv_zone、daily_pipeline 手录、收盘复盘越线提示、amv_context.replay、研究三份重放（backtest_factors / backtest_0amv_bear_regime / amv_regime_study）改调，合成数据逐位一致；amv_0.daily_zone 词表由 做多触发 / 空头触发 / 阈值内 改为 做多 / 空头 / 中性（缺值 null，无消费方）。钉测：amv_state 之外不得比较 AMV 阈值 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.629 | 策略规则（owner 2026-11-30）：①「N 型前低」不再作为止损口径——01 §五止损候选只剩信号 K 最低点，05 填坑止损去 N 型前低，文档注明 live 计划止损 = 买入价 ×(1−7%)；② 删「普通卖出在 14:45 后确认」——01 / 02 / 03 / 04 的 14:45 卖出时间窗、执行窗口、记录项就地标 🔄。代码侧止损本就不读 N 型前低（v0.528 起），无需改 | owner 2026-11-30 | — |
 | 2026-11-30 | v0.629 | 旧文档更新：src/README（数据目录、L0 清单、投资账本 / 东财分页模块）、local_tdx/README 重写为模块表、MASTER_WORKFLOW 盘后触发改为 17:00 定时 + 输入来源、补 18:00 / 18:30 时点，14:45 残留（SCREENING / 快照设计 / 数据源文档），非一波流「跌幅>3%」更正为 top_bear_bars，TODO #121 去持仓 N 结构标注，因子清单补 qsx_resonance、sector_phase 移入研究表；runtime_gate 规则文案去「14:45 尾盘建议基线」 | owner 2026-11-30 | — |
+| 2026-11-30 | v0.630 | review 修复：0AMV 临时占位改调 daily_zone（判定不变，补委托钉测）；复盘 JSON 去 N 型 / 14:45 废止口径，清理已删函数说明；指南针全历史测试末日改为与分窗解析一致，不再随真实数据更新失效 | owner 2026-11-30 | 相关测试与 mypy |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

@@ -881,3 +881,16 @@ def test_amv_zone_semantics_v0628():
     ]
     assert sticky_state("空头", 3.9) == "空头" and sticky_state("空头", 4.1) == "做多"
     assert sticky_state("做多", None) == "做多" and sticky_state("中性", -3) == "空头"
+
+
+def test_amv_placeholder_delegates_daily_zone_v0630(monkeypatch):
+    """临时占位不得再写一份数值阈值：替换唯一分区函数后，结果必须随之变化。"""
+    from custos.pipeline.market_timing import amv_state
+    from custos.pipeline.market_timing import merge_incremental_market as mim
+
+    monkeypatch.setattr(amv_state, "daily_zone", lambda _value: "空头")
+    assert mim._placeholder_effective_state(0.0, "做多") == "空头"
+
+    monkeypatch.setattr(amv_state, "daily_zone", lambda _value: "中性")
+    assert mim._placeholder_effective_state(0.0, "空头") == "空头"
+    assert mim._placeholder_effective_state(0.0, "") == "未知"

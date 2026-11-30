@@ -110,7 +110,7 @@ def _plan_dict(code: str, row: dict, b1: dict, diagnosis: dict) -> dict:
         "trigger": diagnosis["b1_reason"] or "等待目标日技术确认",
         "invalidation": "若目标日收盘重新修复关键结构，则重新评估；不得由单一低位指标放宽权限",
         "open_scenario": "仅观察，不因集合竞价或单条消息直接执行",
-        "intraday_scenario": "监控硬止损、重大风险和异常流动性；普通波段动作等待14:45确认",
+        "intraday_scenario": "监控硬止损、重大风险和异常流动性；普通波段动作以收盘确认结果为准",
         "tail_scenario": "按目标日行情重算B1并服从RiskDecision/ChiefDecision",
     }
 
@@ -162,12 +162,12 @@ def _build_result(
         "rule_review": {
             "effective": [
                 "0AMV风险上限已进入总控",
-                "B1按硬风险、N型、BBI、趋势箱体统一排序",
+                "B1按硬风险、BBI、量价与市场状态统一排序",
             ],
             "failed": [],
             "pending": [
                 "主线持续性缺资金流和龙头结构证据",
-                "单日结果不足以调整B1、BBI或N型参数",
+                "单日结果不足以调整B1、BBI或量价参数",
                 "计划未执行原因需用户确认",
             ],
         },

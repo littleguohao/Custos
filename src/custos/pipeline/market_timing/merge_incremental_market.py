@@ -233,11 +233,16 @@ def _ledger_amv_observation(target: str) -> tuple | None:
 
 
 def _placeholder_effective_state(amv_day: float, prior_effective_state: str) -> str:
-    """只有跨阈值才敢给方向,否则延续已知锁定前态;前态未知就留「未知」fail-closed。"""
-    if amv_day < -2.3:
-        return "空头"
-    if amv_day > 4:
-        return "做多"
+    """只有跨阈值才敢给方向,否则延续已知锁定前态;前态未知就留「未知」fail-closed。
+
+    v0.630：当日分区委托 ``amv_state.daily_zone``，本模块不再保存阈值副本；
+    这里仅保留「前态未知时 fail-closed」这一占位层特有语义。
+    """
+    from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: PLC0415
+
+    zone = daily_zone(amv_day)
+    if zone in ("空头", "做多"):
+        return zone
     if prior_effective_state in ("空头", "做多"):
         return prior_effective_state
     return "未知"

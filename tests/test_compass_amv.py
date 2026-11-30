@@ -335,7 +335,9 @@ class RealFileTest(unittest.TestCase):
         full = compass_amv.parse_amv_daily(since="1990-01-01")
         self.assertNotIn("error", full)
         self.assertEqual(full["first_date"], "1993-01-03")
-        self.assertEqual(full["latest_date"], "2026-07-17")
+        # 末日随真实 day.vdat 增量更新，不写死采集日；全历史与 2024 起分窗必须指向同一天。
+        self.assertIsNotNone(self.out["latest_date"])
+        self.assertEqual(full["latest_date"], self.out["latest_date"])
         self.assertGreaterEqual(full["count"], 8000)
 
     def test_2024_09_24_present(self) -> None:
