@@ -280,7 +280,7 @@ def position_freshness_with_confirmation(day: str) -> dict[str, Any]:
                     "inherited": True,
                     "inherited_from": confirmed_day,
                     "assumption": "B1盘中默认不交易；若用户告知或成交台账出现目标日成交，则立即覆盖此基线",
-                    "reason": f"默认 {day} 盘中无交易，沿用 {confirmed_day} 已确认无交易后的收盘持仓作为14:45尾盘建议基线",
+                    "reason": f"默认 {day} 盘中无交易，沿用 {confirmed_day} 已确认无交易后的收盘持仓作为持仓基线",
                     "confirmation": confirmation,
                 }
             )
@@ -663,7 +663,7 @@ def _position_gate(
         "market_regime_raw": decision["regime_raw"],
         "regime_allows_increase": decision["regime_ok"],
         "limitations": gate_limits,
-        "rule": "B1默认盘中不交易；最近确认无交易后的收盘持仓可作为14:45尾盘建议基线。持仓基线+当日全持仓行情可授予精确减仓数量权限；加仓另需当日技术、市场质量 pass、0AMV 新鲜且 regime 属白名单（做多/中性）——regime 未知一律不放行",
+        "rule": "B1默认盘中不交易；最近确认无交易后的收盘持仓可作为持仓基线。持仓基线+当日全持仓行情可授予精确减仓数量权限；加仓另需当日技术、市场质量 pass、0AMV 新鲜且 regime 属白名单（做多/中性）——regime 未知一律不放行",
     }
 
 

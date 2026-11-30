@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Universal technical monitor for sectors/stocks.
+"""持仓 / 主题技术面（日线前复权，经 local_tdx_data.get_ohlcv_table）。
 
-Computes:
-- trend: up / down / range
-- range box: upper/lower/mid for 20d/60d using robust quantiles
-- KDJ daily/weekly/monthly
-- MACD daily/weekly/monthly
-
-Input can be TDX local vipdoc daily file by code, or future TQ Kline.
+产出：
+- price_volume：量价判定（放量中大阴、缩量小阴、两根中大阳、反转 K 候选），驱动 b1_holding_state 信号
+- trend：走势三态（b1_structure.check_swing_state）+ 均线展示（v0.623 起只作展示）
+- box_20d / box_60d：分位箱体（展示）
+- KDJ / MACD 日周月
 """
 
 from __future__ import annotations

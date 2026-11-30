@@ -41,7 +41,7 @@ ST 识别正确）。而当时的应对——引入东财 HTTP——反而把系
 | `market_timing/tdx_ext_quotes.py` | **同一天**新写的代码里又写了一遍（3c7c833） |
 | `collect_holding_quotes.py` | 次日全仓复查时发现第三处（aeb3e25） |
 
-第三处最危险——它是 14:45/17:00 采集持仓行情的必经路径，连接死了整条链就没行情。
+第三处最危险——它是 17:00 采集持仓行情的必经路径（🔄 14:45 链 v0.616 已删），连接死了整条链就没行情。
 
 ⇒ **写进文档不等于内化。** 补救不是再写一遍规范，而是
 `tests/test_tdx_connection_hygiene.py`：AST 扫描所有用 global 缓存 TDX 客户端的函数，
@@ -100,7 +100,7 @@ ST 识别正确）。而当时的应对——引入东财 HTTP——反而把系
 
 三个失败的都**不抛异常**，返回空值 ⇒ 调用方看不出「这只票没数据」与「在线源坏了」的
 区别（违反原则二）。而 `get_ohlcv_table` 在本地数据 stale 时会走这条兜底：
-**13 秒换一个空 DataFrame**；14:45/17:00 采集 N 只持仓就是 N×13 秒纯等待。
+**13 秒换一个空 DataFrame**；17:00 采集 N 只持仓就是 N×13 秒纯等待。
 
 **处理**：`_online_quotes_enabled()` 默认返回 False，`get_online_bars` /
 `get_online_index` / `get_snapshot` 在 `_get_client()` **之前**短路（建连本身就要花时间）。

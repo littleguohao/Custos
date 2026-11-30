@@ -40,7 +40,7 @@
    - 启动打一行 `[SNAPSHOT] <dir> sha=<manifest sha> 段=…`，研究产物 provenance 记 `data_source=snapshot` + manifest sha。
 3. **三道硬闸**（都要钉测）：
    - 快照模式下 `window_usage.record_use` 与 `judgment_batch` 批次门一律拒（判定段只在生产机读）；
-   - 快照模式下 live 五时点入口（run_0850/0905/1445/1700/1800）拒跑（runtime_gate）；
+   - 快照模式下 live 四时点入口（run_0850/0905/1700/1800；🔄 run_1445 v0.616 已删）拒跑（runtime_gate）；
    - 加载器读到 (2016-12-31, 2020-10-01) 或 ≥ 2026-09-05 的任何 bar / 记录 ⇒ 直接报错（快照被污染的兜底）；
      预热段 [2020-10-01, 2021-12-31] 读到可以，但 `load_window.mining_violation` 照常拒绝把它当信号窗。
 4. **测试**：合成迷你快照（2 票 × 三段）走全链——导出 → 快照模式加载 → 段外日期拒读 → 批次门 / 台账拒写 → live 入口拒跑。

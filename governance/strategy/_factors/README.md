@@ -45,7 +45,7 @@
 | id | 名称 | 备注 |
 |---|---|---|
 | `fundamentals` | 基本面（CZ 三条件代理 + 品质档） | 四面共振基本面腿、🐂 展示 |
-| `sector_phase` | 板块相位（880 MACD） | R4 未复现，降证据层（v0.50 移出可买定义）；v0.529 起 live 不再加载，v0.626 登记改 debug / none，只供研究 |
+| `qsx_resonance` | QSX / DKX 共振 v2（六要素 + 跌破未收复排除态） | R23：计数零筛选价值、排除态是全部边际；`signal_labels` 观察标签 |
 | `bottom_patterns` | W 底 / 红肥绿瘦 | ⚠️ 同模块 `bull_bear_volume` 实为打分腿（见 A 配套） |
 | `rsi_state` | RSI 状态（H3） | 研究打分参考 |
 | `main_rally_factor` | 主升始发点（H4） | 原文两处矛盾，双口径由回测判定 |
@@ -59,6 +59,7 @@
 
 | id | 名称 | status | 为什么不在 live（证据出处） |
 |---|---|---|---|
+| `sector_phase` | 板块相位（880 MACD） | active | R4 未复现，降证据层（v0.50）；v0.529 owner 去掉板块相位，live 不再加载（v0.626 登记改 debug / none），研究 backtest_factors / tail_feature_study 仍用 |
 | `baseline` | 对照基线：任何 as-of 日都判「可买」 | active | **必须保留**——所有进场信号的对照臂（R1） |
 | `kdj_j` | 当日 KDJ 的 J 值（纯特征） | needs_work | 同号率仅 50%，不稳定（R3） |
 | `low_vol` | 低波动因子（low-vol anomaly） | needs_work | 三窗对照 rally22/ytd26 跑输、无跨窗稳健性 ⇒ 不再研究（R2 第 16 条，v0.70） |

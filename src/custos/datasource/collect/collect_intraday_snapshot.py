@@ -167,7 +167,7 @@ def merge_into_market_timing_input(date: str, snapshot: dict) -> bool:
 
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="14:45 盘中市场快照采集（TQ-Local HTTP，best-effort）"
+        description="手工盘中市场快照采集（TQ-Local HTTP，best-effort）"
     )
     parser.add_argument(
         "--date", required=True, help="采集日期 YYYY-MM-DD，用于输出文件命名"
@@ -191,7 +191,7 @@ def main(argv: Optional[list] = None) -> int:
     if result["error"]:
         summary["error"] = result["error"]
 
-    # 快照落盘后回填 market_timing_input（接通 14:45 盘中腿）。
+    # 快照落盘后回填 market_timing_input 的盘中腿。
     # best-effort 同快照本体：回填失败（含 require 抛 SystemExit）只留 WARN，
     # 绝不让已落盘的快照跟着陪葬。
     try:

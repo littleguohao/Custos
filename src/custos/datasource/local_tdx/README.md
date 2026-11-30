@@ -1,24 +1,21 @@
-# local_tdx 工具层
+# local_tdx：本地通达信数据封装（L1）
 
-本目录用于封装本地通达信数据能力。
+本目录把本地通达信（TdxW 安装目录、vipdoc、TQ-Local HTTP 服务）和少量东财补数封装成项目数据层。
+厂商库（mootdx 等）只许在 `datasource/` import（`tests/test_architecture_layers.py` 钉死）；路径常量在 `core/paths.py`。
+快照模式（`CUSTOS_DATA_SNAPSHOT`）下读到禁带日期的 K 线会当场报错（见 `governance/data/MINING_SNAPSHOT_DESIGN.md`）。
 
-原则：
+| 模块 | 职责 |
+|---|---|
+| `local_tdx_data.py` | 日线读取总入口：vipdoc 本地日线、`get_ohlcv_table`（默认前复权）、在线兜底、财务 Affair |
+| `adjust_factors.py` | 前复权因子：按通达信权息（xdxr）本地计算并缓存 |
+| `tq_http.py` | TQ-Local HTTP JSON-RPC 薄封装（`http://127.0.0.1:17709/`，需 TdxW 运行） |
+| `tq_sector.py` | TQ 板块数据：板块成分、行业映射、板块名称表 |
+| `tdx_block_files.py` | 通达信本地板块 / 行业文件解析（纯格式解析） |
+| `stock_names.py` | 股票名称表：多源获取 + 带时效的缓存，ST 识别依据；残缺表不得覆盖完整缓存 |
+| `compass_amv.py` | 指南针 0AMV 日线 `day.vdat` 解析（研究 / 回填，live 不用） |
+| `fetch_sector_index_history.py` | 板块 / 行业指数（880xxx）日线收盘价缓存，与 `sector_members.json` 成分映射 |
+| `fetch_market_cap.py` | 东财估值分析表 → 股本变动事件台账（point-in-time 市值） |
+| `fetch_pit_financials.py` | 东财业绩报表 → 以公告日为可见日的财务台账 |
+| `fetch_company_profile.py` | 东财 F10 公司概况 → 公司地位关键词台账 |
 
-- 不直接修改 `C:\new_tdx64\PYPlugins\user` 下原始脚本。
-- 将原始 TQ 能力封装成 strategy_team 可复用的数据层。
-- 所有输出统一写入 `strategy_team/data/`。
-
-当前可复用来源：
-
-- `C:\new_tdx64\PYPlugins\user\tqcenter.py`
-- `C:\new_tdx64\PYPlugins\user\tdxdata_download.py`
-- `C:\new_tdx64\PYPlugins\user\workflow_B1.py`
-- `C:\new_tdx64\vipdoc`
-
-后续目标：
-
-1. 封装 K 线下载。
-2. 封装快照获取。
-3. 封装股票列表和板块列表。
-4. 封装 B1 选股候选来源。
-5. 输出给 market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy。
+数据口径（复权、vipdoc 与在线源差异、已知坑）见 `governance/data/`。

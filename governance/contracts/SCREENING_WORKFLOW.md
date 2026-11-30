@@ -17,7 +17,7 @@
         → artifacts/reports/daily/{date}/{date}_1800_candidate_table.md（日报证据层；2026-08-12 起按日期目录归档；2026-08-29 起文件名带 18:00 时点标记）
 ```
 
-运行时点：18:00 独立链 `run_1800.py`，与三份报告（0905/1445/1700）完全分离。
+运行时点：18:00 独立链 `run_1800.py`，与两份日报（0905 / 1700）完全分离（🔄 1445 报告 v0.612 停用）。
 它在 17:00 盘后复盘链之后运行，消费其产出的当日 `sector_state.json`、
 `risk_decision.json` 和已刷新的 EOD K线。四个阶段全部 best-effort：
 TdxW 未运行或任一阶段失败时整链干净降级（status=unavailable / partial），
@@ -191,7 +191,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 |---|---|---|---|
 | wave_type | B1 §四.0 | 近60日"有效启动低点→阶段高点"拉升段三分类；优先级 sprint > rally > buildup（特征冲突取保守） | buildup 段涨幅25%-50%+启动段放量长阳（≥5%且量≥前5日均×1.5）；rally 二次启动（前段摆动≥15%）+段涨幅35%-50%；sprint 近20日≥2次涨停(≥9.8%)+近10日涨幅≥25%+顶部量≥前5日均×1.5 |
 | weekly_j / weekly_j_low | B1 §四.1 | 日线 resample(W-FRI) 成周线后算 KDJ J；J<13 为周线 B1 候选（主线口径） | J<13 |
-| non_one_wave | B1 §四 | (a)上涨段单日量/段均量<2；(b)高点±3日无放量大阴（跌幅>3%且量>前5日均×1.5）；(c)回调段均量/上涨段均量<0.7。三全=confirmed；(b)反向或回调放量破位=revoked；其余 insufficient | 2.0 / -3%+1.5 / 0.7 |
+| non_one_wave | B1 §四 | (a)上涨段单日量/段均量<2；(b)上涨段起点之后无顶部 / 次高点放量阴线（v0.592 唯一判定 `distribution.top_bear_bars`，不要求跌幅；🔄 原「跌幅>3%且量>前5日均×1.5」）；(c)回调段均量/上涨段均量<0.7。三全=confirmed；(b)反向或回调放量破位=revoked；其余 insufficient | 2.0 / top_bear_bars / 0.7 |
 | repair_signals | B1 §四.2 | j_turn_up（今J>昨J且昨J<20）、volume_shrink_stop_fall（量比≤0.7且涨跌±2%内）、rs_turn_strong（5日相对强度由负转正） | 20 / 0.7 / ±2% |
 
 ### CZ 类标签

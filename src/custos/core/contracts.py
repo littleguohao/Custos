@@ -717,7 +717,7 @@ SPECS: dict[str, dict] = {
     #   · `holding_sector_mapping_enriched` —— 可选产物，取不到时
     #       `batch_holding_technical` 会回落 `current_positions.json`
     #       （daily_pipeline 注释写明），即它缺失是**已设计的正常路径**。
-    # collect_intraday_snapshot.main —— 14:45 盘中快照
+    # collect_intraday_snapshot.main —— 手工盘中快照（14:45 自动链 v0.616 已删）
     "intraday_snapshot": {
         "kind": "object",
         "fields": {

@@ -49,7 +49,7 @@
 ### 策略目标
 
 - 目标是赚取局部小波段，不预设为长期反转。
-- 止损优先设在阶段前低、N 型前低或信号 K 线最低点。
+- 止损优先设在阶段前低或信号 K 线最低点（🔄 v0.629 删「N 型前低」：owner 2026-11-30 不再作为止损口径）。
 - 到达前高、箱体压力或出现 BBI/动能退出信号时分批兑现。
 
 ## 四、小洞：事件急跌反弹型
@@ -102,7 +102,7 @@
 | prior_high | 历史或阶段前高 |
 | drawdown_pct | 相对前高最大回撤 |
 | stabilization_period | 企稳持续时间 |
-| prior_structural_low | 阶段前低或 N 型前低 |
+| prior_structural_low | 阶段前低（🔄 v0.629 删 N 型前低） |
 | j_state | J 值及历史分位 |
 | first_recovery_completed | 是否已完成第一段填坑 |
 | n_structure | N 型结构是否完整 |

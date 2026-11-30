@@ -425,7 +425,7 @@ def _online_quotes_enabled() -> bool:
 
     三个都**不抛异常**，返回空值 ⇒ 调用方看不出「这只票没数据」与「在线源坏了」的区别。
     而 `get_ohlcv_table` 在本地数据 stale 时会走这条兜底：**13 秒换一个空 DataFrame**。
-    14:45/17:00 采集 N 只持仓时就是 N×13 秒的纯等待。
+    17:00 采集 N 只持仓时就是 N×13 秒的纯等待。
 
     只关 `bars`/`quotes` 两族，**不关 `client.stocks()`** —— 后者实测可用
     （16640ms / 51567 项），`get_stock_list` / `get_stock_name_map` 照常工作。

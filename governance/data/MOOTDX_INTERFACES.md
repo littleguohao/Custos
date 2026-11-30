@@ -141,7 +141,7 @@ None」这类问题（019a0cc / 6a76f57）。改动映射后必须跑 `--inspect
 | `market_timing/tdx_ext_quotes.py` | **同一天**新写的代码里又写了一遍（3c7c833） |
 | `collect_holding_quotes.py` | 次日全仓复查发现第三处（aeb3e25） |
 
-第三处最危险——它是 14:45/17:00 采集持仓行情的必经路径。
+第三处最危险——它是 17:00 采集持仓行情的必经路径（🔄 14:45 链 v0.616 已删）。
 
 **症状不像连接问题**：连接一断，`stock_count()` 返回 `None`，
 mootdx 内部 `if counts > 0` 抛 `'>' NoneType`。当时被误判成「接口失效」，

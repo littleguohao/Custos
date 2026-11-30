@@ -33,7 +33,8 @@ _SKIP = {"_template", "_util", "_shares", "__init__"}
 
 #: 注册表外、但驱动 live 判定的检测器模块（按文件路径登记，不 import——本模块是 L0）
 EXTRA_TRACKED = {
-    # 持仓侧大形态：上升 / 下降 N 结构、趋势三态、箱体（驱动 b1_holding_state P0/P1，v0.485）
+    # 持仓侧量价判定（放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 等，驱动 b1_holding_state 信号）；
+    # 🔄 v0.619 删 N 结构、v0.623 起趋势 / 箱体只作展示
     "technical_monitor": _CORE.parent
     / "pipeline"
     / "market_timing"
