@@ -151,7 +151,10 @@ ALLOWED = {
         "_sector_name_map",
     ): "委托 tq_sector.load_sector_names_or_empty（测试 patch 点）",
     ("datasource/tzzb_trades.py", "_number"): "账本字段取值，委托 finite_number",
-    ("core/paths.py", "_jsonl_line"): "append_jsonl / write_jsonl_atomic 共用的单行序列化（allow_nan=False）",
+    (
+        "core/paths.py",
+        "_jsonl_line",
+    ): "append_jsonl / write_jsonl_atomic 共用的单行序列化（allow_nan=False）",
     ("datasource/tzzb_account.py", "_number"): "账本项目取值，委托 finite_number",
     (
         "pipeline/close_review/weekly_review.py",
