@@ -450,7 +450,7 @@ OW3_HEAVY_PULLBACK = (
 
 
 def _ow3_n_floor(close, i_low: int, i_high: int, df=None) -> tuple[float, int]:
-    """上涨段内最后一个已完成的 MACD 平台底（v0.589 起同 check_n_structure 的平台点，唯一实现）；没有则取启动低点收盘。
+    """上涨段内最后一个已完成的 MACD 平台底（MACD 平台点，唯一实现 macd_platform_segments）；没有则取启动低点收盘。
     健康拉升要求高点之后收盘不跌破它（上升 N 型结构不破）。"""
     floor_i = i_low
     if df is not None:
@@ -616,15 +616,15 @@ def check_one_wave_v4(df) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # MACD 平台 N 结构（owner 2026-11-10 通达信公式转译，v0.507 / v0.512；2026-11-25 定为**全项目走势判断的唯一底座**）
 #   红柱段内阴线最高开盘 = 平台顶 H，绿柱段内阴线最低收盘 = 平台底 L；N 结构抬高 = 上涨、横盘 = 横盘震荡、降低 = 下跌。
-#   走势三态（check_swing_state）、持仓上升 N（check_n_structure）、下降 N（check_descending_n_structure）、
-#   technical_monitor.trend_state 全部由这里推出。🔄 v0.589 停用：走势三态 v4 两段直线拟合（SW4_*）、
+#   走势三态（check_swing_state）与 technical_monitor.trend_state 由这里推出（🔄 v0.619 持仓上升 / 下降 N 停用，owner 2026-11-30「持仓只看 BBI / 均线」）。🔄 v0.589 停用：走势三态 v4 两段直线拟合（SW4_*）、
 #   technical_monitor 的均线斜率 + 20 日高低点三态、收盘 3 根分型 N 结构（N_PIVOT_*）。
 # ---------------------------------------------------------------------------
-PLATFORM_BARS = 120  # 走势三态与持仓 N 结构共用一套点：近 120 根（图上显示的范围）内的全部 MACD 平台点
+PLATFORM_BARS = (
+    120  # 走势三态用的平台点：近 120 根（图上显示的范围）内的全部 MACD 平台点
+)
 SW_MIN_PART_POINTS = (
     4  # 走势按最高平台顶 / 最低平台底切两段时，每段至少 4 个平台点（两组 H / L）
 )
-N_STALE_BREACH_BARS = 10  # 跌破关键位超过 10 根视为陈旧结构（不再触发新鲜 P0）
 _N_FULL = {"上升": "震荡上涨", "下降": "震荡下跌", "横盘震荡": "横盘震荡"}
 _N_SHORT = {"上升": "上涨", "下降": "下跌", "横盘震荡": "横盘"}
 
@@ -775,7 +775,7 @@ def _rally_pair(df) -> Optional[tuple[int, int]]:
 def platform_window(
     df,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], Optional[dict[str, Any]]]:
-    """近 ``PLATFORM_BARS`` 根内的 MACD 平台点（走势三态与持仓 N 结构共用，v0.604，owner 2026-11-26）。
+    """近 ``PLATFORM_BARS`` 根内的 MACD 平台点（走势三态用，v0.604，owner 2026-11-26）。
 
     返回 ``(全部点, 已完成点, 进行中末段)``：前两者按时间旧 → 新、同类相邻合并取极值（同 ``macd_platform_points``）；
     「全部点」含进行中末段的当时值（= 通达信当根显示的压力价 / 支撑价）；末段不在进行中 ⇒ 第三项为 None。"""
@@ -875,152 +875,6 @@ def price_zone(df) -> Optional[str]:
     if "下跌" in st:
         return "bottom"
     return None
-
-
-def _platform_breach(x, og: Optional[dict[str, Any]], level: float) -> Optional[int]:
-    """当前这段（进行中的绿柱段）的平台底跌破 ``level`` 的首根：段内首根收盘 < level 的阴线；没跌破 ⇒ None。"""
-    if og is None or og["kind"] != "L" or og["price"] >= level:
-        return None
-    c = x["close"].astype(float).to_numpy()
-    yin = _formula_yin(x)
-    start = int(og.get("start_i", og["idx"]))
-    return next(k for k in range(start, len(x)) if yin[k] and c[k] < level)
-
-
-def _last_two(pts: list[dict[str, Any]], kind: str) -> Optional[list[dict[str, Any]]]:
-    xs = [p for p in pts if p["kind"] == kind]
-    return xs[-2:] if len(xs) >= 2 else None
-
-
-def check_n_structure(df) -> dict[str, Any]:
-    """上升 N（持仓结构位，v0.604，owner 2026-11-26「取最近两组 H、L」）：近 120 根**已完成**的最近两组平台点里，
-    平台底、平台顶都抬高 ⇒ 上升 N。L1 = 前一个平台底（P0 位），L2 = 最近一个平台底（P1 位），H = L1 与 L2 之间的平台顶
-    （L2 之后收盘站上 H ⇒ confirmed）。**当前这段（进行中的绿柱段）的平台底跌破 L1** ⇒ ``platform_breach``（P0）；
-    距首次跌破 > ``N_STALE_BREACH_BARS`` 根 ⇒ ``stale``。进行中的末段只拿来判破位，不当结构位（它的值随新 K 线下移）。
-    🔄 v0.589~v0.603「近 90 根往回找任一组 L1 → H1 → 更高 L2（只看底抬高）」停用。字段名不变（下游持仓状态机不改）。"""
-    if df is None or len(df) < 30:
-        return {"available": False, "reason": "K线数量不足以确认N型结构"}
-    x = df.reset_index(drop=True)
-    n = len(x)
-    close = x["close"].astype(float).to_numpy()
-    low = x["low"].astype(float).to_numpy()
-    _all, comp, og = platform_window(x)
-    lows, highs = _last_two(comp, "L"), _last_two(comp, "H")
-    if not (
-        lows
-        and highs
-        and lows[1]["price"] > lows[0]["price"]
-        and highs[1]["price"] > highs[0]["price"]
-    ):
-        return {
-            "available": False,
-            "reason": "最近两组已完成的 MACD 平台点不是上升 N（平台底、平台顶都抬高）",
-        }
-    p1, p2 = lows
-    mid = [h for h in comp if h["kind"] == "H" and p1["idx"] < h["idx"] < p2["idx"]]
-    ph = mid[-1] if mid else highs[1]
-    l1, l2 = int(p1["idx"]), int(p2["idx"])
-    origin_low, swing_high, pullback_low = p1["price"], ph["price"], p2["price"]
-    breakout = next((t for t in range(l2 + 1, n) if close[t] > swing_high), None)
-    cur = float(close[-1])
-    first = _platform_breach(x, og, origin_low)
-    ago = (n - 1 - first) if first is not None else None
-    stale = bool(ago is not None and ago > N_STALE_BREACH_BARS)
-    return {
-        "available": True,
-        "pattern": "L1-H-higher_L2"
-        + ("-breakout" if breakout is not None else "-candidate"),
-        "status": "confirmed" if breakout is not None else "candidate",
-        "prior_low": round(origin_low, 4),
-        "prior_low_date": p1["date"],
-        "origin_extreme_low": round(float(low[l1]), 4),
-        "prior_high": round(highs[0]["price"], 4),
-        "prior_high_date": highs[0]["date"],
-        "latest_high": round(highs[1]["price"], 4),
-        "latest_high_date": highs[1]["date"],
-        "breakout_level": round(swing_high, 4),
-        "breakout_level_date": ph["date"],
-        "pullback_low": round(pullback_low, 4),
-        "pullback_low_date": p2["date"],
-        "confirmed_date": _n_date(x, breakout),
-        "current_close": round(cur, 4),
-        "current_platform_low": og["price"]
-        if og is not None and og["kind"] == "L"
-        else None,
-        "distance_pct": round((cur / origin_low - 1) * 100, 4) if origin_low else None,
-        "close_above": bool(cur >= origin_low),
-        "breached_on_close": bool(cur < origin_low),
-        "pullback_breached_on_close": bool(cur < pullback_low),
-        "platform_breach": first is not None,
-        "breach_bars_ago": ago,
-        "first_breach_date": _n_date(x, first),
-        "stale": stale,
-        "fresh_breach": bool(first is not None and not stale),
-        "basis": "macd_platform",
-        "lookback": PLATFORM_BARS,
-    }
-
-
-def check_descending_n_structure(df) -> dict[str, Any]:
-    """下降 N（v0.604，与上升 N 对称）：近 120 根已完成的最近两组平台点里，平台顶、平台底都降低 ⇒ 下降 N。
-    结构低点 = 最近一个平台底；收盘跌破它 ⇒ confirmed（持仓 P0）；当前这段（进行中绿柱段）的平台底跌破它 ⇒ ``platform_breach``，
-    距首次跌破 > ``N_STALE_BREACH_BARS`` 根 ⇒ ``stale``。
-    🔄 v0.589~v0.603「近 90 根往回找任一组 H1 → L1 → 更低 H2」停用。字段名不变。"""
-    if df is None or len(df) < 30:
-        return {"available": False, "reason": "K线数量不足以确认下降N型结构"}
-    x = df.reset_index(drop=True)
-    n = len(x)
-    close = x["close"].astype(float).to_numpy()
-    high = x["high"].astype(float).to_numpy()
-    _all, comp, og = platform_window(x)
-    lows, highs = _last_two(comp, "L"), _last_two(comp, "H")
-    if not (
-        lows
-        and highs
-        and lows[1]["price"] < lows[0]["price"]
-        and highs[1]["price"] < highs[0]["price"]
-    ):
-        return {
-            "available": False,
-            "reason": "最近两组已完成的 MACD 平台点不是下降 N（平台顶、平台底都降低）",
-        }
-    p1, p2 = highs
-    sl = lows[1]
-    cur = float(close[-1])
-    structural_low = sl["price"]
-    confirmed = bool(cur < structural_low)
-    first = _platform_breach(x, og, structural_low)
-    ago = (n - 1 - first) if first is not None else None
-    stale = bool(ago is not None and ago > N_STALE_BREACH_BARS)
-    return {
-        "available": True,
-        "pattern": "H1-L-lower_H2" + ("-confirmed" if confirmed else "-candidate"),
-        "status": "confirmed" if confirmed else "candidate",
-        "prior_high": round(p1["price"], 4),
-        "prior_high_date": p1["date"],
-        "origin_extreme_high": round(float(high[int(p1["idx"])]), 4),
-        "prior_low": round(lows[0]["price"], 4),
-        "prior_low_date": lows[0]["date"],
-        "structural_low": round(structural_low, 4),
-        "structural_low_date": sl["date"],
-        "lower_high": round(p2["price"], 4),
-        "lower_high_date": p2["date"],
-        "current_close": round(cur, 4),
-        "current_platform_low": og["price"]
-        if og is not None and og["kind"] == "L"
-        else None,
-        "distance_to_structural_low_pct": round((cur / structural_low - 1) * 100, 4)
-        if structural_low
-        else None,
-        "below_structural_low": confirmed,
-        "platform_breach": first is not None,
-        "breach_bars_ago": ago,
-        "first_breach_date": _n_date(x, first),
-        "stale": stale,
-        "fresh_breach": bool(first is not None and not stale),
-        "basis": "macd_platform",
-        "lookback": PLATFORM_BARS,
-    }
 
 
 def detect(df) -> dict[str, Any]:

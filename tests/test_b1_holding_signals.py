@@ -36,8 +36,6 @@ def _row(**kw):
         "latest_date": "2026-08-07",
         "above_bbi": True,
         "consecutive_closes_below_bbi": 0,
-        "n_structure": {"available": True, "prior_low": 8.0, "pullback_low": 9.0},
-        "descending_n_structure": {"available": True, "structural_low": 7.0},
         "price_volume": {"available": True},
         "daily_j": 50.0,
     }
@@ -82,55 +80,25 @@ class TestLossThresholds:
         assert not ({"hard_loss", "loss_reduction"} & _names(s))
 
 
-class TestNStructure:
-    def test_l1_breach_is_p0(self):
-        s = bh.evaluate(_row(close=7.9), "", price_date="2026-08-07")
-        assert _sig(s, "n_l1_breach")["priority"] == "P0"
+class TestNStructureRetired:
+    """🔄 v0.619（owner 2026-11-30「持仓只看 BBI / 均线」）：上升 N L1 / L2、下降 N 不再产生持仓信号。"""
 
-    def test_l2_breach_is_p1_when_l1_holds(self):
-        s = bh.evaluate(_row(close=8.5), "", price_date="2026-08-07")
-        sig = _sig(s, "n_l2_breach")
-        assert sig["priority"] == "P1" and "L1尚未失守" in sig["reason"]
-
-    def test_stale_structure_is_not_a_p0(self):
-        """⚠️ 结构**陈旧**（破位过久/顶部旧 N）不得当作当前 P0 ——
-        否则一个几个月前就破的结构会每天重复报最高优先级。
-        它进 `unavailable`，由趋势/箱体/亏损信号覆盖。
-        """
+    def test_n_structure_inputs_ignored(self):
         s = bh.evaluate(
             _row(
-                close=7.0,
-                n_structure={"available": True, "prior_low": 8.0, "stale": True},
+                close=6.5,
+                n_structure={"available": True, "prior_low": 8.0, "pullback_low": 9.0},
+                descending_n_structure={"available": True, "structural_low": 7.0},
             ),
             "",
             price_date="2026-08-07",
         )
-        assert "n_l1_breach" not in _names(s)
-        assert "n_structure_stale" in s["unavailable"]
-
-    def test_unavailable_structure_recorded(self):
-        s = bh.evaluate(_row(n_structure={}), "", price_date="2026-08-07")
-        assert "n_structure" in s["unavailable"]
-
-    def test_descending_n_confirmed_is_p0(self):
-        s = bh.evaluate(_row(close=6.9), "", price_date="2026-08-07")
-        assert _sig(s, "desc_n_confirmed")["priority"] == "P0"
-
-    def test_descending_n_stale_not_p0(self):
-        s = bh.evaluate(
-            _row(
-                close=6.0,
-                descending_n_structure={
-                    "available": True,
-                    "structural_low": 7.0,
-                    "stale": True,
-                },
-            ),
-            "",
-            price_date="2026-08-07",
+        assert not ({"n_l1_breach", "n_l2_breach", "desc_n_confirmed"} & _names(s))
+        assert not {"n_structure", "descending_n_structure"} & set(s["unavailable"])
+        assert "n_structure" not in s["facts"]
+        assert not {"n_l1_breach", "n_l2_breach", "desc_n_confirmed"} & set(
+            bh.SIGNAL_ORDER
         )
-        assert "desc_n_confirmed" not in _names(s)
-        assert "descending_n_structure_stale" in s["unavailable"]
 
 
 class TestBbiBreach:

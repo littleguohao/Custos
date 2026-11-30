@@ -88,8 +88,10 @@ def test_live_trend_and_n_from_platform_v0589():
         an["trend"]["basis"] == "macd_platform"
         and an["trend"]["swing_state"] == sw["state"]
     )
-    assert an["n_structure"] == bs.check_n_structure(df)
-    assert an["descending_n_structure"] == bs.check_descending_n_structure(df)
+    assert (
+        "n_structure" not in an and "descending_n_structure" not in an
+    )  # v0.619 持仓 N 结构停用
+    assert not hasattr(bs, "check_n_structure")
     assert tm.platform_window is bs.platform_window
     assert not hasattr(
         bs, "macd_platform_structure"

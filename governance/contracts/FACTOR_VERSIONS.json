@@ -57,8 +57,8 @@
       ]
     },
     "b1_structure": {
-      "version": 9,
-      "source_digest": "6c8ca0862bd45c3d043a",
+      "version": 10,
+      "source_digest": "534d6716ee8afba0f9d1",
       "history": [
         {
           "version": 1,
@@ -144,6 +144,11 @@
           "version": 9,
           "date": "2026-11-27",
           "change": "走势：切点后不足 4 个点但最后一个点是窗口最低 L / 最高 H ⇒ 后段算下跌 / 上涨（owner 2026-11-27）"
+        },
+        {
+          "version": 10,
+          "date": "2026-11-30",
+          "change": "持仓上升 / 下降 N 结构停用并删除（owner 2026-11-30「持仓只看 BBI / 均线」）"
         }
       ]
     },
@@ -822,8 +827,8 @@
       ]
     },
     "technical_monitor": {
-      "version": 5,
-      "source_digest": "7b871d093c987ccdbe11",
+      "version": 6,
+      "source_digest": "f802ed0d6504808aaaa8",
       "history": [
         {
           "version": 1,
@@ -869,6 +874,11 @@
           "version": 5,
           "date": "2026-11-30",
           "refactor": "大阴线改调 indicators.is_big_bear（同为跌幅 ≥ 4% 且阴线，round-2）"
+        },
+        {
+          "version": 6,
+          "date": "2026-11-30",
+          "change": "analyze 不再输出 n_structure / descending_n_structure（持仓 N 结构停用，owner 2026-11-30）"
         }
       ]
     }

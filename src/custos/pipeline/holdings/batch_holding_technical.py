@@ -145,22 +145,6 @@ def _bbi_fields(an: dict) -> dict:
     }
 
 
-def _n_structure_fields(an: dict) -> dict:
-    ns = an.get("n_structure") or {}
-    return {
-        "n_structure": an.get("n_structure") or {"available": False},
-        "descending_n_structure": an.get("descending_n_structure")
-        or {"available": False},
-        "n_structure_prior_low": ns.get("prior_low"),
-        "n_structure_prior_low_date": ns.get("prior_low_date"),
-        "n_structure_origin_extreme_low": ns.get("origin_extreme_low"),
-        "n_structure_pullback_low": ns.get("pullback_low"),
-        "n_structure_pullback_low_date": ns.get("pullback_low_date"),
-        "n_structure_breakout_level": ns.get("breakout_level"),
-        "n_structure_confirmed_date": ns.get("confirmed_date"),
-    }
-
-
 def _box_fields(an: dict) -> dict:
     box20 = an.get("box_20d") or {}
     box60 = an.get("box_60d") or {}
@@ -217,7 +201,6 @@ def _row_from_analysis(it: dict, code: str, an: dict) -> dict:
         "technical_available": True,
         **_trend_fields(an),
         **_bbi_fields(an),
-        **_n_structure_fields(an),
         **_box_fields(an),
         **_oscillator_fields(an),
         "price_volume": an.get("price_volume") or {"available": False},

@@ -15,7 +15,6 @@ from custos.pipeline.holdings.plan_shadow_ledger import (
 )
 
 from custos.pipeline.close_review.holding_bbi import intraday_bbi_basis
-from custos.pipeline.close_review.holding_structure import n_structure_basis
 from custos.pipeline.market_timing.sector_daily_rank import (  # noqa: E402  L3 同层，#26 采集器口径复用
     pct_on,
     read_close_series,
@@ -257,7 +256,6 @@ def revalue_positions(
                 "bbi": intraday_bbi_basis(
                     technical, close, technical.get("latest_date")
                 ),
-                "n_structure": n_structure_basis(technical, close),
                 "b1_holding_state": b1,
                 "sector": sector,
                 "index": index_name(code),
@@ -507,7 +505,7 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
         "",
         f"- 收盘持仓市值合计：**{market_value_text}**；总仓位：**{position_text}**。",
         "",
-        "| 代码 | 名称 | 收盘/成本 | 盈亏 | 仓位 | MFE/MAE | 主力净流入 | 走势 | BBI/N型 | B1动作 | 原始逻辑/相对板块 |",
+        "| 代码 | 名称 | 收盘/成本 | 盈亏 | 仓位 | MFE/MAE | 主力净流入 | 走势 | BBI | B1动作 | 原始逻辑/相对板块 |",
         "|---|---|---|---:|---:|---|---:|---|---|---|---|",
     ]
     diagnoses = {
@@ -534,7 +532,7 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
             else "缺失"
         )
         lines.append(
-            f"| {row['code']} | {row['name']} | {close_text} | {pnl_text} | {pos_text} | {mfe_text} | {ff_text} | {row['trend']}/{row['box']} | {row['bbi']['signal']}/{row['n_structure']['signal']} | {b1['final_priority']} {b1['final_action']}：{b1['final_reason']} | {diagnosis.get('original_holding_logic', 'B1策略')}/{diagnosis.get('relative_to_sector', 'unavailable')} |"
+            f"| {row['code']} | {row['name']} | {close_text} | {pnl_text} | {pos_text} | {mfe_text} | {ff_text} | {row['trend']}/{row['box']} | {row['bbi']['signal']} | {b1['final_priority']} {b1['final_action']}：{b1['final_reason']} | {diagnosis.get('original_holding_logic', 'B1策略')}/{diagnosis.get('relative_to_sector', 'unavailable')} |"
         )
     weighted = [(x, optional_finite(x.get("position_pct"))) for x in revalued]
     available = [(x, weight) for x, weight in weighted if weight is not None]

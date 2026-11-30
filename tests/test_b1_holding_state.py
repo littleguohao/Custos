@@ -7,7 +7,8 @@ from custos.pipeline.holdings.b1_holding_state import evaluate
 
 
 class B1HoldingStateTests(unittest.TestCase):
-    def test_l1_hard_breach_has_p0_priority(self):
+    def test_n_structure_no_longer_drives_priority_v0619(self):
+        """owner 2026-11-30「持仓只看 BBI / 均线」：跌破 N 型 L1 / L2 不再给 P0 / P1。"""
         row = {
             "code": "600000",
             "close": 9.0,
@@ -16,29 +17,13 @@ class B1HoldingStateTests(unittest.TestCase):
             "box20_position": "箱体上半区",
             "above_bbi": True,
             "n_structure": {"available": True, "prior_low": 10, "pullback_low": 12},
-            "price_volume": {"available": True, "two_medium_large_bull": True},
-        }
-        state = evaluate(row, "做多")
-        self.assertEqual(
-            (state["final_priority"], state["final_action"]),
-            ("P0", "N型主结构清仓评估"),
-        )
-
-    def test_l2_failure_is_distinct_from_l1(self):
-        row = {
-            "code": "600000",
-            "close": 11.0,
-            "trend_state": "横盘震荡",
-            "box20_position": "箱体上半区",
-            "above_bbi": True,
-            "n_structure": {"available": True, "prior_low": 10, "pullback_low": 12},
             "price_volume": {"available": True},
         }
-        state = evaluate(row, "中性")
-        self.assertEqual(
-            (state["final_priority"], state["final_action"]), ("P1", "N型回踩失守评估")
+        state = evaluate(row, "做多")
+        self.assertEqual(state["final_priority"], "P3")
+        self.assertFalse(
+            {"n_l1_breach", "n_l2_breach"} & {x["signal"] for x in state["signals"]}
         )
-        self.assertNotIn("n_l1_breach", [x["signal"] for x in state["signals"]])
 
     def test_bear_rebound_reduces_and_never_allows_add(self):
         row = {
@@ -101,11 +86,10 @@ class B1HoldingStateTests(unittest.TestCase):
         row = {
             "code": "600000",
             "close": 9.0,
-            "holding_pnl_pct": 0.2,
+            "holding_pnl_pct": -0.12,
             "trend_state": "上涨",
             "box20_position": "箱体上半区",
             "above_bbi": True,
-            "n_structure": {"available": True, "prior_low": 10, "pullback_low": 12},
             "price_volume": {"available": True},
         }
         state = evaluate(row, "空头")
@@ -135,8 +119,8 @@ class B1HoldingStateTests(unittest.TestCase):
             "close": 11.0,
             "trend_state": "横盘震荡",
             "box20_position": "箱体上半区",
-            "above_bbi": True,
-            "n_structure": {"available": True, "prior_low": 10, "pullback_low": 12},
+            "above_bbi": False,
+            "consecutive_closes_below_bbi": 2,
             "price_volume": {"available": True},
         }
         plan = evaluate(row, "中性")["action_plan"]
@@ -164,33 +148,17 @@ class B1HoldingStateTests(unittest.TestCase):
         )
         self.assertIn("current_price_volume", state["unavailable"])
 
-    def test_stale_n_structure_suppresses_false_p0(self):
-        # 陈旧N(顶部旧结构/破位过久)不再误报 N型清仓 P0（船舶/九丰误报场景）；
-        # 下跌+破箱体仍由 trend_box_break 给 P0，持仓不会漏判。
+    def test_downtrend_box_break_still_p0_without_n(self):
+        # 🔄 v0.619 前这里钉「陈旧 N 不误报 P0」；N 结构停用后只留：下跌 + 破箱体仍由 trend_box_break 给 P0
         row = {
             "code": "600150",
             "close": 33.02,
             "trend_state": "下跌",
             "box20_position": "下沿/破位区",
-            "n_structure": {
-                "available": True,
-                "prior_low": 38.13,
-                "pullback_low": 40.0,
-                "stale": True,
-            },
-            "descending_n_structure": {
-                "available": True,
-                "structural_low": 37.49,
-                "stale": True,
-            },
             "price_volume": {"available": True},
         }
         state = evaluate(row, "中性")
-        signals = [x["signal"] for x in state["signals"]]
-        self.assertNotIn("n_l1_breach", signals)
-        self.assertNotIn("desc_n_confirmed", signals)
-        self.assertIn("trend_box_break", signals)
-        self.assertIn("n_structure_stale", state["unavailable"])
+        self.assertIn("trend_box_break", [x["signal"] for x in state["signals"]])
 
 
 if __name__ == "__main__":

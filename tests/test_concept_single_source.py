@@ -25,12 +25,10 @@ REGISTRY = {
         "core/factors/b1_structure.py",
         "macd_platform_segments",
     ),
-    "走势 / N 结构共用的平台点窗口（近 120 根）": (
+    "走势用的平台点窗口（近 120 根）": (
         "core/factors/b1_structure.py",
         "platform_window",
     ),
-    "上升 N 结构位": ("core/factors/b1_structure.py", "check_n_structure"),
-    "下降 N 结构位": ("core/factors/b1_structure.py", "check_descending_n_structure"),
     "上涨段 / 回调段": ("core/factors/b1_structure.py", "rally_segment"),
     "价格区间（顶部 / 底部）": ("core/factors/b1_structure.py", "price_zone"),
     "顶部 / 次高点放量阴线": ("core/factors/distribution.py", "top_bear_bars"),
@@ -121,18 +119,6 @@ ALLOWED = {
         "pipeline/market_timing/technical_monitor.py",
         "trend_state",
     ): "持仓趋势：取 check_swing_state 的当前态 + 均线展示",
-    (
-        "pipeline/holdings/batch_holding_technical.py",
-        "_n_structure_fields",
-    ): "消费方：落盘字段",
-    (
-        "pipeline/holdings/b1_holding_state.py",
-        "_n_structure_signals",
-    ): "消费方：P0 / P1 信号",
-    (
-        "pipeline/close_review/holding_structure.py",
-        "n_structure_basis",
-    ): "消费方：复盘展示",
     (
         "datasource/local_tdx/local_tdx_data.py",
         "_is_ashare_stock_file",

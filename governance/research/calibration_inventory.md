@@ -8,9 +8,9 @@
 
 ## 现状
 
-- **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 249 个模块级数值参数：**P0 89 个**（live 判定模块优先，含 4 个只在 calib_probe 对照的 v2 候选，9 个模块）、
+- **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 248 个模块级数值参数：**P0 88 个**（live 判定模块优先，含 4 个只在 calib_probe 对照的 v2 候选，9 个模块）、
   **P1 live 展示 96 个**（1800 证据标注，不进判定）、P2 研究 64 个。
-- **定义校准：0 / 249**。现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
+- **定义校准：0 / 248**。现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
 - **清单未覆盖**（需在逐因子校准时一并核）：①函数体内联常量（KDJ 9/3/3、BBI 周期、20 日相对强度窗口等）；
   ②打分权重与分档（`DEFAULT_TECH_WEIGHTS`、`tech_strong/mid` 60/30、资金意图 `ci_*` 与 `CAP_STRONG/MID`——属打分，R35 终局 A 已收口，
   不在 A 类范围，只在因子定义改动时同步核对）；③出场规则（`EXIT_RULES.json`，R10/R44/R47 测过效果）与 0AMV 状态机（R4），另议。
@@ -355,7 +355,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `technical_monitor` | `TREND_MIN_BARS` | 60 | 趋势判定最少 K 线数 | - | 未校准 |
 | `technical_monitor` | `QFQ_LOAD_BARS` | 100000 | - | - | 未校准 |
 
-### P0（89 个参数）
+### P0（88 个参数）
 
 | 因子 | 参数 | 当前值 | 代码注释 | 因子状态 / 效果证据 | 定义校准 |
 |---|---|---|---|---|---|
@@ -385,9 +385,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `b1_structure` | `OW4_FAST_BARS` | 10 | 快速：≤10 根（「几个交易日内」） | candidate | 已标 · live 提示（v0.561） |
 | `b1_structure` | `OW4_RISE_PCT` | 50.0 | 大幅：最高价相对起点最低价涨 ≥50% | candidate | 已标 · live 提示（v0.561） |
 | `b1_structure` | `OW4_MAX_PULLBACK` | 0.1 | 连续：拉升途中收盘较途中最高收盘回撤 <10%，否则视为断开 | candidate | 已标 · live 提示（v0.561） |
-| `b1_structure` | `PLATFORM_BARS` | 120 | 走势三态与持仓 N 结构共用：近 120 根（图上显示的范围）内的全部 MACD 平台点（v0.604 取代 N_LOOKBACK=90） | candidate | 已标（走势 `trend_shape__mining_v4` owner 2026-11-27「问题不大」；持仓 N `n_structure__mining_v3`（20 张）待标） |
+| `b1_structure` | `PLATFORM_BARS` | 120 | 走势三态：近 120 根（图上显示的范围）内的全部 MACD 平台点（v0.604 取代 N_LOOKBACK=90） | candidate | 已标（走势 `trend_shape__mining_v4` owner 2026-11-27「问题不大」；🔄 持仓 N v0.619 停用） |
 | `b1_structure` | `SW_MIN_PART_POINTS` | 4 | 走势按最高 H / 最低 L 切两段时每段至少 4 个平台点（两组 H / L） | candidate | 已标（`trend_shape__mining_v4`，owner 2026-11-27「问题不大」） |
-| `b1_structure` | `N_STALE_BREACH_BARS` | 10 | 跌破关键位超过 10 根视为陈旧结构（不再触发新鲜 P0） | candidate | 退出人工校准（钉测管，v0.589） |
 | `capital_intent` | `CAP_STRONG` | 5 | - | candidate | 未校准 |
 | `capital_intent` | `CAP_MID` | 2 | - | candidate | 未校准 |
 | `distribution` | `DIST_RECENT` | 5 | 待回测：出货形态观察最近N根 | active；R2 | 未校准 |

@@ -290,11 +290,6 @@ def test_holding_modules_patch_live_function_defaults():
 
     df = _df(5, n=500)
     with cp.patched(
-        "custos.core.factors.b1_structure", {"PLATFORM_BARS": 30}
-    ):  # v0.589：N 结构唯一实现在因子层
-        an = tm.analyze(df, "600000")
-        assert an["n_structure"].get("lookback", 30) == 30
-    with cp.patched(
         "custos.pipeline.market_timing.technical_monitor", {"BOX_SHORT": 10}
     ):
         an = tm.analyze(df, "600000")
@@ -302,7 +297,7 @@ def test_holding_modules_patch_live_function_defaults():
     assert tm.analyze(df, "600000")["box_20d"]["period"] == 20
 
 
-@pytest.mark.parametrize("module", ["n_structure", "trend_box"])
+@pytest.mark.parametrize("module", ["trend_box"])
 def test_holding_modules_run(module):
     rep = cp.run_study(
         _args("sensitivity", module=module, n_bars=12),
@@ -800,18 +795,14 @@ def test_stairstep_module_and_zx_overlay_v0601():
 
 def test_priority_calibration_modules_v0603():
     """owner 2026-11-26「按优先级校准」：持仓 N 结构（平台点版）、冲刺波、出货 ④⑤⑥ 三个模块。"""
-    assert cp.MODULES["n_structure"]["fields"] == [
-        "n_structure.available",
-        "n_structure.fresh_breach",
-        "descending_n_structure.fresh_breach",
-    ]
+    assert "n_structure" not in cp.MODULES  # v0.619 持仓 N 结构停用
     assert cp.MODULES["wave_sprint"]["fields"] == ["wave_sprint.hit"]
     assert cp.MODULES["dist_more"]["fields"] == [
         "dist_more.double_top",
         "dist_more.green_heavy",
         "dist_more.windmill",
     ]
-    for m in ("n_structure", "wave_sprint", "dist_more"):
+    for m in ("wave_sprint", "dist_more"):
         for f in cp.MODULES[m]["fields"]:
             assert f in cp.FIELD_DEF, f
 
@@ -862,17 +853,6 @@ def test_trend_gallery_marks_all_platform_points_and_split_v0604():
         [[1, "f", "600000", "2024-01-02", "hit", "x", ""]], "shape", "k", ask=[]
     )
     assert '"ask": []' in html and "(M.ask || M.extras)" in html
-
-
-def test_n_structure_gallery_fewer_samples_v0605():
-    """owner 2026-11-27「72 太多了」：只有「有无上升 N」抽不成立类，破位两题只抽成立类，不抽参数边界类。"""
-    sc = cp.MODULES["n_structure"]["sample_classes"]
-    assert sc["n_structure.available"] == ["hit", "miss"]
-    assert (
-        sc["n_structure.fresh_breach"]
-        == sc["descending_n_structure.fresh_breach"]
-        == ["hit"]
-    )
 
 
 def test_field_def_has_no_duplicate_keys():

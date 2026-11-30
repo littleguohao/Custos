@@ -36,31 +36,7 @@ from typing import Any, Callable, Iterator, Optional
 #: 每个 P0 模块：参数定义模块 + 要核对的 cand 字段（路径用「.」分隔；值为布尔 / 档位字符串）
 MODULES: dict[str, dict[str, Any]] = {
     # 持仓侧大形态（P0H，v0.485）：live 持仓链 technical_monitor.analyze，as-of 长历史帧（1200 根）
-    "n_structure": {
-        "defmod": "custos.core.factors.b1_structure",  # v0.589：N 结构唯一实现在因子层
-        "eval": "technical_monitor",
-        "chart_panes": [
-            "vol",
-            "macd",
-        ],  # v0.603：平台点来自 MACD 红 / 绿柱段，图上看得见
-        # v0.603：N 结构已由 MACD 平台点推出；问「有没有上升 N」与两个 P0 触发（新鲜跌破 L1 / 下降 N 确认）。
-        # n_structure_macd.* 并排对照已无意义（与走势三态同一实现），去掉。
-        "fields": [
-            "n_structure.available",
-            "n_structure.fresh_breach",
-            "descending_n_structure.fresh_breach",
-        ],
-        # v0.605（owner 2026-11-27「72 太多」）：有无上升 N 抽成立 / 不成立，两个破位题只抽成立；不抽参数边界类
-        "sample_classes": {
-            "n_structure.available": ["hit", "miss"],
-            "n_structure.fresh_breach": ["hit"],
-            "descending_n_structure.fresh_breach": ["hit"],
-        },
-        "params": [
-            "PLATFORM_BARS",
-            "N_STALE_BREACH_BARS",
-        ],
-    },
+    # 🔄 v0.619 持仓 N 结构停用（owner 2026-11-30「持仓只看 BBI / 均线」），n_structure 模块删除
     "trend_box": {
         "defmod": "custos.pipeline.market_timing.technical_monitor",
         "eval": "technical_monitor",
@@ -640,8 +616,6 @@ SHAPE_READINGS: dict[str, str] = {
     "trend": "趋势三态",
     "wave_type": "前置拉升波",
     "distribution": "出货五方式",
-    "n_structure": "上升 N 结构",
-    "n_breached": "N 结构收盘破位",
 }
 
 
@@ -656,7 +630,6 @@ def trend_shape_readings(frames: tuple) -> dict[str, Any]:
     d = df.reset_index(drop=True)
     ow = bsm.check_one_wave_v3(d)
     an = tm.analyze(df_long.reset_index(drop=True), code)
-    ns = an.get("n_structure") or {}
     dist = dm.detect_distribution(d, code)
     from custos.research import swing_state as sws  # noqa: PLC0415
 
@@ -669,8 +642,6 @@ def trend_shape_readings(frames: tuple) -> dict[str, Any]:
             "trend": (an.get("trend") or {}).get("state"),
             "wave_type": (wt.detect_wave_type(d, code) or {}).get("wave_type"),
             "distribution": dist.get("risk_level") if dist.get("hits") else "none",
-            "n_structure": ns.get("status") if ns.get("available") else None,
-            "n_breached": ns.get("breached_on_close") if ns.get("available") else None,
         }
     }
 
@@ -1436,9 +1407,6 @@ def _csv_rows(rep: dict[str, Any], frames: dict) -> list[list[Any]]:
 FIELD_DEF: dict[str, str] = {
     "top_bear_volume.hit": "顶部 / 次高点放量阴线（出货 ①② v2）：近 60 根内，顶部或次高点（最高价分型、≥ 近 60 根最高 7 成）前后 2 根内出现阴线，量大于前 5 根里最大的阳线量、≥ 20 日均量 1.5 倍、≥ 前 60 根最大量 0.6 倍。假阴真阳（收低于开、高于前收）只在顶部区间算阴量。图上标高点与阴线",
     "base_volume.l1": "底部放量 ⭐（单根放量阳线）：近 20 根内，从阶段低点（前 20 根最低收盘）起 5 根内出现一根放量上涨 K（量 ≥ 前 5 日均量 1.5 倍、涨 ≥3%，阳线或假阴真阳），且没有更强的放量。评价的是量能状态，当根形态不管。图上标阶段低点与放量 K",
-    "n_structure.available": "持仓上升 N 结构（v0.604）：近 120 根已走完的最近两组 MACD 平台点，平台底 L1 → L2、平台顶 H1 → H2 都抬高。图上标 L1（P0）/ L2（P1）/ H1 / H2，当前绿柱段的平台底标「当前段 L」。请判：这里是不是上升 N？L1 / L2 标得对不对",
-    "n_structure.fresh_breach": "上升 N 破位（持仓 P0 清仓评估，v0.604）：当前绿柱段的平台底（段内阴线最低收盘）跌破 L1，且首次跌破在 10 根以内。图上标 L1 / L2 / H1 / H2 与当前段 L。请判：这是不是该清仓评估的结构破位",
-    "descending_n_structure.fresh_breach": "下降 N 确认（持仓 P0 清仓评估，v0.604）：近 120 根已走完的最近两组平台点，平台顶 H1 → H2、平台底 L1 → L2 都降低；当前绿柱段的平台底再跌破 L2，且首次跌破在 10 根以内。图上标 H1 / H2 / L1 / L2（P0）与当前段 L。请判：是不是下降 N 确认",
     "wave_sprint.hit": "冲刺波（live 否决：冲刺波之后的第一个 B1 封顶 B）：上涨段（MACD 平台 N 结构定位）里，近 20 根 ≥2 个涨停（按代码前缀限幅）、段内最大 10 日涨幅 ≥25%、高点那天量 ≥ 前 5 日均量 1.5 倍。图上标上涨段与读数。请判：前面这段是不是冲刺波",
     "dist_more.double_top": "出货 ④ 双头双巨阴：近 60 根里最近的平台顶与它之前最高的平台顶相差 ≤3%，两个顶所在红柱段到其后 2 根内都出现放量阴（量 ≥ 前 5 日均量 1.5 倍）。图上标两个顶",
     "dist_more.green_heavy": "出货 ⑤ 顶部绿肥红瘦：最近 10 根在近 60 根高点 98% 以内（顶部），且阴线实体均值 > 阳线实体均值、阴线均量 > 阳线均量。图上标顶部 10 根与读数",
@@ -1451,7 +1419,6 @@ FIELD_DEF: dict[str, str] = {
     "macd_v2.top_divergence.hit": "MACD 顶背离 v2（红柱和红柱比）：最近两组红柱，后一波股价创新高，最长红柱比前一波短（同组多波峰按波比）。图上紫线标两波的最高价",
     "macd_v2.three_peaks.hit": "三打白骨精 v2：最近三波红柱，股价高点逐波抬高，最长红柱逐波缩短。图上紫线标三波的最高价",
     "trend_shape.combo": "走势三态（v0.604）：近 120 根的全部 MACD 平台点 H / L 都标在图上，在最高 H 或最低 L 处切两段（粉色竖线），每段看首尾的 H、L：都抬高 = 上涨，都降低 = 下跌，其余 = 横盘。请选你看到的走势；转折点或某一段判得不对，备注写在哪",
-    "n_structure_macd.breached": "MACD 平台上升结构里，当根收盘是否跌破最新平台底 L3",
     "trend.state": "趋势三态：收盘与 MA25 / MA60 的排列、MA25 斜率、近 20 日高低点抬升或下移，判上涨 / 下跌 / 横盘震荡",
     "box_20d.position": "收盘在近 20 日高低点箱体里的位置（上沿 / 中部 / 下沿等）",
     "box_60d.position": "收盘在近 60 日高低点箱体里的位置（上沿 / 中部 / 下沿等）",
@@ -2484,17 +2451,13 @@ document.querySelectorAll('div.s').forEach(el => kcObs.observe(el));
 
 
 #: 图集上画 MACD 平台线（L1 / L2 / H1 / H2）的模块（v0.507）
-_MARK_MODULES = frozenset(
-    {"trend_box"}
-)  # v0.603：n_structure 改标 L1 / H1 / L2（见 _EXTRA_MARKS）
-_EXTRA_MARKS = frozenset({"n_structure", "wave_sprint", "dist_more", "trend_shape"})
+_MARK_MODULES = frozenset({"trend_box"})
+_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "trend_shape"})
 
 
 def _extra_marks(
     module: str, df: Any, field: str, code: str = ""
 ) -> list[dict[str, Any]]:
-    if module == "n_structure":
-        return n_structure_marks(df, field)
     if module == "trend_shape":
         return swing_marks(df)
     if module == "wave_sprint":
@@ -2641,48 +2604,6 @@ def swing_marks(df: Any) -> list[dict[str, Any]]:
                 "end": sw["split_date"],
                 "label": f"切点：前段{a}｜后段{b}",
                 "ongoing": False,
-            }
-        )
-    return out
-
-
-def n_structure_marks(df: Any, field: str) -> list[dict[str, Any]]:
-    """持仓 N 结构（v0.604）：标最近两组已完成平台点（L1 / L2 / H1 / H2，P0 / P1 位注在名字上）+ 当前绿柱段的平台底。"""
-    from custos.core.factors import b1_structure as bsm  # noqa: PLC0415
-
-    d0 = df.reset_index(drop=True)
-    ds = [str(x)[:10] for x in df["date"]]
-    n = len(d0)
-    idx = {x: i for i, x in enumerate(ds)}
-    if field.startswith("descending"):
-        r = bsm.check_descending_n_structure(d0)
-        four = [
-            ("prior_high", "prior_high_date", "H1"),
-            ("lower_high", "lower_high_date", "H2"),
-            ("prior_low", "prior_low_date", "L1"),
-            ("structural_low", "structural_low_date", "L2（P0）"),
-        ]
-    else:
-        r = bsm.check_n_structure(d0)
-        four = [
-            ("prior_low", "prior_low_date", "L1（P0）"),
-            ("pullback_low", "pullback_low_date", "L2（P1）"),
-            ("prior_high", "prior_high_date", "H1"),
-            ("latest_high", "latest_high_date", "H2"),
-        ]
-    if not r.get("available"):
-        return []
-    out = [
-        _mk(ds, r[k], idx.get(r[dk], n - 1), n - 1, nm)
-        for k, dk, nm in four
-        if r.get(dk) in idx
-    ]
-    og = bsm.platform_window(d0)[2]
-    if og is not None and og["kind"] == "L":
-        out.append(
-            {
-                **_mk(ds, og["price"], int(og["start_i"]), n - 1, "当前段 L"),
-                "ongoing": True,
             }
         )
     return out
@@ -3037,7 +2958,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--review-source",
         choices=("stock_pool", "holdings"),
         default="stock_pool",
-        help="review 名单来源：stock_pool=1800 选股池；holdings=持仓技术面汇总（n_structure / trend_box 用）",
+        help="review 名单来源：stock_pool=1800 选股池；holdings=持仓技术面汇总（trend_box 用）",
     )
     ap.add_argument("--since", default="", help="review：1800 选股日起（含）")
     ap.add_argument("--until", default="9999-12-31", help="review：1800 选股日止（含）")

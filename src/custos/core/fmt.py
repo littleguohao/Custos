@@ -25,7 +25,7 @@ def _finite_or_none(value) -> float | None:
 def num_text(value, digits: int = 2, missing: str = "待确认") -> str:
     """定点小数文本；缺失 / 非有限值渲染 `missing`。
 
-    ⚠️ `close_review/holding_bbi.py` 与 `holding_structure.py` 里各有一份
+    ⚠️ `close_review/holding_bbi.py` 里有一份（v0.619 前 `holding_structure.py` 也有，随持仓 N 结构停用删除）
     逐字相同的 `_number()`，**故意没有合并到这里**：那两个文件是不导入
     任何本地模块的纯库，为省 5 行重复而给它们加一层依赖，
     等于用一个新的耦合面换一点去重 —— 不划算。它们各自就地补了同样的有限性判定。

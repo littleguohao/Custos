@@ -41,11 +41,8 @@ def action_rank(priority: str) -> int:
 
 SIGNAL_ORDER = {
     "hard_loss": 0,
-    "n_l1_breach": 1,
     "trend_box_break": 2,
-    "desc_n_confirmed": 3,
     "bear_regime_reduce_top_priority": 9,
-    "n_l2_breach": 10,
     "bbi_two_close_breach": 11,
     "heavy_large_bear": 12,
     "downtrend": 13,
@@ -76,52 +73,6 @@ def _pnl_signals(pnl: float | None, add: Any) -> None:
             "减仓评估",
             f"持有盈亏{pnl:.2%}低于{LOSS_REDUCTION_PCT:.0%}",
         )
-
-
-def _n_structure_signals(
-    structure: dict, current: float | None, add: Any, unavailable: list[str]
-) -> None:
-    l1 = fnum(structure.get("prior_low"))
-    l2 = fnum(structure.get("pullback_low"))
-    if structure.get("available") and current is not None and l1 is not None:
-        if structure.get("stale"):
-            # 结构陈旧（破位过久/顶部旧N），不作为当前 P0；由趋势/箱体/亏损信号覆盖
-            unavailable.append("n_structure_stale")
-        elif current < l1:
-            add(
-                "n_l1_breach",
-                "P0",
-                "N型主结构清仓评估",
-                f"价格{current:.2f}跌破L1主结构前低{l1:.2f}",
-            )
-        elif l2 is not None and current < l2:
-            add(
-                "n_l2_breach",
-                "P1",
-                "N型回踩失守评估",
-                f"价格{current:.2f}跌破L2更高回踩低点{l2:.2f}，但L1尚未失守",
-            )
-    else:
-        unavailable.append("n_structure")
-
-
-def _desc_n_signals(
-    desc_structure: dict, current: float | None, add: Any, unavailable: list[str]
-) -> None:
-    # Descending N-structure: H1 -> L1 -> lower H2 -> close below L1
-    if desc_structure.get("available") and current is not None:
-        structural_low = fnum(desc_structure.get("structural_low"))
-        if desc_structure.get("stale"):
-            unavailable.append("descending_n_structure_stale")
-        elif structural_low is not None and current < structural_low:
-            add(
-                "desc_n_confirmed",
-                "P0",
-                "下降N型结构清仓评估",
-                f"价格{current:.2f}跌破下降N型结构低点{structural_low:.2f}",
-            )
-    elif not desc_structure.get("available"):
-        unavailable.append("descending_n_structure")
 
 
 def _bbi_signals(row: dict[str, Any], below_days: int, add: Any) -> None:
@@ -385,8 +336,6 @@ def evaluate(
     price_volume_current = (
         not price_date or not technical_date or price_date == technical_date
     )
-    structure = row.get("n_structure") or {}
-    desc_structure = row.get("descending_n_structure") or {}
     below_days = int(fnum(row.get("consecutive_closes_below_bbi")) or 0)
     j = fnum(row.get("daily_j"))
     signals: list[dict[str, Any]] = []
@@ -398,8 +347,7 @@ def evaluate(
 
     unavailable: list[str] = []
     _pnl_signals(pnl, add)
-    _n_structure_signals(structure, current, add, unavailable)
-    _desc_n_signals(desc_structure, current, add, unavailable)
+    # 🔄 v0.619（owner 2026-11-30「持仓只看 BBI / 均线」）：上升 N L1 / L2 破位（P0 / P1）与下降 N 确认（P0）停用
     _bbi_signals(row, below_days, add)
     _trend_box_signals(trend, box, add)
     _price_volume_signals(row, pv, price_volume_current, add)
@@ -445,7 +393,6 @@ def evaluate(
             "box20_position": box,
             "above_bbi": row.get("above_bbi"),
             "consecutive_closes_below_bbi": below_days,
-            "n_structure": structure,
             "price_volume": pv,
             "daily_j": j,
             "holding_pnl_pct": pnl,

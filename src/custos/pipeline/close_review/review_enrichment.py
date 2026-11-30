@@ -64,13 +64,12 @@ def _holding_context(row: dict, action_by_code: dict, exec_by_code: dict) -> tup
     action = action_by_code.get(code, {})
     b1 = action.get("b1_holding_state") or row.get("b1_holding_state") or {}
     facts = b1.get("facts") or {}
-    n = facts.get("n_structure") or {}
     exec_row = exec_by_code.get(code, {})
-    return code, action, b1, facts, n, exec_row
+    return code, action, b1, facts, exec_row
 
 
 def _diagnosis_dict(
-    code: str, row: dict, action: dict, b1: dict, facts: dict, n: dict, exec_row: dict
+    code: str, row: dict, action: dict, b1: dict, facts: dict, exec_row: dict
 ) -> dict:
     return {
         "code": code,
@@ -84,8 +83,6 @@ def _diagnosis_dict(
         or action.get("b1_reference_action")
         or action.get("action"),
         "b1_reason": b1.get("final_reason") or ";".join(action.get("reasons") or []),
-        "n_l1": n.get("prior_low"),
-        "n_l2": n.get("pullback_low"),
         "execution_status": exec_row.get("execution_status") or "unavailable",
         "max_favorable_excursion": "unavailable",
         "trade_feedback": "unavailable"
@@ -119,10 +116,10 @@ def _plan_dict(code: str, row: dict, b1: dict, diagnosis: dict) -> dict:
 
 
 def _diagnose_holding(row: dict, action_by_code: dict, exec_by_code: dict) -> tuple:
-    code, action, b1, facts, n, exec_row = _holding_context(
+    code, action, b1, facts, exec_row = _holding_context(
         row, action_by_code, exec_by_code
     )
-    diagnosis = _diagnosis_dict(code, row, action, b1, facts, n, exec_row)
+    diagnosis = _diagnosis_dict(code, row, action, b1, facts, exec_row)
     plan = _plan_dict(code, row, b1, diagnosis)
     return diagnosis, plan
 

@@ -49,8 +49,6 @@ __all__ = [
 
 from custos.core.paths import MARKET_DIR  # noqa: E402
 from custos.core.factors.b1_structure import (  # noqa: E402  v0.589：走势 / N 结构唯一实现
-    check_descending_n_structure as descending_n_structure_state,
-    check_n_structure as n_structure_state,
     check_swing_state,
     macd_platform_points,  # noqa: F401  包 API re-export（研究 / 测试用）
     macd_platform_segments,
@@ -72,7 +70,7 @@ from custos.core.b1_thresholds import (
 OUT_DIR = MARKET_DIR
 
 # --- 大形态检测参数（v0.485 提为模块常量，行为逐位不变；TODO #121 定义校准 P0H 档：驱动 live 持仓 P0/P1） ---
-# v0.589：N 结构参数随唯一实现移到 core/factors/b1_structure.py（v0.604 起 PLATFORM_BARS / N_STALE_BREACH_BARS）；N_PIVOT_* 收盘分型口径停用
+# 🔄 v0.619 持仓 N 结构停用（owner 2026-11-30「持仓只看 BBI / 均线」），analyze 不再输出 n_structure / descending_n_structure；N_PIVOT_* v0.589 已停用
 BOX_UPPER_Q = 0.85  # 箱体上沿 = 窗口最高价分位
 BOX_LOWER_Q = 0.15  # 箱体下沿 = 窗口最低价分位
 BOX_SHORT = 20  # 短箱体窗口（持仓「跌破 20 日箱体」）
@@ -506,8 +504,6 @@ def analyze(df: pd.DataFrame, code: str = "") -> dict[str, Any]:
         "trend": daily_trend,
         "bbi": bbi_state(df),
         "zhixing": zhixing_state(df),
-        "n_structure": n_structure_state(df),
-        "descending_n_structure": descending_n_structure_state(df),
         "price_volume": price_volume_state(df, code),
         "box_20d": box(df, BOX_SHORT),
         "box_60d": box(df, BOX_LONG),
