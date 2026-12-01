@@ -47,6 +47,7 @@ from custos.datasource.news.cls_priority import (  # noqa: E402
     render_cls_article,
 )
 from custos.datasource.news.industry_news import impact_narrative  # noqa: E402
+from custos.datasource.news.us_market_news import render_us_market_news  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.exit_rules import LOSS_REDUCTION_PCT  # noqa: E402  L0，−7% 减仓线唯一来源
 from custos.core.trades.position_plans import load_plans  # noqa: E402  L2，持仓计划影子读取
@@ -1254,6 +1255,7 @@ def main():
         lines, revalued, execution, plans=plan_positions, regime=regime, tmap=tmap
     )
     render_news(lines, news, evidence=rss_evidence, day=day)
+    render_us_market_news(lines, day, session="1700")
 
     render_market(lines, checks, chief, indices, market=market)
 

@@ -16,6 +16,7 @@ from custos.datasource.news.premarket_intel_schema import (
     validate_premarket_intelligence,
 )
 from custos.datasource.news.cls_priority import cls_collection_issue, render_cls_article
+from custos.datasource.news.us_market_news import render_us_market_news
 
 from custos.core.paths import DATA, PLANS, REVIEW_DIR, REVIEWS, cn_now, daily_report_dir
 from custos.core.paths import read_json as load
@@ -189,6 +190,7 @@ def _gather_inputs(day: str, cal_day: str) -> dict[str, Any]:
         intel_path
         or (DATA / "news" / "premarket" / f"{cal_day}_premarket_intelligence.json"),
         cls_priority_path,
+        DATA / "news" / "rss" / "normalized" / f"{cal_day}_rss_evidence.json",
     ]
     return {
         "chief": chief,
@@ -548,6 +550,7 @@ def main():
         cls_collection_issue_text=cls_collection_issue(day),
     )
     lines += _section_overseas(inp["market"].get("overseas_market", {}))
+    render_us_market_news(lines, day, session="0905")
     # v0.611：原「持仓与预案确认」整节从 0905 下线，交易日/休市日均不渲染；
     # 条件化预案仍由盘后复盘生成，不在盘前报告重复展示。
     lines += [
