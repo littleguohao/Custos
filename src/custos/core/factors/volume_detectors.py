@@ -221,17 +221,23 @@ BV_BASE_LOW_WIN = (
 # v0.636（owner 2026-12-01 确认 v3 #28 / #30「放量时已离开底部太远」）：放量起点那根收盘 ≤ 底部低点 × (1 + 此值)。
 # 已标 79 张一致 48 → 50（#28 #29 #30 变对，v3 #1 002482 +27.5% 变错）；门槛按这批样本定，须新图集复验
 BV_MAX_ABOVE_LOW = 0.20
+# v0.639（owner 2026-12-01「只要下跌后企稳开始上涨或者横盘震荡的，才有底部放量形态」）：放量前走势里没有下跌段（横盘震荡 /
+# 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥ 此值，才算「下跌之后」的横盘。已标 94 张上加不加此条结果相同，待复验
+BV_SIDE_MIN_DROP = 0.20
 BV_STARS = ("", "⭐", "⭐⭐", "⭐⭐⭐")
 
 
-def _bv_location(df, start: int, end: int) -> Optional[str]:
+def _bv_location(df, start: int, end: int, low_i: int) -> Optional[str]:
     """放量段所处的位置（owner 2026-12-01「要看整体形态」）。返回放量算数的理由，不算 ⇒ None。
 
-    - 放量起点前的走势三态最后一段是**下跌**（震荡下跌 / X 转下跌）⇒ ``"下跌中"``：股价已从高点回落，
+    调用方已确认放量后没有跌破底部低点（企稳，见 check_base_volume）。
+
+    - 放量起点前的走势三态最后一段是**下跌**（震荡下跌 / X 转下跌）⇒ ``"下跌后企稳"``：股价已从高点回落，
       底部 N 型结构里的放量不论在 L 还是 H 附近都算；
     - 最后一段是**横盘**（横盘震荡 / X 转横盘）⇒ 看放量段离哪个平台点近：离平台底 L 比离平台顶 H 近（按根数，
       取放量起点前 BV_BASE_LOW_WIN 根以来的 MACD 平台点）⇒ ``"横盘·L 附近"``；在 H 附近 ⇒ 不算（「相对高位放量」）；
-    - 最后一段是上涨 ⇒ 不算。
+    - 最后一段是上涨 ⇒ 不算；
+    - 走势里没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥ BV_SIDE_MIN_DROP（v0.639：「下跌后」的横盘）。
     🔄 v0.637 前用 ``price_zone == "bottom"``（有下跌段且最后一段不是上涨）：横盘里 H 附近的放量也算，纯横盘震荡一律不算。"""
     from custos.core.factors.b1_structure import (  # noqa: PLC0415
         check_swing_state,
@@ -240,9 +246,14 @@ def _bv_location(df, start: int, end: int) -> Optional[str]:
 
     state = check_swing_state(df.iloc[:start]).get("state") or ""
     if state.endswith("下跌"):
-        return "下跌中"
+        return "下跌后企稳"
     if not (state.endswith("横盘") or state == "横盘震荡"):
         return None
+    if "下跌" not in state:
+        close = df["close"].astype(float).to_numpy()
+        top = float(close[max(0, start - CZ_MIN_BARS) : start + 1].max())
+        if close[low_i] > top * (1 - BV_SIDE_MIN_DROP):
+            return None  # 没有下跌在先的横盘
 
     def gap(i: int) -> int:
         return 0 if start <= i <= end else min(abs(i - start), abs(i - end))
@@ -262,12 +273,14 @@ def check_base_volume(df) -> dict[str, Any]:
     - ⭐⭐（连续放量，原龙头量能）：连续 3 根量都 ≥ 之前 20 根最低日量 × LEADER_VOL_RATIO；
     - ⭐⭐⭐（巨量，原底部巨量）：单根量 ≥ 近 250 根（不足时用已有的，至少 120 根）均量 × BOTTOM_VOL_RATIO。
 
+    v0.639（owner 2026-12-01「没有企稳还在创新低的不行，因为你不知道底部区间在哪」）：放量后收盘跌破底部低点
+    （放量起点前 60 根最低收盘）⇒ 不算。🔄 v0.636 / v0.638 不作否决（当时已标样本里 owner 判对的有 14 张放量后跌破过）。
+
     v0.637（owner 2026-12-01）：每档只看**最显著的那段放量**（⭐⭐ = 合格 3 根里均量最大的一段，⭐⭐⭐ = 量最大的那根），
     再判位置（见 :func:`_bv_location`）与离底部低点（起点收盘 ≤ 前 60 根最低收盘 × (1 + BV_MAX_ABOVE_LOW)）；
     先判 ⭐⭐⭐，不成立再判 ⭐⭐。🔄 v0.637 前逐窗找「第一个合格的」：⭐⭐ 的门槛低，一张图里几乎每个窗口都合格，
     总能挑到一段弱放量，图上看到的大量却在平台顶（mining_v4 ⭐⭐ 成立 4 张无一对）。
     已标 94 张一致 60 → 65（变对 8：v2 #24 #54、v3 #12 #20 #22、v4 #1 #3 #6；变错 3：v3 #8、v4 #7 #10）。
-    「放量后跌破底部低点」不作否决：已标样本里 owner 判成立的 7 张（v2 #19 #20 #37 #38 #41 #42、v3 #5）放量后都跌破过。
     🔄 v0.575 前要求「放量起点距阶段低点（前 20 根最低收盘）≤5 根」，底部横盘中段的放量认不出（owner #44 / #48），已停用。
     当根是什么形态不影响结论（owner：评价的是放量之后回调的量能状态）。🔄 原「底部巨量」的回撤 ≥40% / 不创新低改由阶段低点表达。"""
     close, _, _, vol = _ohlcv_arrays(df)
@@ -296,7 +309,9 @@ def check_base_volume(df) -> dict[str, Any]:
         p = a0 + int(close[a0 : st + 1].argmin())
         if close[st] > close[p] * (1 + BV_MAX_ABOVE_LOW):
             continue  # v0.636：放量时已离开底部
-        where = _bv_location(df, st, en)
+        if float(close[st:].min()) < float(close[p]):
+            continue  # v0.639：放量后跌破底部低点 = 还没企稳
+        where = _bv_location(df, st, en, p)
         if where is None:
             continue
         return {

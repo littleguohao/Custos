@@ -121,7 +121,7 @@ def test_base_volume_location_by_trend_v0637(monkeypatch):
 
     setup("震荡下跌", l_idx=n - 15, h_idx=n - 5)  # 在跌：放量在 H 上也算
     r = vd.check_base_volume(df)
-    assert r["level"] == 2 and r["start"] == n - 6 and r["location"] == "下跌中"
+    assert r["level"] == 2 and r["start"] == n - 6 and r["location"] == "下跌后企稳"
     setup(
         "下跌转横盘", l_idx=n - 15, h_idx=n - 5
     )  # 横盘：最显著那段在 H 上 ⇒ 不算（不回落到较弱的一段）
@@ -131,3 +131,65 @@ def test_base_volume_location_by_trend_v0637(monkeypatch):
     assert r["level"] == 2 and r["location"] == "横盘·L 附近"
     setup("下跌转上涨", l_idx=n - 3, h_idx=n - 15)  # 上涨 ⇒ 不算
     assert vd.check_base_volume(df)["level"] == 0
+
+
+def test_base_volume_requires_low_held_and_prior_decline_v0639(monkeypatch):
+    """owner 2026-12-01「没有企稳还在创新低的不行」：放量后收盘跌破底部低点 ⇒ 不算；
+    「下跌后」的横盘才算：走势里没有下跌段时，底部低点须比前 250 根最高收盘低 ≥20%。"""
+    import numpy as np
+    import pandas as pd
+
+    from custos.core.factors import b1_structure as bs
+    from custos.core.factors import volume_detectors as vd
+
+    n = 300
+
+    def frame(tail: list[float], head_top: float = 20.0) -> pd.DataFrame:
+        close = np.r_[np.linspace(head_top, 10, n - len(tail)), tail]
+        vol = np.full(n, 1000.0)
+        vol[n - 8 : n - 5] = 1900  # 一段 ⭐⭐
+        return pd.DataFrame(
+            {
+                "open": close * 0.99,
+                "high": close * 1.01,
+                "low": close * 0.98,
+                "close": close,
+                "volume": vol,
+            }
+        )
+
+    monkeypatch.setattr(
+        bs,
+        "macd_platform_segments",
+        lambda d: [
+            {"kind": "L", "idx": n - 7, "price": 10.0},
+            {"kind": "H", "idx": n - 30, "price": 11.0},
+        ],
+    )
+    held = [10.0, 10.2, 10.4, 10.6, 10.8, 10.9, 10.7, 10.5, 10.4, 10.3]
+    broke = [
+        10.0,
+        10.2,
+        10.4,
+        10.6,
+        10.8,
+        10.9,
+        10.4,
+        10.0,
+        9.8,
+        9.6,
+    ]  # 放量后跌破底部低点 10.0
+    monkeypatch.setattr(
+        bs, "check_swing_state", lambda d: {"available": True, "state": "震荡下跌"}
+    )
+    assert vd.check_base_volume(frame(held))["location"] == "下跌后企稳"
+    assert vd.check_base_volume(frame(broke))["level"] == 0
+    monkeypatch.setattr(
+        bs, "check_swing_state", lambda d: {"available": True, "state": "横盘震荡"}
+    )
+    assert (
+        vd.check_base_volume(frame(held))["location"] == "横盘·L 附近"
+    )  # 从 20 跌到 10：下跌在先
+    assert (
+        vd.check_base_volume(frame(held, head_top=11.0))["level"] == 0
+    )  # 只比高点低 9%：不是下跌后的横盘

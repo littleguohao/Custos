@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 4,
-      "source_digest": "8a103138ea47681aa6ec",
+      "version": 5,
+      "source_digest": "3d8c5e66bc3deeb83cee",
       "history": [
         {
           "version": 1,
@@ -971,6 +971,11 @@
           "version": 4,
           "date": "2026-12-01",
           "change": "v0.638 底部放量候选：每档只看最显著的放量段；在跌都算、横盘只认 L 附近、上涨不算（owner 2026-12-01）；未接 live"
+        },
+        {
+          "version": 5,
+          "date": "2026-12-01",
+          "change": "v0.639 底部放量候选：放量后跌破底部低点不算、横盘须下跌在先（owner 2026-12-01「没有企稳还在创新低的不行」）；未接 live"
         }
       ]
     },
