@@ -224,69 +224,94 @@ BV_MAX_ABOVE_LOW = 0.20
 BV_STARS = ("", "⭐", "⭐⭐", "⭐⭐⭐")
 
 
-def _bv_in_base(df, start: int, memo: dict[int, bool]) -> bool:
-    """阶段底部（owner 2026-11-24「下跌之后的底部区域，只要是阶段底部都算」）：截至放量起点前一根的走势三态里有下跌段，
-    且最后一段不是上涨（震荡下跌 / X 转下跌 / 下跌转横盘 都算；横盘震荡、震荡上涨、下跌转上涨 不算）。"""
-    from custos.core.factors.b1_structure import price_zone  # noqa: PLC0415  v0.593 区间唯一判定
+def _bv_location(df, start: int, end: int) -> Optional[str]:
+    """放量段所处的位置（owner 2026-12-01「要看整体形态」）。返回放量算数的理由，不算 ⇒ None。
 
-    if start not in memo:
-        memo[start] = price_zone(df.iloc[:start]) == "bottom"
-    return memo[start]
+    - 放量起点前的走势三态最后一段是**下跌**（震荡下跌 / X 转下跌）⇒ ``"下跌中"``：股价已从高点回落，
+      底部 N 型结构里的放量不论在 L 还是 H 附近都算；
+    - 最后一段是**横盘**（横盘震荡 / X 转横盘）⇒ 看放量段离哪个平台点近：离平台底 L 比离平台顶 H 近（按根数，
+      取放量起点前 BV_BASE_LOW_WIN 根以来的 MACD 平台点）⇒ ``"横盘·L 附近"``；在 H 附近 ⇒ 不算（「相对高位放量」）；
+    - 最后一段是上涨 ⇒ 不算。
+    🔄 v0.637 前用 ``price_zone == "bottom"``（有下跌段且最后一段不是上涨）：横盘里 H 附近的放量也算，纯横盘震荡一律不算。"""
+    from custos.core.factors.b1_structure import (  # noqa: PLC0415
+        check_swing_state,
+        macd_platform_segments,
+    )
+
+    state = check_swing_state(df.iloc[:start]).get("state") or ""
+    if state.endswith("下跌"):
+        return "下跌中"
+    if not (state.endswith("横盘") or state == "横盘震荡"):
+        return None
+
+    def gap(i: int) -> int:
+        return 0 if start <= i <= end else min(abs(i - start), abs(i - end))
+
+    pts = [g for g in macd_platform_segments(df) if g["idx"] >= start - BV_BASE_LOW_WIN]
+    d_l = min((gap(g["idx"]) for g in pts if g["kind"] == "L"), default=None)
+    d_h = min((gap(g["idx"]) for g in pts if g["kind"] == "H"), default=None)
+    if d_l is not None and (d_h is None or d_l < d_h):
+        return "横盘·L 附近"
+    return None
 
 
 def check_base_volume(df) -> dict[str, Any]:
-    """底部放量（合并候选，owner 2026-11-24）：近 BV_WINDOW 根内、处在下跌之后阶段底部的放量，按程度分 2~3 星。
+    """底部放量（合并候选，owner 2026-11-24）：近 BV_WINDOW 根内、处在底部的放量，按程度分 2~3 星。
 
     - 🔄 ⭐（单根放量阳线，原放量点火）v0.574 起去掉：owner 2026-11-24「一星的放量没有实质意义，不再提醒和加分」；
     - ⭐⭐（连续放量，原龙头量能）：连续 3 根量都 ≥ 之前 20 根最低日量 × LEADER_VOL_RATIO；
     - ⭐⭐⭐（巨量，原底部巨量）：单根量 ≥ 近 250 根（不足时用已有的，至少 120 根）均量 × BOTTOM_VOL_RATIO。
-    两档都要求放量起点处在阶段底部（见 _bv_in_base，用走势三态判断），且起点收盘不高于底部低点 × (1 + BV_MAX_ABOVE_LOW)
-    （v0.636：已经涨离底部的放量不算底部放量）；同时满足几档取最高档。
+
+    v0.637（owner 2026-12-01）：每档只看**最显著的那段放量**（⭐⭐ = 合格 3 根里均量最大的一段，⭐⭐⭐ = 量最大的那根），
+    再判位置（见 :func:`_bv_location`）与离底部低点（起点收盘 ≤ 前 60 根最低收盘 × (1 + BV_MAX_ABOVE_LOW)）；
+    先判 ⭐⭐⭐，不成立再判 ⭐⭐。🔄 v0.637 前逐窗找「第一个合格的」：⭐⭐ 的门槛低，一张图里几乎每个窗口都合格，
+    总能挑到一段弱放量，图上看到的大量却在平台顶（mining_v4 ⭐⭐ 成立 4 张无一对）。
+    已标 94 张一致 60 → 65（变对 8：v2 #24 #54、v3 #12 #20 #22、v4 #1 #3 #6；变错 3：v3 #8、v4 #7 #10）。
     「放量后跌破底部低点」不作否决：已标样本里 owner 判成立的 7 张（v2 #19 #20 #37 #38 #41 #42、v3 #5）放量后都跌破过。
     🔄 v0.575 前要求「放量起点距阶段低点（前 20 根最低收盘）≤5 根」，底部横盘中段的放量认不出（owner #44 / #48），已停用。
     当根是什么形态不影响结论（owner：评价的是放量之后回调的量能状态）。🔄 原「底部巨量」的回撤 ≥40% / 不创新低改由阶段低点表达。"""
     close, _, _, vol = _ohlcv_arrays(df)
     n = len(df)
+    off = {"hit": False, "available": True, "level": 0, "stars": "", "bars_ago": None}
     if n < LEADER_VOL_BASE_DAYS + 3 + BV_WINDOW:
-        return {"hit": False, "available": False, "level": 0, "stars": ""}
-    best: dict[str, Any] = {"level": 0}
-    memo: dict[int, bool] = {}
+        return {**off, "available": False}
+    runs: list[tuple[float, int, int]] = []  # ⭐⭐：(段均量, 起点, 终点)
+    giants: list[tuple[float, int, int]] = []  # ⭐⭐⭐：(量, 该根, 该根)
     for t in range(n - BV_WINDOW, n):
-        cands: list[tuple[int, int]] = []  # (档, 放量起点)
         s3 = t - 2
         if s3 >= n - BV_WINDOW and s3 - LEADER_VOL_BASE_DAYS >= 0:
             floor = float(vol[s3 - LEADER_VOL_BASE_DAYS : s3].min())
             if floor and all(
                 vol[k] >= floor * LEADER_VOL_RATIO for k in range(s3, t + 1)
             ):
-                cands.append((2, s3))
+                runs.append((float(vol[s3 : t + 1].mean()), s3, t))
         ma = vol[max(0, t - CZ_MIN_BARS + 1) : t + 1]
         if len(ma) >= 120 and ma.mean() and vol[t] >= ma.mean() * BOTTOM_VOL_RATIO:
-            cands.append((3, t))
-        for lv, st in cands:
-            if lv <= best["level"]:
-                continue
-            if not _bv_in_base(df, st, memo):
-                continue
-            a0 = max(0, st - BV_BASE_LOW_WIN)
-            p = a0 + int(close[a0 : st + 1].argmin())
-            if close[st] > close[p] * (1 + BV_MAX_ABOVE_LOW):
-                continue  # v0.636：放量时已离开底部
-            best = {
-                "level": lv,
-                "start": st,
-                "end": t,
-                "stage_low_i": p,
-                "stage_low": float(close[p]),
-            }
-    lv = int(best["level"])
-    return {
-        "hit": lv > 0,
-        "available": True,
-        **best,
-        "stars": BV_STARS[lv],
-        "bars_ago": (n - 1 - best["end"]) if lv else None,
-    }
+            giants.append((float(vol[t]), t, t))
+    for lv, cands in ((3, giants), (2, runs)):
+        if not cands:
+            continue
+        _, st, en = max(cands)  # 最显著的一段；同量取较晚者
+        a0 = max(0, st - BV_BASE_LOW_WIN)
+        p = a0 + int(close[a0 : st + 1].argmin())
+        if close[st] > close[p] * (1 + BV_MAX_ABOVE_LOW):
+            continue  # v0.636：放量时已离开底部
+        where = _bv_location(df, st, en)
+        if where is None:
+            continue
+        return {
+            "hit": True,
+            "available": True,
+            "level": lv,
+            "start": st,
+            "end": en,
+            "stage_low_i": p,
+            "stage_low": float(close[p]),
+            "location": where,
+            "stars": BV_STARS[lv],
+            "bars_ago": n - 1 - en,
+        }
+    return off
 
 
 def detect(df) -> dict[str, Any]:

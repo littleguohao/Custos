@@ -78,3 +78,56 @@ def test_base_volume_too_far_above_low_v0636(monkeypatch):
     assert near["level"] == 3
     assert far["level"] == 0
     assert vd.BV_MAX_ABOVE_LOW == 0.20
+
+
+def test_base_volume_location_by_trend_v0637(monkeypatch):
+    """owner 2026-12-01「要看整体形态」：在跌 ⇒ 放量在 L 或 H 都算；横盘 ⇒ 只认 L 附近的放量；上涨 ⇒ 不算。
+    每档只看最显著的那段放量（⭐⭐ 均量最大的 3 根）。"""
+    import numpy as np
+    import pandas as pd
+
+    from custos.core.factors import b1_structure as bs
+    from custos.core.factors import volume_detectors as vd
+
+    n = 200
+    close = np.r_[
+        np.linspace(20, 10, n - 15), np.linspace(10, 11, 15)
+    ]  # 底部低点在 n-15，之后离低点 ≤10%
+    vol = np.full(n, 1000.0)
+    vol[n - 12 : n - 9] = 1800  # 较弱的一段 ⭐⭐（n-12 ~ n-10）
+    vol[n - 6 : n - 3] = 1900  # 最显著的一段 ⭐⭐（n-6 ~ n-4）
+    df = pd.DataFrame(
+        {
+            "open": close * 0.99,
+            "high": close * 1.01,
+            "low": close * 0.98,
+            "close": close,
+            "volume": vol,
+        }
+    )
+
+    def setup(state: str, l_idx: int, h_idx: int) -> None:
+        monkeypatch.setattr(
+            bs, "check_swing_state", lambda d: {"available": True, "state": state}
+        )
+        monkeypatch.setattr(
+            bs,
+            "macd_platform_segments",
+            lambda d: [
+                {"kind": "L", "idx": l_idx, "price": 10.0},
+                {"kind": "H", "idx": h_idx, "price": 11.0},
+            ],
+        )
+
+    setup("震荡下跌", l_idx=n - 15, h_idx=n - 5)  # 在跌：放量在 H 上也算
+    r = vd.check_base_volume(df)
+    assert r["level"] == 2 and r["start"] == n - 6 and r["location"] == "下跌中"
+    setup(
+        "下跌转横盘", l_idx=n - 15, h_idx=n - 5
+    )  # 横盘：最显著那段在 H 上 ⇒ 不算（不回落到较弱的一段）
+    assert vd.check_base_volume(df)["level"] == 0
+    setup("横盘震荡", l_idx=n - 3, h_idx=n - 15)  # 横盘：最显著那段离 L 近 ⇒ 算
+    r = vd.check_base_volume(df)
+    assert r["level"] == 2 and r["location"] == "横盘·L 附近"
+    setup("下跌转上涨", l_idx=n - 3, h_idx=n - 15)  # 上涨 ⇒ 不算
+    assert vd.check_base_volume(df)["level"] == 0
