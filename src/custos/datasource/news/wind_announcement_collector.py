@@ -13,6 +13,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
+from custos.core.code_utils import hk_display_code, is_hk_position  # noqa: E402  v0.635
 from custos.core.paths import BASE, CN_TZ, KIMI_WORK_CACHE, cn_now
 from custos.core.runtime_guards import previous_confirmed_trading_day
 from custos.datasource.kimiwork_data import KimiWorkDataError, call_api, csv_table
@@ -113,9 +114,14 @@ def collect(
     positions = read_json_strict(positions_path)
     if not isinstance(positions, list):
         raise TypeError("current_positions.json 顶层必须是数组")
+    # v0.635（TODO #138）：港股查询写 02158.HK——补零后的 002158 是深市汉钟精机
     holdings = [
         {
-            "code": str(item.get("代码") or "").strip(),
+            "code": (
+                hk_display_code(item.get("代码"))
+                if is_hk_position(item)
+                else str(item.get("代码") or "").strip()
+            ),
             "name": str(item.get("名称") or "").strip(),
         }
         for item in positions

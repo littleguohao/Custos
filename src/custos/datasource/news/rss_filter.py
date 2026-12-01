@@ -17,6 +17,7 @@ from custos.core.paths import (
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.paths import write_json as dump  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
+from custos.core.code_utils import hk_display_code, is_hk_position  # noqa: E402  v0.635
 from custos.core.runtime_guards import previous_confirmed_trading_day  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core import positions_history  # noqa: E402
@@ -111,7 +112,12 @@ def entities(date):
         code = x.get("代码") or x.get("code")
         name = x.get("名称") or x.get("name")
         if code:
-            codes.add(bare(code))
+            # v0.635（TODO #138）：港股按 02158.HK 匹配，补零后的 002158 会撞同号 A 股新闻
+            codes.add(
+                hk_display_code(code)
+                if isinstance(x, dict) and is_hk_position(x)
+                else bare(code)
+            )
         if name:
             names.add(str(name))
     return names, codes, source

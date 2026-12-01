@@ -119,6 +119,7 @@ from custos.pipeline.screening import signal_labels  # noqa: E402
 from custos.datasource.local_tdx import local_tdx_data  # noqa: E402
 from custos.datasource.local_tdx import tq_sector as _tq_sector  # noqa: E402
 from custos.core.code_utils import code6_of, is_ashare_stock, market_of  # noqa: E402
+from custos.core.code_utils import is_a_share_position  # noqa: E402  v0.635
 from custos.core.factors import s_shape as s_shape_mod  # noqa: E402
 from custos.pipeline.screening import financials as financials_mod  # noqa: E402
 
@@ -297,6 +298,10 @@ def load_holding_codes() -> set[str]:
     data = _load_json(POSITIONS_FILE, [])
     out = set()
     for x in data if isinstance(data, list) else []:
+        # v0.635（TODO #138）：港股不进「已持仓」集合——补零后的 002158（医渡科技）会把
+        # 同号 A 股候选（汉钟精机）误标成已持仓
+        if not isinstance(x, dict) or not is_a_share_position(x):
+            continue
         code = code6_of(x.get("代码"))
         if code.isdigit():
             out.add(code)

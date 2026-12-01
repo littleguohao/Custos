@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 from custos.pipeline.holdings.b1_holding_state import evaluate as evaluate_b1_holding
@@ -29,7 +30,12 @@ from custos.core.paths import (
 )  # noqa: E402
 from custos.core import report_audit  # noqa: E402
 from custos.core.b1_thresholds import J_LOW_THRESHOLD  # noqa: E402  L0，J<13 硬门槛唯一来源
-from custos.core.code_utils import market_of  # noqa: E402
+from custos.core.code_utils import (  # noqa: E402
+    clean_code,
+    hk_display_code,
+    is_hk_position,
+    market_of,
+)
 from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
 from custos.core.code_utils import finite  # noqa: E402
@@ -204,8 +210,79 @@ def render_news(lines, news, evidence=None, day: str = ""):
         lines.append("\n- 新闻数据缺失：" + "、".join(news["missing"]))
 
 
+#: 港股行的 B1 占位（v0.635，TODO #138）：B1 规则与 A 股行情源都不覆盖港股，不判、不写影子台账
+HK_B1_STATE: dict = {
+    "applicable": False,
+    "final_priority": "—",
+    "final_action": "不适用",
+    "final_reason": "港股，A 股 B1 规则与行情源不覆盖",
+    "signals": [],
+    "shadow": None,
+}
+
+
+def _account_market_values(account: dict | None) -> dict[str, float]:
+    """投资账本快照逐票市值 {补零 6 位代码: 市值}（与本地持仓同一代码口径，v0.635）。"""
+    out: dict[str, float] = {}
+    for row in (account or {}).get("holdings") or []:
+        value = optional_finite(row.get("market_value"))
+        if value is not None:
+            out[clean_code(row.get("code"))] = value
+    return out
+
+
+def account_hk_codes(account: dict | None) -> set[str]:
+    """投资账本快照里的港股代码（原始代码为 5 位 / 带 .HK）⇒ 补零 6 位口径。"""
+    return {
+        clean_code(row.get("code"))
+        for row in (account or {}).get("holdings") or []
+        if is_hk_position({"代码": str(row.get("code") or "")})
+    }
+
+
+def _hk_row(code: str, position: dict, quantity: float, cost: float, mv, total_assets):
+    """港股持仓行：市值与仓位取 16:50 投资账本快照；收盘 / 盈亏 / 技术面 / B1 一律不适用（v0.635）。"""
+    return {
+        "code": code,
+        "display_code": hk_display_code(code),
+        "market": "HK",
+        "a_share": False,
+        "name": position.get("名称"),
+        "quantity": quantity,
+        "cost": cost,
+        "close": None,
+        "price_date": None,
+        "price_time": None,
+        "technical_date": None,
+        "market_value": mv,
+        "market_value_source": "投资账本 16:50 快照" if mv is not None else None,
+        "pnl_pct": None,
+        "position_pct": mv / total_assets if mv is not None and total_assets else None,
+        "trend": None,
+        "box": None,
+        "bbi": {"available": False, "signal": "不适用"},
+        "b1_holding_state": dict(HK_B1_STATE),
+        "sector": "港股",
+        "index": "港股（无 A 股指数代理）",
+        "mfe_pct": None,
+        "mae_pct": None,
+        "main_net_inflow": None,
+        "main_net_pct": None,
+    }
+
+
 def revalue_positions(
-    day, ff_map, mfe_map, pmap, qmap, regime, sectors, tmap, total_assets, plans=None
+    day,
+    ff_map,
+    mfe_map,
+    pmap,
+    qmap,
+    regime,
+    sectors,
+    tmap,
+    total_assets,
+    plans=None,
+    account=None,
 ):
     """按当日行情重估每只持仓，返回逐票字典列表。
 
@@ -214,10 +291,33 @@ def revalue_positions(
 
     ``plans`` 是 position_plans 的 positions 节（{代码: 计划}），只喂给
     ``evaluate`` 的影子判定 —— 不影响 close/pnl/任何既有字段。
+
+    v0.635（TODO #138）：港股行（``is_hk_position``，或投资账本快照里是港股代码）不取 A 股行情、
+    不判 B1、不写影子台账；市值取 ``account``（16:50 投资账本快照）的逐票市值。
     """
     plans = plans or {}
+    account_mv = _account_market_values(account)
+    hk_from_account = account_hk_codes(account)
     revalued = []
     for code, position in pmap.items():
+        if is_hk_position(position) or clean_code(code) in hk_from_account:
+            if not is_hk_position(position):
+                print(
+                    f"[WARN] {code} {position.get('名称')} 在投资账本快照里是港股代码，"
+                    "但未登记 code_utils.HK_LEDGER_CODES：A 股采集链会按同号 A 股取价，请补登记",
+                    file=sys.stderr,
+                )
+            revalued.append(
+                _hk_row(
+                    code,
+                    position,
+                    finite(position.get("持有数量")),
+                    finite(position.get("单位成本")),
+                    account_mv.get(clean_code(code)),
+                    total_assets,
+                )
+            )
+            continue
         technical = tmap.get(code, {})
         quote = qmap.get(code, {})
         close = optional_finite(quote.get("close", quote.get("price")))
@@ -250,6 +350,7 @@ def revalue_positions(
         revalued.append(
             {
                 "code": code,
+                "a_share": True,
                 "name": position.get("名称"),
                 "quantity": quantity,
                 "cost": cost,
@@ -506,12 +607,22 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
         market_value_text = f"{sum(x for x in market_values if x is not None):,.2f} 元"
     else:
         market_value_text = "待确认（部分持仓缺行情）"
+    hk_rows = [x for x in revalued if not x.get("a_share", True)]
     lines += [
         "",
         "## 5. 持仓逐只诊断与仓位审计",
         "",
         f"- 收盘持仓市值合计：**{market_value_text}**；总仓位：**{position_text}**。",
         "",
+        *(
+            [
+                "- 港股持仓：A 股行情源与 B1 规则不覆盖，市值与仓位取 16:50 投资账本快照，"
+                "收盘 / 盈亏 / 技术面不展示。",
+                "",
+            ]
+            if hk_rows
+            else []
+        ),
         "| 代码 | 名称 | 收盘/成本 | 盈亏 | 仓位 | MFE/MAE | 主力净流入 | 走势 | BBI | B1动作 | 原始逻辑/相对板块 |",
         "|---|---|---|---:|---:|---|---:|---|---|---|---|",
     ]
@@ -519,6 +630,20 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
         bare(x.get("code")): x for x in enrichment.get("holding_diagnoses") or []
     }
     for row in revalued:
+        if not row.get("a_share", True):
+            pos_text = (
+                "待确认"
+                if row["position_pct"] is None
+                else f"{row['position_pct']:.1%}"
+            )
+            mv = row.get("market_value")
+            mv_text = "市值待确认" if mv is None else f"市值 {mv:,.2f}"
+            b1 = row["b1_holding_state"]
+            lines.append(
+                f"| {row.get('display_code') or row['code']} | {row['name']} | 港股（{mv_text}） | — | "
+                f"{pos_text} | — | — | — | 不适用 | {b1['final_action']}：{b1['final_reason']} | 港股/— |"
+            )
+            continue
         diagnosis = diagnoses.get(row["code"], {})
         close_text = (
             "缺失" if row["close"] is None else f"{row['close']:.2f}/{row['cost']:.3f}"
@@ -564,6 +689,8 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
             "——旁路证据缺失不影响本报告与判定"
         )
     for row in revalued:
+        if not row.get("a_share", True):
+            continue  # 港股不判 B1，也不写影子台账（v0.635）
         b1 = row["b1_holding_state"]
         lines.append(
             shadow_compare_line(
@@ -628,6 +755,8 @@ def _buy_point_hits(execution: dict, regime, tmap: dict):
             continue
         code = bare(row.get("code"))
         name = row.get("name") or code
+        if is_hk_position({"代码": code, "名称": row.get("name") or ""}):
+            continue  # 港股买入不按 A 股 B1 买点判（v0.635）
         reasons = []
         if regime == "空头":
             reasons.append("空头期买入，违反纪律（空头不买）")
@@ -661,6 +790,8 @@ def _habit_hits(
     """逐票判三类旧习惯复发 → (扛单不止损, 买入违规, 应止盈未止盈, 无法判读) 四份名单。"""
     stop_hits, tp_hits, unknown = [], [], []
     for row in revalued:
+        if not row.get("a_share", True):
+            continue  # 港股：B1 / 止损线口径不覆盖（v0.635）
         if row["code"] in sold:
             continue  # 当日已卖 ⇒ 不算扛单/不止盈
         name = row["name"] or row["code"]
@@ -886,11 +1017,13 @@ def _account_equity(
     if not checked["valid"] or snapshot.get("date") != day:
         detail = "；".join(checked["errors"])[:240] or "快照日期不一致"
         return None, None, path, f"账户权益快照无效：{detail}"
+    # v0.635：两边统一补零 6 位（本地持仓经 clean_code；投资账本港股原样 5 位，如 02158）
     local = {
-        bare(row.get("代码")): optional_finite(row.get("持有数量")) for row in positions
+        clean_code(row.get("代码")): optional_finite(row.get("持有数量"))
+        for row in positions
     }
     remote = {
-        str(row.get("code")): optional_finite(row.get("quantity"))
+        clean_code(row.get("code")): optional_finite(row.get("quantity"))
         for row in snapshot.get("holdings") or []
     }
     mismatch = set(local) != set(remote) or any(
@@ -911,10 +1044,15 @@ def _position_summary(
     """总仓位须满足行情、比例和账户对账；空账户在有效快照下可判 0。"""
     if not revalued and account is not None and not account.get("holdings"):
         return True, 0.0, "0.0%"
-    quotes_current = bool(revalued) and all(
+    # v0.635：A 股行要当日行情；港股行不取 A 股行情，要的是投资账本快照市值
+    a_rows = [x for x in revalued if x.get("a_share", True)]
+    hk_rows = [x for x in revalued if not x.get("a_share", True)]
+    a_current = all(
         optional_finite(x.get("close")) is not None and x.get("price_date") == day
-        for x in revalued
+        for x in a_rows
     )
+    hk_valued = all(optional_finite(x.get("market_value")) is not None for x in hk_rows)
+    quotes_current = bool(revalued) and a_current and hk_valued
     weights = [optional_finite(x.get("position_pct")) for x in revalued]
     weights_complete = bool(revalued) and all(x is not None for x in weights)
     actual_position = (
@@ -937,8 +1075,10 @@ def _position_summary(
         position_text = f"待确认（{account_error}）"
     elif quotes_current:
         position_text = "待确认（缺可信账户权益或有效仓位快照）"
+    elif not a_current:
+        position_text = "待确认（当日 A 股持仓行情不完整）"
     else:
-        position_text = "待确认（当日持仓行情不完整）"
+        position_text = "待确认（港股市值缺 16:50 投资账本快照）"
     return quotes_current, actual_position, position_text
 
 
@@ -1038,6 +1178,7 @@ def main():
         tmap,
         total_assets,
         plans=plan_positions,
+        account=account_snapshot,
     )
     quotes_current, actual_position, position_text = _position_summary(
         revalued,

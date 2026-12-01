@@ -268,29 +268,66 @@ def is_ashare_stock(code: str) -> bool:
     return any(s.startswith(ps) for ps in ASHARE_STOCK_PREFIXES.values())
 
 
+def _row_code_name(row: dict) -> tuple[str, str]:
+    code = row.get("代码")
+    if code in (None, ""):
+        code = row.get("code")
+    name = row.get("名称")
+    if name in (None, ""):
+        name = row.get("name")
+    return str(code or "").strip(), str(name or "").strip()
+
+
+def is_hk_position(row: dict | None) -> bool:
+    """持仓 / 成交行是否港股（**全项目唯一判定**，v0.635，TODO #138）。
+
+    依据按优先级：
+
+    1. ``row["market"]`` 显式给定 ⇒ 等于 ``HK`` 才算港股；
+    2. 原始代码带 ``.HK`` 后缀，或是 5 位纯数字（A 股都是 6 位）；
+    3. 补零后的 6 位代码在 :data:`HK_LEDGER_CODES` 登记且名称一致；名称缺失时按登记判港股。
+       名称与登记不同 ⇒ 是 A 股同号公司（如 002158 汉钟精机），不算港股。
+
+    🔄 v0.635 前持仓只认显式 market 标记：清仓后再买入、Excel 灾备重建的新行没有标记，
+    会被当成深市股票取到同号 A 股的价格。
+    """
+    if not isinstance(row, dict):
+        return False
+    mkt = row.get("market")
+    if mkt not in (None, ""):
+        return str(mkt).strip().upper() == "HK"
+    raw, name = _row_code_name(row)
+    head = raw.upper().split(".")[0]
+    if raw.upper().endswith(".HK") or (head.isdigit() and len(head) == 5):
+        return True
+    code = clean_code(raw)
+    if code in HK_LEDGER_CODES:
+        return not name or name == HK_LEDGER_CODES[code]
+    return False
+
+
 def is_a_share_position(row: dict | None) -> bool:
     """持仓快照行是否属于 A 股（沪深北）标的。**A 股采集/分析链的统一过滤点。**
 
     背景（2026-08-28）：台账 ``current_positions.json`` 开始混入港股持仓
     （02158 医渡科技）。台账/持仓快照是**全账户事实源**，必须保留港股；
     但 A 股链路（取价、板块映射、技术监控、MFE/MAE、门禁）全部按 A 股
-    代码规则取数——裸码 ``002158`` 会被 ``market_of`` 判成深市个股
+    代码规则取数——补零后的 ``002158`` 会被 ``market_of`` 判成深市个股
     （实际深市 002158 是汉钟精机），取到**张冠李戴的价格/K 线**且不报错。
     这些点必须在遍历持仓时跳过非 A 股行，而不是让它们带着错价混入结果。
 
-    判定（显式标记优先，防 A 股代码前缀启发式误杀）：
-
-    - ``row["market"]`` 显式给定时：仅 ``SH/SZ/BJ``（大小写不敏感）算 A 股，
-      ``HK/US`` 等一律非 A 股。
-    - 未显式给定（历史行）：退回代码前缀启发式 ``market_of(代码) in {SH,SZ,BJ}``。
-      现存持仓快照此前只装 A 股，此回退保证旧数据行为不变。
+    判定：显式 ``market`` 优先（仅 ``SH/SZ/BJ`` 算 A 股）；否则先排除港股（:func:`is_hk_position`），
+    再按代码前缀 ``market_of`` 判沪深北。
     """
     if not isinstance(row, dict):
         return False
     mkt = row.get("market")
     if mkt not in (None, ""):
         return str(mkt).strip().upper() in {"SH", "SZ", "BJ"}
-    return market_of(row.get("代码", "")) in {"SH", "SZ", "BJ"}
+    if is_hk_position(row):
+        return False
+    raw, _name = _row_code_name(row)
+    return market_of(clean_code(raw)) in {"SH", "SZ", "BJ"}
 
 
 # 台账中出现过的**港股**代码（clean_code 补零为 6 位后，裸码前缀会被 market_of
@@ -298,27 +335,25 @@ def is_a_share_position(row: dict | None) -> bool:
 #   00981 中芯国际(HK) -> 000981（A 股 000981 为山子国际/山子股份）
 #   02158 医渡科技(HK) -> 002158（A 股 002158 为汉钟精机）
 #   02331 李宁(HK)     -> 002331（A 股 002331 为榕基软件/卫士通系）
-# 台账成交行没有 market 字段，只能按名称+代码显式登记。新增港股时在此补登记。
+# 台账成交行没有 market 字段，只能按名称+代码显式登记。新增港股时在此补登记
+# （1700 复盘发现投资账本快照里有未登记的 5 位港股代码时会 WARN 提示）。
 HK_LEDGER_CODES = {"000981": "中芯国际", "002158": "医渡科技", "002331": "李宁"}
 
 
 def is_a_share_trade_row(row: dict | None) -> bool:
     """台账**成交行**（master_trade_ledger 行，含 代码/名称）是否 A 股。
 
-    与 :func:`is_a_share_position` 同口径，但成交行没有 ``market`` 标记、
-    且港股裸码前缀启发式会误判，故以 :data:`HK_LEDGER_CODES` 名称+代码显式排除。
-    A 股链路（台账对账回放等）用它过滤非 A 股成交。
+    v0.635 起与持仓行同一判定（委托 :func:`is_a_share_position`；成交行没有 ``market`` 字段，
+    走港股登记表 + 代码前缀）。A 股链路（台账对账回放等）用它过滤非 A 股成交。
     """
-    if not isinstance(row, dict):
-        return False
-    code = str(row.get("代码", "")).split(".")[0].zfill(6)
-    if code in HK_LEDGER_CODES:
-        # 登记为港股代码且名称匹配 -> 非 A 股；名称缺失时保守按登记口径判为港股。
-        # 若未来出现 A 股同号（目前 3 码均为 SZ 同号别的公司），需在此改显式 market 标记。
-        name = str(row.get("名称", "")).strip()
-        return bool(name) and name != HK_LEDGER_CODES[code]
-    # 其余按市场前缀启发式（A 股 = SH/SZ/BJ）
-    return market_of(code) in {"SH", "SZ", "BJ"}
+    return is_a_share_position(row)
+
+
+def hk_display_code(code) -> str:
+    """港股展示代码：补零后的 6 位 → 5 位 + ``.HK``（``002158`` → ``02158.HK``）。"""
+    c = clean_code(code)
+    head = c[1:] if len(c) == 6 and c.startswith("0") else c
+    return f"{head}.HK"
 
 
 def norm_code(code: str) -> str:

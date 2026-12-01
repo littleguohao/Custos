@@ -93,6 +93,9 @@ REGISTRY = {
     ),
     "OHLCV 数组": ("core/factors/_util.py", "ohlcv_arrays"),
     "A 股个股资格": ("core/code_utils.py", "is_ashare_stock"),
+    # v0.635（TODO #138）
+    "港股持仓识别": ("core/code_utils.py", "is_hk_position"),
+    "港股展示代码": ("core/code_utils.py", "hk_display_code"),
     "交易所识别": ("core/code_utils.py", "market_of"),
     "可空有限数值解析": ("core/code_utils.py", "fnum"),
     "最新 TQ 板块映射读取": (

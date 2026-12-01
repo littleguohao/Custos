@@ -138,6 +138,7 @@
 | 量比 | `indicators.vol_ratio` / `vol_ma_prev` | 量 / 前 5 日均量（不含当根） |
 | MACD / EMA | `indicators.macd_series` / `ema` | 中式 ×2 柱 |
 | A 股个股 / 交易所识别 | `code_utils.is_ashare_stock` / `market_of` | 显式后缀优先；880 / 881 裸码为板块指数，不按 8 前缀误放 BJ；689 CDR 维持选股宇宙排除口径 |
+| 港股持仓识别 / 展示代码 | `code_utils.is_hk_position` / `hk_display_code` | 显式 market 优先；否则 .HK 后缀、5 位码、`HK_LEDGER_CODES` 代码 + 名称；持仓行与成交行同一判定，`is_a_share_position` 先排除港股（v0.635） |
 | 可空有限数值解析 | `code_utils.fnum` | 失败 / NaN / ±inf ⇒ None；合法 0.0 保留，行情 `to_float` 只作兼容包装 |
 | 最新 TQ 板块映射读取 | `local_tdx.tq_sector.latest_tq_sector_map` | 最新文件选择 + 读取单源；选股容错 / 主题严格两种异常策略由 `strict` 显式保留 |
 | 数值权重覆盖 | `pipeline_kit.resolve_numeric_weights` | 未知键忽略、非数值默认兜底 + WARN；技术分与资金意图各持独立去重集合 |

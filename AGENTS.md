@@ -179,7 +179,7 @@ uv run --with mypy==2.4.0 mypy --config-file scripts/mypy.linux.ini src/   # 0 �
   （改判定语义 = 语义变更，须立项 + 回测）。
 
 **概念唯一实现**（v0.596，`tests/test_concept_single_source.py`）：走势三态、MACD 平台点、上涨段、价格区间、顶部放量阴线、
-MACD 背离、涨停、涨跌停幅度、K 线阴阳、大阴线、量比、EMA / MACD、收盘均线、涨跌幅、实体 / 上影、上穿 / 下穿、裸码 / 6 位代码、交易日、台账每日快照、JSONL 逐行读写、JSON 读写、持仓快照 / 0AMV 台账 / 交易日历路径、0AMV 台账 confirmed 读取、0AMV 当日分区与粘滞转移、北京时间、A 股个股 / 交易所识别、可空有限数值、最新 TQ 板块映射、
+MACD 背离、涨停、涨跌停幅度、K 线阴阳、大阴线、量比、EMA / MACD、收盘均线、涨跌幅、实体 / 上影、上穿 / 下穿、裸码 / 6 位代码、交易日、台账每日快照、JSONL 逐行读写、JSON 读写、持仓快照 / 0AMV 台账 / 交易日历路径、0AMV 台账 confirmed 读取、0AMV 当日分区与粘滞转移、北京时间、A 股个股 / 交易所识别、港股持仓识别、可空有限数值、最新 TQ 板块映射、
 数值权重覆盖、东财分页完整性各只有一份实现（登记表见 `governance/strategy/_factors/README.md`「概念唯一实现」）。
 同类名字的新函数、写死涨停阈值、indicators.py 之外的 EMA 都会红；原始 `收<开` 比较与 `vol[-6:-1].mean()` 只减不增。
 
