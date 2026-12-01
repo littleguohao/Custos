@@ -863,6 +863,24 @@ def test_amv_thresholds_compared_only_in_amv_state_v0628():
                     }
                     if names & {"AMV_LONG_PCT", "AMV_SHORT_PCT"}:
                         bad.append(f"{_rel(p)}:{n.lineno}")
+                    # v0.632：写死的 -2.3（及与 amv 同句的 4）也算——v0.628 的钉测只认常量名，
+                    # 漏了 merge_incremental_market 的字面量副本（coder v0.630 发现）
+                    consts = []
+                    for x in [n.left, *n.comparators]:
+                        if isinstance(x, ast.Constant) and isinstance(
+                            x.value, (int, float)
+                        ):
+                            consts.append(float(x.value))
+                        elif (
+                            isinstance(x, ast.UnaryOp)
+                            and isinstance(x.op, ast.USub)
+                            and isinstance(x.operand, ast.Constant)
+                            and isinstance(x.operand.value, (int, float))
+                        ):
+                            consts.append(-float(x.operand.value))
+                    text = ast.unparse(n).lower()
+                    if -2.3 in consts or (4.0 in consts and "amv" in text):
+                        bad.append(f"{_rel(p)}:{n.lineno} 字面量阈值")
     assert not bad, (
         "0AMV 分区请调 amv_state.daily_zone / sticky_state：\n  " + "\n  ".join(bad)
     )

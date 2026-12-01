@@ -31,6 +31,9 @@
 | 133 | 候选表 s_shape 展示替换为「沙漏后的 B1」 | P3 | 观察中 | 等 `hourglass_b1__mining_v1` 标注通过（#123）后替换证据标记列里的 S反转 | v0.535 |
 | 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机跑探测：TQ-Local get_market_data 能否取 60 分钟线且前复权（备选本地 .lc5 合成，不复权）；② owner 定：17:00 收盘后评估是否可接受、与日线 BBI 两条的关系、加仓提醒在 0AMV 空头 / 已有减仓信号 / 单票 ≥20% 时不报，及与「禁止因 J 低摊低成本」的关系；③ 统计 60 分钟 J<13 触发频率后接入 | owner 2026-11-30 |
 | 128 | 五日战法作持仓离场规则（收盘守 5 日线 7.5% 内持有，跌破减半）与现行 BBI 跌破 2 根止盈对照 | P3 | 挂起 | 第二批（R47 等出场研究）之后再议，届时预注册 | owner 2026-11-16 |
+| 135 | 生产报告经子进程调研究工具，绕开「生产不 import 研究」：周 / 月报 `trade_cf_section` 调 `trade_counterfactual`，`holdout_tracking` 调 `pick_practice report` 与 `plan_shadow_review` | P2 | owner | owner 定：把用到的计算迁到 close_review / core/trades；或在 AGENTS 登记为例外并写明理由 | 2026-11-30 架构 review |
+| 136 | 持仓量价判定放在择时包：`technical_monitor`（L3 market_timing）的放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 驱动持仓信号，版本靠 `EXTRA_TRACKED` 单独登记，holdings 为此惰性导入 market_timing | P3 | coder | 校准主线之后：判定迁到 core/factors（新旧输出逐位对比），technical_monitor 只留读数与拼装，去掉 EXTRA_TRACKED | 2026-11-30 架构 review |
+| 137 | 收盘复盘手拼数据路径 29 处（周报 16、holdout_tracking 7、trade_cf_section 3、月报 3，写法 `base / "data" / ...`），快照改道不跟随；v0.627 只收了持仓 / 0AMV 台账 / 日历三个文件名 | P3 | coder | 校准主线之后：paths 提供按 base 取路径的函数（同 positions_file 写法），四个文件改调，钉测禁 close_review 拼 data / artifacts | 2026-11-30 架构 review |
 
 ## 已闭环索引
 

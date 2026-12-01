@@ -85,7 +85,7 @@ src/
 - `datasource/local_tdx/` — 本地通达信数据封装(tq_http 快照、指南针 AMV、板块),详见 `local_tdx/README.md`。
 - `datasource/news/` — `rss_collector`/`rss_filter`/盘前情报 schema/盘后新闻摘要。财联社 code=26 限流按 20s / 40s 退避，每次采集全页共享 2 次重试；0905 / 1700 报告读取采集日志，失败时明示窗口不完整，不把缺数写成无新增。
 - `pipeline/market_timing/` — 择时评分、AMV/0AMV 状态机、技术监控、主题跟踪等。
-- `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与三份报告分离,TdxW 未运行时干净降级。
+- `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与两份日报（0905 / 1700）分离,TdxW 未运行时干净降级。
 - `pipeline/holdings/` — `b1_holding_state`(持仓状态机)、持仓技术分析、组合复盘报告。
 - `pipeline/close_review/` — 盘后执行对账与终审、周 / 月复盘、持仓 BBI 分析、`calc_mfe_mae`(持仓 MFE/MAE)；14:45 代码已删除，历史报告与台账行保留。仓位优先读取 `data/trades/account_snapshots/<date>.json`（16:50 投资账本权益快照），并核对代码/数量/市值；缺失或不一致时待确认，旧比例不得冒充有效权益。
 - `research/` — `backtest_factors`(研究回测器)、`analyze_trades`(交易复盘,手动运行)等;统一入口 `research/__main__.py`。
