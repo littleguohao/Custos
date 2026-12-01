@@ -410,7 +410,6 @@ def main():
         required=True,
         choices=[
             "premarket",
-            "intraday_1445",
             "postclose",
             "weekly",
             "monthly",

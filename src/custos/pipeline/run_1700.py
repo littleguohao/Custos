@@ -108,8 +108,6 @@ def _collect_market_data(target: str, stages_log: list[dict]) -> None:
             str(TOOLS / "datasource" / "collect" / "collect_holding_quotes.py"),
             "--date",
             target,
-            "--session",
-            "postclose",
         ],
         "collect_holding_quotes",
         note="best-effort，失败不中断",

@@ -1,23 +1,21 @@
 # -*- coding: utf-8 -*-
 """持仓计划影子判定台账（#60 并轨判据的证据链，v0.310 owner 拍板）。
 
-影子结果此前只渲染在 14:45/17:00 两份报告里——**没有台账，无法审计**
+影子结果此前只渲染在报告里——**没有台账，无法审计**
 「每次不一致时事后看哪边的动作更好」（并轨的真正判据）。本模块是台账的
 **唯一写入口径**：
 
 - **append-only**：每日首写前自动快照 ``.bak_YYYYMMDD``（0AMV 覆写事故
   纪律，镜像 ``amv_state._backup_ledger_daily``）；严禁覆盖式写入；
-- **幂等 (date, code, stage)**：同一时点的重复运行跳过；``stage="1445"``
-  （盘中价）与 ``"1700"``（收盘价）两行**都保留不合并**——两个时点价格
-  不同、影子结论可能不同。事后打分（research/plan_shadow_review）以
-  ``stage="1700"`` 收盘口径为准，1445 只用于核对盘中/收盘判定一致性；
+- **幂等 (date, code, stage)**：同一时点的重复运行跳过；现行只写 ``stage="1700"``（收盘价）。
+  🔄 v0.633（owner 2026-12-01）：``"1445"``（盘中价）写入已拒绝；台账里 2026-11 前的 1445 历史行保留，
+  事后打分（research/plan_shadow_review）与 holdout 月报只读 1700；
 - 每行经 ``contracts.require("plan_shadow_observation")`` 校验后追加
   （生产者硬失败惯例）；
 - 现行判定记两个口径：``live_final_priority``（b1 final_priority——
-  **一致性统计只用这个**）+ ``report_priority``（报告自身列：14:45=
-  classify() 输出，只留痕不参与统计）。
+  **一致性统计只用这个**）+ ``report_priority``（报告自身列，只留痕不参与统计）。
 
-现行写入点 = ``final_close_review`` 收盘重估；1445 行仅为历史证据。
+现行写入点 = ``final_close_review`` 收盘重估。
 ⚠️ 不是主批：``b1_holding_state.main`` 调 evaluate **不传 plan**，落盘的
 shadow 恒为 plan_missing——写主批永远采不到事件（v0.310 核实）。
 """
@@ -41,8 +39,8 @@ from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 #: 台账行 schema 版本（contracts.SPECS 同名键）
 SCHEMA = "plan_shadow_observation/v1"
 
-#: 合法时点值：1445=盘中快照（现价），1700=盘后（收盘口径，事后打分以此为准）
-STAGES = ("1445", "1700")
+#: 合法写入时点：1700=盘后收盘口径（v0.633 起唯一时点；契约 stage 同口径）
+STAGES = ("1700",)
 
 
 def _backup_ledger_daily(path: Path) -> None:
@@ -115,8 +113,8 @@ def append_shadow(  # 一条观测的五要素+测试注入缝，打包反而添
     *,
     path: Optional[Path] = None,
 ) -> bool:
-    """追加一行台账；同 (date, code, stage) 已存在 ⇒ 跳过（幂等，14:45
-    与 17:00 各自可能重跑）。返回 True=本次写入 / False=已存在跳过。
+    """追加一行台账；同 (date, code, stage) 已存在 ⇒ 跳过（幂等，17:00 可能重跑）。
+    返回 True=本次写入 / False=已存在跳过。stage 只收 ``STAGES``（契约同口径校验）。
 
     落盘前 contracts.require 校验（生产者硬失败）；append-only + 每日快照。
     """
@@ -154,7 +152,7 @@ def append_shadow_safe(  # 签名与 append_shadow 对齐直通  # pylint: disab
     path: Optional[Path] = None,
 ) -> bool:
     """``append_shadow`` 的**旁路隔离版**（v0.314 owner review）：影子台账
-    只是旁路证据，不能因为它让 14:45/17:00 主报告出不来——``require`` 的
+    只是旁路证据，不能因为它让 17:00 主报告出不来——``require`` 的
     SystemExit 不被 ``except Exception`` 接住，两个写入点包这里：任何异常
     （含 SystemExit）⇒ WARN + 失败收集 + 返回 False，主流程照常继续。
 

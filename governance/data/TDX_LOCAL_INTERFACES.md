@@ -141,7 +141,7 @@ A 股个股约 5300 只，且不含 BJ。
 | 方法 | 状态 | 入口 | 实测 | 用途 |
 |---|---|---|---|---|
 | `get_match_stkinfo` | ✅ | `tq_http.ping()` | **149ms** / 48 条 | 连通性探测 |
-| `get_market_snapshot` | ✅ | `tq_http.snapshot(code)` | **80ms** | 持仓/盘中快照。字段直挂 result |
+| `get_market_snapshot` | ✅ | `tq_http.snapshot(code)` | **80ms** | 持仓收盘报价兜底（reader 非目标日时）；🔄 盘中快照链 v0.633 删除。字段直挂 result |
 | `get_stock_info` | ✅ | `tq_http.stock_info(code)` | **80ms** | 股票名称（ST 判定） |
 | `get_more_info` | ✅ | `tq_http.more_info(code)` | **83ms** | 扩展字段。传 `field_list` 实际仍返回全字段 |
 | `formula_process_mul_xg` | ✅ | `formula_screen.py` | — | 公式批量选股 |

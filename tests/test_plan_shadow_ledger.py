@@ -67,12 +67,12 @@ class TestAppendIdempotent:
         p = tmp_path / "led.jsonl"
         st = _b1_state()
         assert (
-            psl.append_shadow("1445", "2026-10-09", "600000", st, _extra(), path=p)
+            psl.append_shadow("1700", "2026-10-09", "600000", st, _extra(), path=p)
             is True
         )
         assert (
             psl.append_shadow(
-                "1445", "2026-10-09", "600000", st, _extra(close=9.1), path=p
+                "1700", "2026-10-09", "600000", st, _extra(close=9.1), path=p
             )
             is False
         )
@@ -80,23 +80,23 @@ class TestAppendIdempotent:
         assert len(rows) == 1
         assert rows[0]["close"] == 9.0  # 首写留存（同时点重跑不覆盖）
 
-    def test_two_stages_two_rows(self, tmp_path):
+    def test_1445_stage_rejected_v0633(self, tmp_path):
+        """v0.633（owner 2026-12-01）：14:45 停用，台账只收 1700；1445 写入被契约拒绝。"""
         p = tmp_path / "led.jsonl"
-        st = _b1_state()
-        assert psl.append_shadow("1445", "2026-10-09", "600000", st, _extra(), path=p)
-        assert psl.append_shadow(
-            "1700", "2026-10-09", "600000", st, _extra(close=9.2), path=p
-        )
-        rows = _read(p)
-        assert [r["stage"] for r in rows] == ["1445", "1700"]  # 两时点都保留
+        with pytest.raises(SystemExit):
+            psl.append_shadow(
+                "1445", "2026-10-09", "600000", _b1_state(), _extra(), path=p
+            )
+        assert not p.exists()
+        assert psl.STAGES == ("1700",)
 
 
 class TestAppendOnlyAndBackup:
     def test_daily_snapshot_before_append(self, tmp_path):
         p = tmp_path / "led.jsonl"
         st = _b1_state()
-        psl.append_shadow("1445", "2026-10-08", "600000", st, _extra(), path=p)
-        psl.append_shadow("1445", "2026-10-09", "600000", st, _extra(), path=p)
+        psl.append_shadow("1700", "2026-10-08", "600000", st, _extra(), path=p)
+        psl.append_shadow("1700", "2026-10-09", "600000", st, _extra(), path=p)
         baks = list(tmp_path.glob("led.jsonl.bak_*"))
         assert len(baks) == 1, "第二次写入（文件已存在）前留当日快照"
         assert len(_read(baks[0])) == 1  # 快照=首写前内容（只含第一行）

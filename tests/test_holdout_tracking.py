@@ -183,7 +183,7 @@ def test_plan_shadow_counts_and_review(tmp_path):
             ),  # 不一致（10 月）
             _shadow_row(
                 "2026-10-09", "600002", "1445", False, "real"
-            ),  # 盘中行只报行数
+            ),  # 2026-11 前的 1445 历史行：v0.633 起不计
             _shadow_row(
                 "2026-10-10", "600003", "1700", False, "default"
             ),  # default 视同无计划
@@ -212,8 +212,8 @@ def test_plan_shadow_counts_and_review(tmp_path):
     )
     sh = rep["plan_shadow"]
     mc, cc = sh["month_rows"], sh["since_holdout_rows"]
-    # 本月：1700 行 3（真不一致 1 + default 1 + 无计划 1），1445 行 1
-    assert (mc["rows_1700"], mc["rows_1445"]) == (3, 1)
+    # 本月：1700 行 3（真不一致 1 + default 1 + 无计划 1）；1445 历史行不计（v0.633）
+    assert mc["rows_1700"] == 3 and "rows_1445" not in mc
     assert mc["agree_false"] == 2 and mc["agree_none"] == 1
     assert mc["disagree_nondefault_rows"] == 1  # default 不算
     assert mc["disagree_distinct_codes"] == 1

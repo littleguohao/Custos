@@ -90,7 +90,7 @@ def _evidence_date(date: str) -> str:
     # ⚠️ **证据日 ≠ 运行日。** 09:05 盘前也会跑这条链（`daily_pipeline` 里
     # `generate_risk_and_sectors` 不受 session_type 限制），那时当日 K 线还不存在，
     # 所以盘前产出的 risk_decision 打着当日日期、依据却是**前一交易日收盘**。
-    # 不把这件事写进产物，14:45 报告只能按文件名判「当日」，读者会以为
+    # 不把这件事写进产物，下游报告只能按文件名判「当日」，读者会以为
     # 风控依据是今天的 —— 同「把缺数渲染成读数」那一类失真。
     _tech = load(DATA / "holdings" / f"{date}_holding_technical_summary.json", [])
     _tech_dates = sorted(

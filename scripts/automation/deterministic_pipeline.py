@@ -53,7 +53,7 @@ PIPELINES: dict[str, dict[str, Any]] = {
     },
 }
 
-# v0.612：1445 报告及投递验收停用；历史 runner 保留，但不接受自动管线调度。
+# v0.612：1445 报告及投递验收停用；v0.616 删除 run_1445，自动管线不接受 1445。
 # 定时触发实测可能不提供 defaultInput；用持久任务标识选择管线，避免空调度失败。
 TASK_PIPELINES = {
     "automation_f4000a0c-673e-4fe9-9fa9-471ed632a45e": "0905",

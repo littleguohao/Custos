@@ -3,7 +3,6 @@
   "timezone": "Asia/Shanghai",
   "session_windows_hours": {
     "premarket": 66,
-    "intraday_1445": 10,
     "postclose": 18,
     "weekly": 192,
     "monthly": 840,
@@ -11,7 +10,6 @@
   },
   "limits": {
     "premarket": 30,
-    "intraday_1445": 20,
     "postclose": 30,
     "weekly": 150,
     "monthly": 250,
@@ -19,7 +17,6 @@
   },
   "per_source_limits": {
     "premarket": 5,
-    "intraday_1445": 4,
     "postclose": 5,
     "weekly": 12,
     "monthly": 20,

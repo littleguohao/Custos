@@ -20,7 +20,7 @@ tq_http 干净返回 error，自然 fall through 到下一数据源。
 
 CLI::
 
-    uv run python src/custos/datasource/collect/collect_holding_quotes.py --date YYYY-MM-DD --session intraday
+    uv run python src/custos/datasource/collect/collect_holding_quotes.py --date YYYY-MM-DD
 """
 
 from __future__ import annotations
@@ -180,38 +180,6 @@ def _tq_snapshot_quote(code, name, mkt, target):
     }
 
 
-def _online_bars_quote(code, name, mkt):
-    """Fetch latest bar from online API."""
-    df = _client_call(
-        lambda c: c.bars(symbol=code, frequency=9, offset=2), what=f"bars({code})"
-    )
-    if df is None or len(df) == 0:
-        return None
-    last = df.iloc[-1]
-    prev = df.iloc[-2] if len(df) > 1 else None
-    prev_close = float(prev["close"]) if prev is not None else 0
-    close = float(last["close"])
-    chg = pct_change(close, prev_close, digits=2)
-    dt = last.get("datetime", "")
-    return {
-        "code": code,
-        "name": name,
-        "market": _market_name(mkt),
-        "available": True,
-        "date": str(dt)[:10],
-        "time": _fmt_dt(dt),
-        "open": float(last["open"]),
-        "high": float(last["high"]),
-        "low": float(last["low"]),
-        "close": close,
-        "previous_close": prev_close,
-        "change_pct": chg,
-        "volume": float(last["volume"]),
-        "amount": float(last.get("amount", 0)),
-        "source": "mootdx_online_bars",
-    }
-
-
 def _online_daily_quote(code, name, mkt, target):
     """域 B 兜底：腾讯/新浪日 K 最后一根构造 quote（与 mootdx_online_bars 同构）。"""
     bars, source = online_quotes.fetch_online_daily(code, count=3)
@@ -321,31 +289,18 @@ def _try_quote(fn, code, *args):
         return None
 
 
-def _holding_quote(code, name, mkt, session, target):
-    """按数据源优先级采集单只持仓报价，全部失败返回 None。"""
-    q = None
-    if session == "intraday":
-        # tq_http 快照优先（TdxW 未运行时干净返回 None，自然 fall through）
+def _holding_quote(code, name, mkt, target):
+    """按数据源优先级采集单只持仓收盘报价，全部失败返回 None。
+
+    reader 本地优先 → 不是目标日则 tq_http 快照 → 域 B 在线日 K（BJ 不支持）→ BJ 东财兜底。
+    🔄 v0.633（owner 2026-12-01「盘中不跑了」）：盘中会话（tq 快照优先 / mootdx 在线 bars）删除。
+    """
+    q = _try_quote(_reader_quote, code, name, mkt)
+    if q is None or q.get("date", "") != target:
         q = _tq_snapshot_quote(code, name, mkt, target)
-        if mkt == 2:
-            # BJ: tq_http → reader 本地（mootdx 在线不支持 BJ）→ 东财
-            if q is None:
-                q = _try_quote(_reader_quote, code, name, mkt)
-        else:
-            if q is None:
-                q = _try_quote(_online_bars_quote, code, name, mkt)
-            if q is None:
-                # 域 B 兜底（腾讯/新浪日 K，不依赖 TDX 链路）
-                q = _try_quote(_online_daily_quote, code, name, mkt, target)
-            if q is None:
-                q = _try_quote(_reader_quote, code, name, mkt)
-    else:  # postclose: reader 本地优先
-        q = _try_quote(_reader_quote, code, name, mkt)
-        if q is None or q.get("date", "") != target:
-            q = _tq_snapshot_quote(code, name, mkt, target)
-            if q is None and mkt != 2:
-                # 域 B 兜底（腾讯/新浪日 K；BJ 不支持，走东财）
-                q = _try_quote(_online_daily_quote, code, name, mkt, target)
+        if q is None and mkt != 2:
+            # 域 B 兜底（腾讯/新浪日 K；BJ 不支持，走东财）
+            q = _try_quote(_online_daily_quote, code, name, mkt, target)
     # BJ 最后兜底：东财 push2
     if q is None and mkt == 2:
         q = _try_quote(_eastmoney_bj_quote, code, name, target)
@@ -506,8 +461,8 @@ def _collect_one_index(code: str, name: str, mkt: int) -> dict:
     return idx
 
 
-def _collect_indices(session):
-    """Collect indices: tq_http 快照 → mootdx 在线 index() → reader 本地（三种 session 统一）。"""
+def _collect_indices():
+    """Collect indices: tq_http 快照 → mootdx 在线 index() → reader 本地 → 域 B 在线日 K。"""
     indices = []
     for code, name, mkt in [
         ("000001", "上证指数", MARKET_SH),
@@ -576,7 +531,6 @@ def _collect_breadth():
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=cn_today().strftime("%Y-%m-%d"))
-    ap.add_argument("--session", choices=["intraday", "postclose"], default="intraday")
     args = ap.parse_args(argv)
     target = args.date
 
@@ -612,7 +566,7 @@ def main(argv=None) -> int:
             )
             continue
         mkt = get_market(code)
-        q = _holding_quote(code, name, mkt, args.session, target)
+        q = _holding_quote(code, name, mkt, target)
         if q is not None:
             q["price"] = q.get("close")
             holding_quotes.append(q)
@@ -627,7 +581,7 @@ def main(argv=None) -> int:
                 }
             )
 
-    indices = _collect_indices(args.session)
+    indices = _collect_indices()
     breadth = _collect_breadth()
 
     # Write output (preserve unavailable stocks from previous file)

@@ -319,7 +319,7 @@ class TestMainPipeline:
                 "rows": [
                     {
                         "code": "600000",
-                        "execution_status": "no_action_no_trade",
+                        "execution_status": "no_trade",
                         "actual_trades": [],
                     }
                 ]

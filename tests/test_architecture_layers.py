@@ -330,7 +330,6 @@ class TestContractsLayer:
             "datasource/news/rss_filter.py": "rss_candidates",
             "datasource/news/postclose_news_digest.py": "postclose_news_digest",
             # 第五批：扫描发现的剩余产物
-            "datasource/collect/collect_intraday_snapshot.py": "intraday_snapshot",
             "datasource/local_tdx/tq_sector.py": "tq_sector_map",
             "pipeline/holdings/holding_sector_mapper.py": "holding_sector_mapping",
         }
@@ -413,7 +412,6 @@ class TestContractCoverageOfArtifacts:
     # 刻意不纳入，理由见 contracts.py「第五批」注释块
     EXEMPT = {
         "daily_pipeline_log",
-        "1445_review",  # 执行痕迹，非决策产物
         "collection_log",  # RSS 采集执行痕迹（rss_collector 每次运行落一份），非决策产物
         "run_log_check",  # run_log 例行核对的执行痕迹（run_log_check --json），非决策产物
         "manual_position_updates",  # 人工输入，形状由外部决定
@@ -650,8 +648,6 @@ class TestMarketTimingInputWriters:
             "datasource/overseas_market_collector.py",
             # 盘后指数/成交额兜底刷新：a_share_indices/turnover/breadth/sentiment
             "datasource/refresh_market_indices.py",
-            # 14:45 盘中快照回填：a_share_indices[*].intraday
-            "datasource/collect/collect_intraday_snapshot.py",
             # 每日管线：人工 macro/0AMV 覆写 + 收尾 data_quality 去重
             "pipeline/daily_pipeline.py",
         },

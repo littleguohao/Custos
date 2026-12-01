@@ -24,8 +24,7 @@
   ``pick_practice report --out``（入场 T+1 开盘、B1 现行出场、成本 25bps 净口径——
   与主台账毛利口径不同，报告里注明）；台账 2026-10-15 才建，整体落在 holdout 期内。
 - **plan 影子台账**（``data/trades/plan_shadow_observations.jsonl``）：行计数为
-  进程内纯聚合（1700 收盘口径进一致/不一致统计，1445 盘中行只报行数——同
-  plan_shadow_review 口径分工）；独立事件与 Δret₅ 读数来自子进程
+  进程内纯聚合（只计 1700 收盘口径——同 plan_shadow_review；2026-11 前的 1445 历史行不计，v0.633）；独立事件与 Δret₅ 读数来自子进程
   ``plan_shadow_review``（0 事件时它按空结果护栏非零退出，如实标 unavailable）。
 - **操作反事实**：读 trade_cf_section 同一次月报跑出的
   ``artifacts/logs/trade_counterfactual/<stem>.json``（其 stats 已被 ``--period``
@@ -396,8 +395,6 @@ def _shadow_counts(rows: list[dict]) -> dict[str, Any]:
         if r.get("agree") is False and r.get("plan_source") not in (None, "", "default")
     ]
     return {
-        "rows": len(rows),
-        "rows_1445": sum(1 for r in rows if r.get("stage") == "1445"),
         "rows_1700": len(final),
         "agree_true": sum(1 for r in final if r.get("agree") is True),
         "agree_false": sum(1 for r in final if r.get("agree") is False),
@@ -734,8 +731,7 @@ def render_markdown(rep: dict[str, Any]) -> str:
         "",
         "| 指标 | 本月 | holdout 累计 |",
         "|---|---:|---:|",
-        f"| 台账行数（1445 / 1700） | {mc['rows_1445']} / {mc['rows_1700']} | "
-        f"{cc['rows_1445']} / {cc['rows_1700']} |",
+        f"| 台账行数（1700） | {mc['rows_1700']} | {cc['rows_1700']} |",
         f"| 一致 / 不一致 / 无计划（1700） | {mc['agree_true']} / {mc['agree_false']} / "
         f"{mc['agree_none']} | {cc['agree_true']} / {cc['agree_false']} / {cc['agree_none']} |",
         f"| 非 default 不一致行（未按分歧段去重） | {mc['disagree_nondefault_rows']} | "

@@ -9,9 +9,8 @@ Phase 1 collector (08:50, pre-open):
 
 The old TDX TQ snapshot path was removed: tqcenter is deprecated and the
 TqSession stub raised unconditionally, leaving breadth/sentiment/turnover
-permanently missing. Intraday index snapshots are not collected here (none
-exist at 08:50). A manually collected same-day snapshot, when present, is
-applied to ``a_share_indices[*].intraday``; no automatic intraday producer remains.
+permanently missing. No intraday data is collected (none exists at 08:50; the manual
+intraday snapshot chain was removed in v0.633, owner 2026-12-01).
 
 Usage:
 python market_timing_collector.py --date 2026-07-09 --amv 1.2
@@ -43,14 +42,10 @@ from custos.core.code_utils import fnum  # noqa: E402
 from custos.core.runtime_guards import previous_confirmed_trading_day  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.datasource.breadth_basis import breadth_counts_real  # noqa: E402
-from custos.datasource.collect.collect_intraday_snapshot import (  # noqa: E402
-    apply_intraday_to_indices,
-)
 from custos.pipeline.market_timing.amv_state import (  # noqa: E402  同包同层
     AMV_LONG_PCT,
     AMV_SHORT_PCT,
 )
-from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
 
 OUT_DIR = MARKET_DIR
@@ -198,7 +193,6 @@ def derive_market_fields(target_date: str) -> tuple[dict, dict, dict, dict]:
     quality: dict[str, Any] = {
         "notes": [
             "market_breadth/sentiment/turnover 来自本地 vipdoc 880 系列前一交易日 EOD 数据；08:50 盘前无当日盘中数据。",
-            "盘中快照无自动生产者；仅存在手工采集文件时回填 a_share_indices[*].intraday。",
         ],
         "sources": ["vipdoc_880_series"],
         "expected_data_date": expected,
@@ -436,26 +430,8 @@ def main():
     }
 
     for name, meta in INDICES.items():
-        item = trend(read_day(meta["prefix"], meta["code"]))
-        item["intraday"] = {
-            "available": False,
-            # 08:50 盘前采集时盘中未发生，available=False 是正常状态而非缺数；
-            # 14:45 链 collect_intraday_snapshot 落盘后由它回填真实盘中涨跌幅。
-            "note": "盘前采集无盘中数据；仅手工快照存在时回填。",
-        }
-        data["a_share_indices"][name] = item
-
-    # collector 在当日 14:45 后重跑（--refresh-market / 文件缺失重建）时，
-    # 同日快照已存在 ⇒ 直接回填真实盘中值，不把已接通的数据退回占位。
-    snapshot_path = MARKET_DIR / f"{args.date}_intraday_snapshot.json"
-    if snapshot_path.exists():
-        try:
-            snap = read_json_strict(snapshot_path)
-            n = apply_intraday_to_indices(data["a_share_indices"], snap)
-            if n:
-                print(f"[OK] 同日盘中快照回填 a_share_indices.intraday（{n} 只指数）")
-        except (OSError, ValueError) as e:
-            print(f"[WARN] 盘中快照读取失败，intraday 保持占位：{e!r}")
+        # 🔄 v0.633（owner 2026-12-01「盘中不跑了」）：盘中快照整链删除，指数不再带 intraday 字段
+        data["a_share_indices"][name] = trend(read_day(meta["prefix"], meta["code"]))
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = (

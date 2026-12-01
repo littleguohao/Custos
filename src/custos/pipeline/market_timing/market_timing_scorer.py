@@ -125,18 +125,6 @@ def score_overseas(d: dict) -> tuple[float, str]:
     return 5, f"外围平均 {avg:.2f}%，中性。"
 
 
-def _intraday_pts(intraday: Optional[float]) -> float:
-    if intraday is None:
-        return 0.0
-    if intraday > 1:
-        return 1.5
-    if intraday > 0:
-        return 1.0
-    if intraday < -1:
-        return -1.0
-    return 0.0
-
-
 def _trend_20d_pts(ch20: Optional[float]) -> float:
     if ch20 is None:
         return 0.0
@@ -174,21 +162,20 @@ def _ma_position_pts(above25, above60, above144, above240) -> float:
 
 def _score_one_index(
     x: dict,
-) -> tuple[float, Optional[float], Optional[float], object, object, object, object]:
+) -> tuple[float, Optional[float], object, object, object, object]:
     """单指数打分 + 透传原始字段（供 strong/weak 归因）。
 
-    累加顺序保持 盘中 → 20日 → MA25/60/144/240，与拆分前逐位一致。"""
-    intraday: Optional[float] = (x.get("intraday") or {}).get("intraday_change_pct")
+    累加顺序 20日 → MA25/60/144/240。🔄 v0.633 删盘中分项（盘中快照整链删除；
+    此前无快照时该项恒为 0，分数逐位不变）。"""
     ch20 = fnum(x.get("change_20d_pct"))
     above25 = x.get("above_ma25")
     above60 = x.get("above_ma60")
     above144 = x.get("above_ma144")
     above240 = x.get("above_ma240")
     s: float = 0
-    s += _intraday_pts(intraday)
     s += _trend_20d_pts(ch20)
     s += _ma_position_pts(above25, above60, above144, above240)
-    return (s, intraday, ch20, above25, above60, above144, above240)
+    return (s, ch20, above25, above60, above144, above240)
 
 
 def score_indices(d: dict) -> tuple[float, str]:
@@ -203,8 +190,8 @@ def score_indices(d: dict) -> tuple[float, str]:
         return 7.5, "指数数据缺失，按中性处理。"
     raw = sum(x[1] for x in items) / (len(items) * 6)  # approx -1~1
     score = max(0, min(15, 7.5 + raw * 7.5))
-    strong = [x[0] for x in items if (x[2] or 0) > 1 or (x[3] or 0) > 3]
-    weak = [x[0] for x in items if (x[2] or 0) < -1 or (x[3] or 0) < -3]
+    strong = [x[0] for x in items if (x[2] or 0) > 3]
+    weak = [x[0] for x in items if (x[2] or 0) < -3]
     note = f"多指数结构：强={strong or '无明显'}，弱={weak or '无明显'}；四指数分化时按结构性行情处理。"
     return round(score, 2), note
 

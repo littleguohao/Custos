@@ -203,28 +203,6 @@ class TestMainRefreshPolicy:
         assert calls, "陈旧数据没有触发刷新"
         assert out["a_share_indices"]["上证指数"]["latest_date"] == "20260811"
 
-    def test_intraday_is_preserved_across_refresh(self, env, monkeypatch):
-        """⚠️⚠️ **`intraday` 必须在刷新后保留** —— 它来自 14:45 的实时快照，
-        vipdoc 里没有这个字段。冲掉它等于让盘后报告失去盘中读数，
-        而 `score_indices` 的 intraday 分项会静默变成「无」。
-        """
-        _write_market(
-            env,
-            {
-                "date": DAY,
-                "a_share_indices": {
-                    "上证指数": {
-                        "available": False,
-                        "intraday": {"intraday_change_pct": 1.23},
-                    }
-                },
-            },
-        )
-        out, _ = _run(monkeypatch, env)
-        sh = out["a_share_indices"]["上证指数"]
-        assert sh["available"] is True, "应已刷新"
-        assert sh["intraday"] == {"intraday_change_pct": 1.23}, "盘中读数被冲掉了"
-
     def test_unavailable_fetch_does_not_erase_existing(self, env, monkeypatch):
         """抓取失败（empty frame）时**不得**把已有条目改成 unavailable ——
         宁可留旧值，也不要用「没抓到」覆盖「抓到过」。"""

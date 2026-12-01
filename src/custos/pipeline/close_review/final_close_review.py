@@ -284,15 +284,12 @@ def index_rows(market):
     for name, row in market.get("a_share_indices", {}).items():
         if not isinstance(row, dict) or not row.get("available", True):
             continue
-        intraday = row.get("intraday") or {}
-        # Prefer intraday change; fallback to daily_change_pct from vipdoc K-line
-        change_pct = intraday.get("intraday_change_pct")
-        if change_pct is None:
-            change_pct = row.get("daily_change_pct")
+        # v0.633：盘中快照整链删除，只用 vipdoc 日线涨跌幅
+        change_pct = row.get("daily_change_pct")
         indices.append(
             {
                 "name": name,
-                "close": intraday.get("now", row.get("latest_close")),
+                "close": row.get("latest_close"),
                 "change_pct": change_pct,
                 "above_ma25": row.get("above_ma25"),
                 "above_ma60": row.get("above_ma60"),

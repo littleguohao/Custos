@@ -171,10 +171,9 @@ class TestPortfolioReviewClassify:
 
 
 class TestExecutionReviewStatuses:
-    """执行复盘的四种状态 —— 它决定「有没有违纪」，措辞必须严谨。
+    """执行复盘：盘前动作 × 实际成交（v0.633 起不读 14:45 尾盘建议）。
 
-    ⚠️ 最要紧的一条：**尾盘是评估/观察类建议且当日无成交，不得自动判违纪**
-    （真实未执行原因未记录时，无从判断）。
+    ⚠️ 最要紧的一条：**无成交不自动判违纪**（真实未执行原因未记录时，无从判断）。
     """
 
     @pytest.fixture(autouse=True)
@@ -183,20 +182,13 @@ class TestExecutionReviewStatuses:
 
         (tmp_path / "decisions").mkdir()
         (tmp_path / "trades").mkdir()
-        log = tmp_path / "logs"
-        log.mkdir()
         monkeypatch.setattr(er, "DATA", tmp_path)
-        monkeypatch.setattr(er, "LOG", log)
-        self.er, self.data, self.log = er, tmp_path, log
+        self.er, self.data = er, tmp_path
 
-    def _run(self, day, chief=None, tail=None, trades=None, monkeypatch=None):
+    def _run(self, day, chief=None, trades=None):
         if chief is not None:
             (self.data / "decisions" / f"{day}_chief_decision.json").write_text(
                 json.dumps(chief, ensure_ascii=False), encoding="utf-8"
-            )
-        if tail is not None:
-            (self.log / f"{day}_1445_review.json").write_text(
-                json.dumps(tail, ensure_ascii=False), encoding="utf-8"
             )
         (self.data / "trades" / "trades_stock.json").write_text(
             json.dumps(trades or [], ensure_ascii=False), encoding="utf-8"
@@ -219,13 +211,10 @@ class TestExecutionReviewStatuses:
     def test_load_returns_default_when_missing(self, tmp_path):
         assert self.er.load(tmp_path / "nope.json", {"d": 1}) == {"d": 1}
 
-    def test_executed_when_trade_exists(self, monkeypatch):
+    def test_executed_when_trade_exists(self):
         r = self._run(
             "2026-08-07",
             chief={"holding_actions": [{"code": "600000", "action": "减仓"}]},
-            tail={
-                "actions": [{"code": "600000", "action": "减仓一半", "priority": "P1"}]
-            },
             trades=[
                 {
                     "成交日期": "2026-08-07",
@@ -239,44 +228,17 @@ class TestExecutionReviewStatuses:
         assert row["execution_status"] == "executed"
         assert row["discipline_status"] == "no_breach_detected"
 
-    def test_evaluative_tail_without_trade_is_not_a_breach(self):
-        """⚠️ **最要紧的一条**：尾盘是「评估/观察」类建议且当日无成交，
-        **不得自动判违纪** —— 真实未执行原因未记录时无从判断。
-        """
+    def test_planned_action_without_trade_is_not_a_breach(self):
+        """⚠️ 盘前有动作但当日无成交，**不得自动判违纪**。"""
         r = self._run(
             "2026-08-07",
-            chief={},
-            tail={
-                "actions": [{"code": "600000", "action": "减仓评估", "priority": "P2"}]
-            },
+            chief={"holding_actions": [{"code": "600000", "action": "减仓评估"}]},
             trades=[],
         )
         row = r["rows"][0]
-        assert row["execution_status"] == "not_executed_reason_unavailable"
-        assert row["discipline_status"] == "unavailable", "评估类无成交被判成了违纪"
-        assert "不能自动判定违纪" in row["execution_reason"]
-
-    def test_explicit_tail_action_without_trade_requires_review(self):
-        """尾盘有**明确动作**却无成交 → 需要人补原因，但仍不自动判违纪。"""
-        r = self._run(
-            "2026-08-07",
-            chief={},
-            tail={"actions": [{"code": "600000", "action": "清仓", "priority": "P1"}]},
-            trades=[],
-        )
-        row = r["rows"][0]
-        assert row["execution_status"] == "not_executed_requires_review"
-        assert row["discipline_status"] == "unavailable"
-        assert "user_execution_reason" in r["missing"]
-
-    def test_no_action_no_trade(self):
-        r = self._run(
-            "2026-08-07",
-            chief={"holding_actions": [{"code": "600000", "action": "持有"}]},
-            tail={},
-            trades=[],
-        )
-        assert r["rows"][0]["execution_status"] == "no_action_no_trade"
+        assert row["execution_status"] == "no_trade"
+        assert row["discipline_status"] == "no_breach_detected"
+        assert "tail_action" not in row and "tail_priority" not in row
 
     def test_status_degraded_without_trades_or_confirmation(self):
         """无成交且**未确认「今日无交易」** ⇒ status=degraded。
@@ -284,14 +246,13 @@ class TestExecutionReviewStatuses:
         这条区分很重要：「确认了今天不交易」和「不知道有没有交易」是两回事，
         后者不能当成正常完成。
         """
-        r = self._run("2026-08-07", chief={}, tail={}, trades=[])
+        r = self._run("2026-08-07", chief={}, trades=[])
         assert r["status"] == "degraded"
 
     def test_status_complete_when_no_trades_confirmed(self):
         r = self._run(
             "2026-08-07",
             chief={"position_freshness": {"confirmation": {"no_trades": True}}},
-            tail={},
             trades=[],
         )
         assert r["status"] == "complete" and r["no_trades_confirmed"] is True
@@ -300,24 +261,23 @@ class TestExecutionReviewStatuses:
         """台账是全量的，必须只取当日 —— 否则历史成交会被当成今天执行了。"""
         r = self._run(
             "2026-08-07",
-            chief={},
-            tail={"actions": [{"code": "600000", "action": "清仓", "priority": "P1"}]},
+            chief={"holding_actions": [{"code": "600000", "action": "清仓"}]},
             trades=[
                 {"成交日期": "2026-08-06", "代码": "600000.SH", "交易类别": "卖出"}
             ],
         )
         assert r["recorded_trade_count"] == 0
-        assert r["rows"][0]["execution_status"] == "not_executed_requires_review"
+        assert r["rows"][0]["execution_status"] == "no_trade"
 
     def test_premarket_snapshot_missing_is_recorded(self):
         """盘前快照缺失要进 `missing` —— 没有它就无法对照「计划 vs 实际」。"""
-        r = self._run("2026-08-07", chief={}, tail={}, trades=[])
+        r = self._run("2026-08-07", chief={}, trades=[])
         assert r["premarket_snapshot_available"] is False
         assert "premarket_chief_decision_snapshot" in r["missing"]
 
     def test_no_nan_in_output(self):
         """`allow_nan=False`：NaN 会让下游 json.loads 拿到非法值。"""
-        r = self._run("2026-08-07", chief={}, tail={}, trades=[])
+        r = self._run("2026-08-07", chief={}, trades=[])
         assert "NaN" not in json.dumps(r)
 
 

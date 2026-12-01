@@ -611,8 +611,7 @@ SPECS: dict[str, dict] = {
             },
             # ⚠️ indices 是 **list**（每项 {code, name, close, ...}），不是 dict ——
             # 两个消费端（review_core x2）都按 list 迭代。spec 曾误写成 dict，
-            # 而契约 08-07 傍晚才挂上、当时 run_1445 正处在 TOOLS bug 窗口，
-            # 生产从未跑过 ⇒ 首个交易日 14:45 必败（08-08 重跑 08-07 时抓到）。
+            # 契约 08-07 傍晚挂上时生产从未跑过，08-08 重跑 08-07 时才抓到。
             # items 只钉 code：成功分支没有 available 键（仅失败分支写
             # available=False），别把成功路径判成畸形。
             "indices": {
@@ -706,7 +705,7 @@ SPECS: dict[str, dict] = {
     },
     # ══ 第五批（2026-08-07）：扫描发现的剩余产物
     # ⚠️ **刻意不纳入**的几类（不是漏了）：
-    #   · run log / `daily_pipeline_log` / `1445_review.md`
+    #   · run log / `daily_pipeline_log`
     #       —— **执行痕迹**不是决策产物。stage 成败已由退出码与
     #          `pipeline_kit.write_run_log` 的固定结构保证，再加契约是重复。
     #   · `manual_position_updates` —— **人工输入**，不是本项目的产出，
@@ -717,19 +716,6 @@ SPECS: dict[str, dict] = {
     #   · `holding_sector_mapping_enriched` —— 可选产物，取不到时
     #       `batch_holding_technical` 会回落 `current_positions.json`
     #       （daily_pipeline 注释写明），即它缺失是**已设计的正常路径**。
-    # collect_intraday_snapshot.main —— 手工盘中快照（14:45 自动链 v0.616 已删）
-    "intraday_snapshot": {
-        "kind": "object",
-        "fields": {
-            "date": {"type": str, "required": True, "non_empty": True},
-            # ⚠️ 盘中快照的 quality 直接决定 14:45 报告敢不敢用它算动作。
-            "quality": {"type": str, "required": True, "non_empty": True},
-            # ⚠️ `indices_ok` 是**计数**（成功取到的指数条数）而不是布尔 ——
-            # 名字带 `_ok` 容易读成布尔，实测是 int。名字有误导性但不改它：
-            # 改名要动消费端，而契约把真实类型写在这里同样能防误用。
-            "indices_ok": {"type": (int, float), "required": True, "finite": True},
-        },
-    },
     # tq_sector.main —— 板块成分表（sector_phase / sector_mainstream 的下层）
     "tq_sector_map": {
         "kind": "object",
@@ -1009,7 +995,8 @@ SPECS: dict[str, dict] = {
             "schema": {"type": str, "required": True, "non_empty": True},
             "date": {"type": str, "required": True, "non_empty": True},
             "code": {"type": str, "required": True, "non_empty": True},
-            "stage": {"type": str, "required": True, "choices": ("1445", "1700")},
+            # v0.633：只收 1700（14:45 停用）；台账里 2026-11 前的 1445 历史行读侧按 stage 过滤
+            "stage": {"type": str, "required": True, "choices": ("1700",)},
             # plan_missing/plan_default ⇒ 计划字段刻意留 None（default 视同无计划）
             "plan_source": {"type": str, "required": True, "nullable": True},
             "plan_stop_price": {
@@ -1034,7 +1021,7 @@ SPECS: dict[str, dict] = {
                 "choices": B1_PRIORITY,
             },
             "live_action": {"type": str, "required": True, "non_empty": True},
-            # 报告自身列（14:45=classify() 输出）——只留痕不参与统计
+            # 报告自身列（17:00 = b1 final_priority）——只留痕不参与统计
             "report_priority": {"type": str, "required": True, "nullable": True},
             "close": {
                 "type": (int, float),

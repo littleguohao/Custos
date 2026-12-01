@@ -106,61 +106,6 @@ class TqSnapshotQuoteTest(unittest.TestCase):
 
 
 class FallbackOrderTest(unittest.TestCase):
-    def test_intraday_tq_first_skips_others(self) -> None:
-        with (
-            mock.patch.object(
-                chq, "_tq_snapshot_quote", return_value=_quote("tq_http_snapshot")
-            ) as tq,
-            mock.patch.object(chq, "_online_bars_quote") as ob,
-            mock.patch.object(chq, "_reader_quote") as rd,
-        ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "intraday", TARGET)
-        self.assertEqual(q["source"], "tq_http_snapshot")
-        tq.assert_called_once()
-        ob.assert_not_called()
-        rd.assert_not_called()
-
-    def test_intraday_tq_fail_falls_to_online_bars(self) -> None:
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(
-                chq, "_online_bars_quote", return_value=_quote("mootdx_online_bars")
-            ) as ob,
-            mock.patch.object(chq, "_reader_quote") as rd,
-        ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "intraday", TARGET)
-        self.assertEqual(q["source"], "mootdx_online_bars")
-        ob.assert_called_once()
-        rd.assert_not_called()
-
-    def test_intraday_all_online_fail_falls_to_reader(self) -> None:
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(
-                chq, "_online_bars_quote", side_effect=RuntimeError("conn")
-            ),
-            mock.patch.object(chq, "_online_daily_quote", return_value=None),
-            mock.patch.object(
-                chq, "_reader_quote", return_value=_quote("mootdx_reader")
-            ),
-        ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "intraday", TARGET)
-        self.assertEqual(q["source"], "mootdx_reader")
-
-    def test_intraday_online_bars_fail_falls_to_domain_b(self) -> None:
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(chq, "_online_bars_quote", return_value=None),
-            mock.patch.object(
-                chq, "_online_daily_quote", return_value=_quote("tencent_daily")
-            ) as ob,
-            mock.patch.object(chq, "_reader_quote") as rd,
-        ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "intraday", TARGET)
-        self.assertEqual(q["source"], "tencent_daily")
-        ob.assert_called_once()
-        rd.assert_not_called()
-
     def test_postclose_reader_stale_tq_fail_falls_to_domain_b(self) -> None:
         stale = _quote("mootdx_reader", d="2026-07-17")
         with (
@@ -170,7 +115,7 @@ class FallbackOrderTest(unittest.TestCase):
                 chq, "_online_daily_quote", return_value=_quote("sina_daily")
             ) as ob,
         ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "postclose", TARGET)
+            q = chq._holding_quote("600000", "浦发银行", 1, TARGET)
         self.assertEqual(q["source"], "sina_daily")
         ob.assert_called_once()
 
@@ -183,62 +128,9 @@ class FallbackOrderTest(unittest.TestCase):
                 chq, "_eastmoney_bj_quote", return_value=_quote("eastmoney_push2_bj")
             ),
         ):
-            q = chq._holding_quote("920808", "北证股", 2, "postclose", TARGET)
+            q = chq._holding_quote("920808", "北证股", 2, TARGET)
         self.assertEqual(q["source"], "eastmoney_push2_bj")
         ob.assert_not_called()
-
-    def test_intraday_bj_skips_domain_b(self) -> None:
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(chq, "_online_daily_quote") as ob,
-            mock.patch.object(
-                chq, "_reader_quote", return_value=_quote("mootdx_reader")
-            ),
-        ):
-            q = chq._holding_quote("920808", "北证股", 2, "intraday", TARGET)
-        self.assertEqual(q["source"], "mootdx_reader")
-        ob.assert_not_called()
-
-    def test_intraday_bj_order_tq_reader_eastmoney(self) -> None:
-        # tq 失败 → reader（不走 online bars）
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(chq, "_online_bars_quote") as ob,
-            mock.patch.object(
-                chq, "_reader_quote", return_value=_quote("mootdx_reader")
-            ) as rd,
-            mock.patch.object(chq, "_eastmoney_bj_quote") as em,
-        ):
-            q = chq._holding_quote("920808", "北证股", 2, "intraday", TARGET)
-        self.assertEqual(q["source"], "mootdx_reader")
-        ob.assert_not_called()
-        rd.assert_called_once()
-        em.assert_not_called()
-
-    def test_intraday_bj_all_local_fail_falls_to_eastmoney(self) -> None:
-        with (
-            mock.patch.object(chq, "_tq_snapshot_quote", return_value=None),
-            mock.patch.object(chq, "_reader_quote", return_value=None),
-            mock.patch.object(
-                chq, "_eastmoney_bj_quote", return_value=_quote("eastmoney_push2_bj")
-            ) as em,
-        ):
-            q = chq._holding_quote("920808", "北证股", 2, "intraday", TARGET)
-        self.assertEqual(q["source"], "eastmoney_push2_bj")
-        em.assert_called_once()
-
-    def test_intraday_bj_tq_success_short_circuits(self) -> None:
-        with (
-            mock.patch.object(
-                chq, "_tq_snapshot_quote", return_value=_quote("tq_http_snapshot")
-            ),
-            mock.patch.object(chq, "_reader_quote") as rd,
-            mock.patch.object(chq, "_eastmoney_bj_quote") as em,
-        ):
-            q = chq._holding_quote("920808", "北证股", 2, "intraday", TARGET)
-        self.assertEqual(q["source"], "tq_http_snapshot")
-        rd.assert_not_called()
-        em.assert_not_called()
 
     def test_postclose_non_bj_reader_first_unchanged(self) -> None:
         # reader 当日数据直接命中，不调 tq_http
@@ -247,13 +139,13 @@ class FallbackOrderTest(unittest.TestCase):
             mock.patch.object(
                 chq, "_reader_quote", return_value=_quote("mootdx_reader")
             ) as rd,
-            mock.patch.object(chq, "_online_bars_quote") as ob,
+            mock.patch.object(chq, "_online_daily_quote") as od,
         ):
-            q = chq._holding_quote("600000", "浦发银行", 1, "postclose", TARGET)
+            q = chq._holding_quote("600000", "浦发银行", 1, TARGET)
         self.assertEqual(q["source"], "mootdx_reader")
         rd.assert_called_once()
         tq.assert_not_called()
-        ob.assert_not_called()
+        od.assert_not_called()
 
     def test_postclose_bj_reader_stale_falls_to_tq(self) -> None:
         stale = _quote("mootdx_reader", d="2026-07-17")
@@ -264,7 +156,7 @@ class FallbackOrderTest(unittest.TestCase):
             ) as tq,
             mock.patch.object(chq, "_eastmoney_bj_quote") as em,
         ):
-            q = chq._holding_quote("920808", "北证股", 2, "postclose", TARGET)
+            q = chq._holding_quote("920808", "北证股", 2, TARGET)
         self.assertEqual(q["source"], "tq_http_snapshot")
         tq.assert_called_once()
         em.assert_not_called()
@@ -277,7 +169,7 @@ class FallbackOrderTest(unittest.TestCase):
                 chq, "_eastmoney_bj_quote", return_value=_quote("eastmoney_push2_bj")
             ),
         ):
-            q = chq._holding_quote("920808", "北证股", 2, "postclose", TARGET)
+            q = chq._holding_quote("920808", "北证股", 2, TARGET)
         self.assertEqual(q["source"], "eastmoney_push2_bj")
 
 
@@ -385,7 +277,7 @@ class CollectIndicesFallbackTest(unittest.TestCase):
             mock.patch.object(chq, "_get_client") as cli,
             mock.patch.object(chq, "_get_reader") as rd,
         ):
-            indices = chq._collect_indices("intraday")
+            indices = chq._collect_indices()
         self.assertEqual(indices[0]["source"], "tq_http_snapshot")
         tq.assert_called()
         cli.assert_not_called()
@@ -408,7 +300,7 @@ class CollectIndicesFallbackTest(unittest.TestCase):
             mock.patch.object(chq, "_get_client", return_value=client),
             mock.patch.object(chq, "_get_reader") as rd,
         ):
-            indices = chq._collect_indices("intraday")
+            indices = chq._collect_indices()
         self.assertEqual(indices[0]["source"], "mootdx_online_index")
         self.assertEqual(indices[0]["close"], 3700.0)
         rd.assert_not_called()
@@ -434,7 +326,7 @@ class CollectIndicesFallbackTest(unittest.TestCase):
             mock.patch.object(chq, "_get_client", side_effect=RuntimeError("conn")),
             mock.patch.object(chq, "_get_reader", return_value=reader),
         ):
-            indices = chq._collect_indices("postclose")
+            indices = chq._collect_indices()
         called_symbols = [c.kwargs.get("symbol") for c in reader.daily.call_args_list]
         self.assertEqual(called_symbols, ["999999", "399001", "399006"])
         self.assertEqual(indices[0]["source"], "mootdx_reader")
@@ -470,7 +362,7 @@ class CollectIndicesFallbackTest(unittest.TestCase):
                 return_value=(bars, "tencent_daily"),
             ) as m,
         ):
-            indices = chq._collect_indices("postclose")
+            indices = chq._collect_indices()
         called = [c.args[0] for c in m.call_args_list]
         self.assertEqual(called, ["sh000001", "sz399001", "sz399006"])
         self.assertEqual(indices[0]["source"], "tencent_daily")
@@ -488,7 +380,7 @@ class CollectIndicesFallbackTest(unittest.TestCase):
                 chq.online_quotes, "fetch_online_daily", return_value=(None, None)
             ),
         ):
-            indices = chq._collect_indices("postclose")
+            indices = chq._collect_indices()
         self.assertFalse(indices[0]["available"])
 
 

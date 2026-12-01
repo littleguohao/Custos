@@ -143,9 +143,6 @@ def _refresh_indices(mkt: dict, date: str) -> tuple[bool, int]:
             continue
         fresh = compute_index(code)
         if fresh.get("available"):
-            # 保留既有手工盘中快照（或 collector 占位），vipdoc K 线刷新不得覆盖。
-            if "intraday" in cur:
-                fresh["intraday"] = cur["intraday"]
             existing[name] = fresh
             updated = True
             indices_fixed += 1

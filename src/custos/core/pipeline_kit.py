@@ -177,7 +177,7 @@ def calendar_gate(
     `continue_on_closed=True`（08:50/09:05 每日化的显式开关，v0.255）：非交易日
     不再退出——只记 stage，不写 closed run_log、不打印 closed_msg，exit_code=None
     交给调用方继续；调用方据 `cal.get("is_trading_day")` 自行切换休市口径。
-    默认 False，1445/1700/1800 与不带旗标的冒烟语义不变。
+    默认 False，1700/1800 与不带旗标的冒烟语义不变。
 
     ⚠️ `check_trading_day` 的 stdout 必须捕获：runner 的 stdout 是**给机器消费的协议**，
     日历检查的回显会污染它。捕获到的内容进 stage 日志，不丢。

@@ -25,7 +25,6 @@ CFG = {
     "session_windows_hours": {
         "premarket": 18,
         "postclose": 6,
-        "intraday_1445": 6,
         "weekly": 168,
         "monthly": 720,
         "ad_hoc": 24,
@@ -33,7 +32,6 @@ CFG = {
     "limits": {
         "premarket": 10,
         "postclose": 10,
-        "intraday_1445": 10,
         "weekly": 10,
         "monthly": 10,
         "ad_hoc": 10,

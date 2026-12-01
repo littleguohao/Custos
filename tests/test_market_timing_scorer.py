@@ -400,13 +400,11 @@ class TestScoreIndices:
             above_ma144=True,
             above_ma240=True,
         )
-        hot["a_share_indices"]["上证"]["intraday"] = {"intraday_change_pct": 9.9}
         s = ms.score_indices(hot)[0]
         assert 0 <= s <= 15, f"越界：{s}"
 
-    def test_missing_intraday_is_not_called_strong(self):
-        """⚠️ `intraday=None` 在 strong/weak 判定里被 `or 0` 兜成 0 ——
-        方向安全（不会被误判成强），本条钉住它别哪天变成误判。"""
+    def test_mild_20d_change_is_not_called_strong(self):
+        """20 日涨幅 0.5% 不算强（strong 门槛 >3%；v0.633 删盘中分项后只看 20 日）。"""
         _, note = ms.score_indices(self._one(change_20d_pct=0.5))
         assert "强=无明显" in note
 
@@ -431,7 +429,6 @@ class TestScoreIndices:
             "above_ma60": True,
             "above_ma144": True,
             "above_ma240": True,
-            "intraday": {"intraday_change_pct": 9.9},
         }
         assert ms.score_indices(data) == baseline
 

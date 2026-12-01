@@ -258,8 +258,8 @@ class TestExtractedUnits:
         指数块是可选证据层。"""
         assert fcr.index_rows({"a_share_indices": {"x": 3400}}) == []
 
-    def test_intraday_preferred_over_daily(self):
-        """盘中值优先于日线收盘 —— 17:00 时两者都可能在，要用更新的那个。"""
+    def test_daily_close_and_change_used(self):
+        """v0.633：盘中快照整链删除，指数表只用日线收盘与涨跌幅（旧 intraday 字段不再读）。"""
         rows = fcr.index_rows(
             {
                 "a_share_indices": {
@@ -271,7 +271,7 @@ class TestExtractedUnits:
                 }
             }
         )
-        assert rows[0]["close"] == 3410.0 and rows[0]["change_pct"] == -0.7
+        assert rows[0]["close"] == 3400.0 and rows[0]["change_pct"] == -1.0
 
     def test_unavailable_index_skipped(self):
         assert (

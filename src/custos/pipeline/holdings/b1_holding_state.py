@@ -273,7 +273,7 @@ def _plan_shadow(
 def shadow_compare_line(
     code: Any, name: Any, current_priority: str, current_label: str, shadow: Any
 ) -> str:
-    """影子对比行（14:45/17:00 两份报告共用的行格式，口径单源）。
+    """影子对比行（17:00 收盘复盘用的行格式，口径单源）。
 
     无计划持仓（早于机制落地，影子期常态）如实标注；default 来源视同无计划
     （v0.310：兜底止损=live −7% 线，不带新信息）；计划判定与现行判定优先级

@@ -182,7 +182,7 @@
 - `data/stock_pool/YYYY-MM-DD_stock_pool.json`
 - `data/buy_strategy/YYYY-MM-DD_buy_plan.json`
 - `data/holdings/YYYY-MM-DD_holding_technical_summary.json`
-- 🔄 `YYYY-MM-DD_1445_review.md` 自 v0.612 起不再生成，仅保留历史产物兼容读取
+- 🔄 `YYYY-MM-DD_1445_review.md` 自 v0.612 起不再生成；v0.633 起执行对账也不再读取历史 1445 产物，盘中快照 `YYYY-MM-DD_intraday_snapshot.json` 整链删除
 - 现行日报告文件名带时点标记：盘前 `YYYY-MM-DD_0905_daily_report.md`、
   盘后 `YYYY-MM-DD_1700_final_review.md`、选股 `YYYY-MM-DD_1800_candidate_table.md`；
   盘后复盘的机器接口 JSON v0.179 起挪 `data/review/YYYY-MM-DD_final_review.json`，
