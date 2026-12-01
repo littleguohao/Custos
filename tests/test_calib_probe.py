@@ -875,6 +875,7 @@ def test_pattern_galleries_hit_and_boundary_only_v0607():
         "red_green_v2",
         "hourglass_b1",
         "label_sb",
+        "base_volume",  # v0.637
     ):
         assert cp.MODULES[m]["sample_classes"] == ["hit", "boundary"], m
 

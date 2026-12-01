@@ -223,6 +223,8 @@ MODULES: dict[str, dict[str, Any]] = {
         "eval": "base_volume",
         "chart_panes": ["vol"],
         "fields": ["base_volume.l2", "base_volume.l3"],  # v0.574 去 ⭐（owner）
+        # v0.637（owner 2026-12-01「重新出几张标记」）：同 v0.607 形态图集口径，只抽成立 + 参数边界两类
+        "sample_classes": ["hit", "boundary"],
         "params": [
             "BV_WINDOW",
             "LEADER_VOL_RATIO",
