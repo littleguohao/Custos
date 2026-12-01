@@ -23,7 +23,6 @@ def test_numeric_fields_and_revoked_list_excluded_from_calibration():
     prompt = cp.ask_html("distribution.risk_level", "hit", "watch")
     assert "none=无命中" in prompt and "high=命中①/②任一或同时 ≥2 腿" in prompt
     assert "名单为空表示没有失效的信号" in cp.FIELD_DEF["distribution_confirm.revoked"]
-    assert "10 项" in cp.FIELD_DEF["@capital_intent.level"]
 
 
 def test_simple_numeric_fields_and_their_sensitivity_params_removed():
@@ -876,7 +875,19 @@ def test_pattern_galleries_hit_and_boundary_only_v0607():
         "red_green_v2",
         "hourglass_b1",
         "label_sb",
-        "perfect_b1_fit",
-        "label_rd",
     ):
         assert cp.MODULES[m]["sample_classes"] == ["hit", "boundary"], m
+
+
+def test_numeric_scores_exit_manual_calibration_v0636():
+    """owner 2026-12-01：资金意图、RD、完美 B1 贴合退出人工校准（图集归档）；B1 点火退役，不再校准。"""
+    for m in ("capital_intent", "label_rd", "perfect_b1_fit"):
+        assert m not in cp.MODULES, m
+    assert "b1_ignition.hit" not in cp.MODULES["ignition"]["fields"]
+    for key in (
+        "@capital_intent.level",
+        "signal.rsi_deep_oversold",
+        "@pb1_level",
+        "b1_ignition.hit",
+    ):
+        assert key not in cp.FIELD_DEF, key

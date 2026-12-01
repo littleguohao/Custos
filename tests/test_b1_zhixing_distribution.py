@@ -214,9 +214,8 @@ def test_score_positive_zhixing_and_ignition_add():
         "做多",
     )
     c = s1["score_detail"]["factor_contrib"]
-    assert (
-        c.get("zhixing_bull") == 9 and c.get("b1_ignition") == 8
-    )  # v0.61：知行多头 6->9
+    # v0.61：知行多头 6->9；v0.636（owner 2026-12-01）B1 点火退役 8->0
+    assert c.get("zhixing_bull") == 9 and c.get("b1_ignition") == 0
     assert (
         c.get("ignition") == 4 and c.get("pullback_shrink") == 5
     )  # v0.61：回调缩量 3->5

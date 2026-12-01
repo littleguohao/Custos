@@ -53,7 +53,7 @@ CAP_MID = 2
 
 # 证据分值默认表 == 现值（v0.84 外置前 score_candidates 内的硬编码值）。
 DEFAULT_EVIDENCE_WEIGHTS: dict[str, int] = {
-    "ci_b1_ignition": 3,  # B1 点火
+    "ci_b1_ignition": 0,  # B1 点火：v0.636（owner 2026-12-01）退役 3→0，由技术分的 B1 健康回调组合包表达
     "ci_zhixing_ride": 2,  # 知行多头且沿短线上行
     "ci_relative_strength": 2,  # 20 日相对强度强
     "ci_leader_volume": 2,  # 龙头量能
@@ -85,7 +85,7 @@ def capital_intent_strength(
 ) -> tuple[str, int | float, dict]:
     """资金意图强度（量价证明资金在进）→ 分层第二轴。确定性加分，落盘明细。
 
-    证据（待回测权重）：b1_ignition +3、知行多头且沿短线上行 +2、20日相对强度强 +2、
+    证据（待回测权重）：b1_ignition 0（v0.636 退役）、知行多头且沿短线上行 +2、20日相对强度强 +2、
     龙头量能 +2、底部巨量 +2、量能持续=主线确认 +2、放量点火 +1、反转K +1。
     仅正向计"资金在进"证据；资金流出/派发风险（出货五方式、MACD 顶背离/三打白骨精）
     由 score_candidate 的风控 cap 层单独否决，不在此重复扣减，避免双计。
@@ -123,7 +123,7 @@ def _capital_intent_add(
 
 
 def _capital_intent_zhixing_evidence(cand: dict, w: dict) -> tuple[int | float, dict]:
-    """知行/形态证据：B1 点火 +3、知行多头骑线 +2、20日相对强度强 +2。"""
+    """知行/形态证据：B1 点火 0（v0.636 退役）、知行多头骑线 +2、20日相对强度强 +2。"""
     detail: dict[str, Any] = {}
     zx = cand.get("zhixing") or {}
     score = _capital_intent_add(

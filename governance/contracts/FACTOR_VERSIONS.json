@@ -241,8 +241,8 @@
       ]
     },
     "capital_intent": {
-      "version": 1,
-      "source_digest": "1e16c65e120c5808486a",
+      "version": 2,
+      "source_digest": "a14d43882d6c1ccf9f47",
       "history": [
         {
           "version": 1,
@@ -253,6 +253,11 @@
           "version": 1,
           "date": "2026-11-28",
           "refactor": "数值权重覆盖通用逻辑收敛到 pipeline_kit，判定语义不变"
+        },
+        {
+          "version": 2,
+          "date": "2026-12-01",
+          "change": "v0.636 B1 点火退役：ci_b1_ignition 3→0（owner 2026-12-01）"
         }
       ]
     },
@@ -366,7 +371,7 @@
     },
     "ignition": {
       "version": 3,
-      "source_digest": "33cd0a42316662a08dce",
+      "source_digest": "7b6268316a47642a5bb1",
       "history": [
         {
           "version": 1,
@@ -402,6 +407,11 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 3,
+          "date": "2026-12-01",
+          "refactor": "v0.636 说明与元数据 note 同步 B1 点火退役，判定不变"
         }
       ]
     },
@@ -919,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 2,
-      "source_digest": "280e8cc72371b59599c0",
+      "version": 3,
+      "source_digest": "30dc6e0a6cfc76c6d097",
       "history": [
         {
           "version": 1,
@@ -951,6 +961,11 @@
           "version": 2,
           "date": "2026-11-25",
           "change": "阴阳线统一判定 indicators.candle_side（假阴真阳按区间，一字板按前收）+ 区间唯一判定 price_zone（owner 2026-11-25）"
+        },
+        {
+          "version": 3,
+          "date": "2026-12-01",
+          "change": "v0.636 底部放量候选加放量起点离底部低点 ≤20%（owner 2026-12-01 v3 #28/#30）；未接 live"
         }
       ]
     },

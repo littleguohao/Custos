@@ -445,3 +445,18 @@ class TestLabelsNeverAlterSelection:
             f"直接取候选 signals 的地方应恰好 1 处（白名单透传），实际 {direct} 处——"
             "多出来的很可能是把标注读进了打分逻辑"
         )
+
+
+def test_rd_is_rsi14_below_25_v0636(monkeypatch):
+    """owner 2026-12-01：RD 是纯数值比较（RSI14 < 25），退出人工校准，由本钉测管边界——24.99 命中、25.0 不命中。"""
+    import pandas as pd
+
+    from custos.core.factors import rsi_state
+
+    assert rsi_state.DEEP_OVERSOLD == 25.0
+    n = 200
+    df = pd.DataFrame({"close": [10.0] * n})
+    for last, hit in ((24.99, True), (25.0, False)):
+        series = pd.Series([50.0 + (i % 7) for i in range(n - 1)] + [last])
+        reg = rsi_state.rsi_regime(df, rsi_series=series)
+        assert reg["available"] and reg["deep_oversold"] is hit, (last, reg)

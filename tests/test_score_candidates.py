@@ -16,7 +16,8 @@ def _mk(
 ):
     """构造候选：patterns 定技术结构，capital∈{strong,mid,weak} 定资金意图。
 
-    capital=strong: b1_ignition + 量能持续主线 → 资金意图 强(≥5)
+    capital=strong: 龙头量能 + 量能持续主线 + 个股主力净流入 → 资金意图 强(≥5)
+    （v0.636 B1 点火退役、资金意图 3→0，原 b1_ignition 夹具改用龙头量能 + 资金流）
     capital=mid:    量能持续主线 → 资金意图 中(=2)
     capital=weak:   无 → 资金意图 弱(0)
     （量能持续主线只加资金意图分、不加技术分，便于把两轴解耦。）
@@ -41,7 +42,8 @@ def _mk(
         "zhixing": {"available": True, "qsx_gt_dks": bool(qsx)},
     }
     if capital == "strong":
-        cand["b1_ignition"] = {"hit": True}  # 资金意图 +3, 技术 +8
+        cand["leader_volume"] = {"available": True, "hit": True}  # 资金意图 +2, 技术 +6
+        cand["fund_flow"] = {"available": True, "in_rank_positive": True}  # 资金意图 +2
         cand["volume_sustain"] = {
             "status": "mainline_confirmed"
         }  # 资金意图 +2, 技术 +0
@@ -243,7 +245,7 @@ def test_score_all_bucket_counts_and_sort():
 
 
 def test_capital_intent_strength_grades():
-    strong = _mk(TECH_WEAK, capital="strong")  # b1_ignition(3)+mainline(2)=5
+    strong = _mk(TECH_WEAK, capital="strong")  # leader(2)+mainline(2)+fund_flow(2)=6
     lvl, sc_, _ = sc.capital_intent_strength(strong)
     assert lvl == "强" and sc_ >= 5
     mid = _mk(TECH_WEAK, capital="mid")  # mainline(2)=2

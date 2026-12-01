@@ -160,3 +160,28 @@ class TestEffectiveWeightsPersisted:
         )
         for k, v in sc.DEFAULT_TECH_WEIGHTS.items():
             assert result["weights"][k] == v
+
+
+def test_b1_ignition_retired_zero_weight():
+    """v0.636（owner 2026-12-01）：B1 点火退役——技术分与资金意图分值归零、不出入场理由；由 B1 健康回调组合包表达。"""
+    import json
+
+    from custos.core.factors import capital_intent as ci
+    from custos.core.paths import CONTRACTS_DIR
+    from custos.pipeline.screening import score_candidates as sc
+
+    assert sc.DEFAULT_TECH_WEIGHTS["b1_ignition"] == 0
+    assert ci.DEFAULT_EVIDENCE_WEIGHTS["ci_b1_ignition"] == 0
+    reg = json.loads(
+        (CONTRACTS_DIR / "SCREEN_FORMULA_REGISTRY.json").read_text(encoding="utf-8")
+    )
+    weights = reg["scoring"]["weights"]
+    assert weights["b1_ignition"] == 0 and weights["ci_b1_ignition"] == 0
+    cand = {
+        "b1_ignition": {"hit": True},
+        "zhixing": {"available": True, "qsx_gt_dks": True},
+    }
+    reasons: list = []
+    sc._reason_wave_and_zhixing(cand, None, reasons)
+    assert reasons == ["知行多头(QSX>DKS)"]
+    assert ci.capital_intent_strength({"b1_ignition": {"hit": True}})[1] == 0

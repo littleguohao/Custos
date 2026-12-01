@@ -70,14 +70,8 @@ MODULES: dict[str, dict[str, Any]] = {
             "FIVE_DAY_SPIKE_WINDOW",
         ],
     },
-    # v0.531（owner 2026-11-16，TODO #123③）：live 保留的两项研究标注做定义校准
-    "label_rd": {
-        "defmod": "custos.core.factors.rsi_state",
-        "eval": "signal",
-        "fields": ["signal.rsi_deep_oversold"],
-        # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
-        "sample_classes": ["hit", "boundary"],
-    },
+    # v0.531（owner 2026-11-16，TODO #123③）：live 保留的研究标注 SB 做定义校准。
+    # 🔄 v0.636（owner 2026-12-01）：RD（RSI14 < 25）是纯数值比较，退出人工校准（钉测管），label_rd 模块删除、图集归档
     "label_sb": {
         "defmod": "custos.core.factors.b2_surge_factor",
         "eval": "signal",
@@ -85,13 +79,8 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
-    # v0.533（owner 2026-11-17，TODO #123④）：两个展示用评分的重新校准——按分档抽样，问「分档与图形是否相符」
-    "perfect_b1_fit": {
-        "defmod": "custos.core.factors.perfect_b1_fit",
-        "fields": ["@pb1_level"],
-        # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
-        "sample_classes": ["hit", "boundary"],
-    },
+    # v0.533（owner 2026-11-17，TODO #123④）：展示用评分按分档抽样，问「分档与图形是否相符」。
+    # 🔄 v0.636（owner 2026-12-01）：完美 B1 贴合 5 项里 4 项是纯数值，退出人工校准，perfect_b1_fit 模块删除、图集归档
     "s_shape": {
         "defmod": "custos.core.factors.s_shape",
         "fields": ["@sshape_suggest"],
@@ -238,11 +227,13 @@ MODULES: dict[str, dict[str, Any]] = {
             "BV_WINDOW",
             "LEADER_VOL_RATIO",
             "BOTTOM_VOL_RATIO",
+            "BV_MAX_ABOVE_LOW",  # v0.636 放量起点离底部低点上限
         ],
     },
     "ignition": {
         "defmod": "custos.core.factors.ignition",
-        "fields": ["ignition.hit", "pullback_shrink.hit", "b1_ignition.hit"],
+        # 🔄 v0.636（owner 2026-12-01）：B1 点火退役，b1_ignition.hit 不再校准
+        "fields": ["ignition.hit", "pullback_shrink.hit"],
     },
     "macd_technics": {
         "defmod": "custos.core.factors.macd_technics",
@@ -265,15 +256,7 @@ MODULES: dict[str, dict[str, Any]] = {
         "defmod": "custos.core.factors.wave_type",
         "fields": ["wave.wave_type"],
     },
-    "capital_intent": {
-        "defmod": "custos.core.factors.capital_intent",
-        "fields": ["@capital_intent.level"],
-        # 阈值在 import 时抄进默认权重表（live 还可被 registry scoring.weights 覆盖）——改常量须同步改表
-        "aliases": {
-            "CAP_STRONG": ("DEFAULT_EVIDENCE_WEIGHTS", "cap_strong"),
-            "CAP_MID": ("DEFAULT_EVIDENCE_WEIGHTS", "cap_mid"),
-        },
-    },
+    # 🔄 v0.636（owner 2026-12-01）：资金意图 v0.529 起不进分层、live 无读方，退出人工校准，capital_intent 模块删除、图集归档
 }
 
 DEFAULT_STEPS = (0.5, 0.75, 0.9, 1.1, 1.25, 1.5)
@@ -337,11 +320,7 @@ def _default_refs(m: Any) -> dict[str, set[str]]:
 
 
 @contextlib.contextmanager
-def patched(
-    defmod: str,
-    overrides: dict[str, Any],
-    aliases: Optional[dict[str, tuple[str, str]]] = None,
-) -> Iterator[int]:
+def patched(defmod: str, overrides: dict[str, Any]) -> Iterator[int]:
     """把 ``defmod.NAME`` 与所有 custos 模块里同对象的 ``NAME`` 绑定一并替换；退出还原。产出被改的绑定数。"""
     import importlib  # noqa: PLC0415
 
@@ -377,18 +356,9 @@ def patched(
                         fn.__kwdefaults__ = {
                             k: (val if x is orig else x) for k, x in kd.items()
                         }
-    saved_items: list[tuple[dict, str, Any]] = []
-    for name, val in overrides.items():
-        if aliases and name in aliases:
-            dname, key = aliases[name]
-            tab = getattr(src, dname)
-            saved_items.append((tab, key, tab[key]))
-            tab[key] = val
     try:
-        yield len(saved) + len(saved_defaults) + len(saved_items)
+        yield len(saved) + len(saved_defaults)
     finally:
-        for tab, key, old in reversed(saved_items):
-            tab[key] = old
         for fn, d, kd in reversed(saved_defaults):
             fn.__defaults__, fn.__kwdefaults__ = d, kd
         for m, name, orig in reversed(saved):
@@ -400,22 +370,10 @@ def patched(
 # ---------------------------------------------------------------------------
 
 
-PB1_HIGH, PB1_MID = 6.0, 3.0  # 完美 B1 贴合分（0-8）分档：≥6 高 / ≥3 中 / 其余低
-
-
 def field_value(cand: dict, path: str) -> Any:
-    if path == "@pb1_level":
-        sc = (cand.get("perfect_b1_fit") or {}).get("score")
-        if sc is None:
-            return None
-        return "高" if sc >= PB1_HIGH else ("中" if sc >= PB1_MID else "低")
     if path == "@sshape_suggest":
         ss = cand.get("s_shape") or {}
         return ss.get("suggestion") if ss.get("available") else None
-    if path.startswith("@capital_intent"):
-        from custos.core.factors import capital_intent as ci  # noqa: PLC0415
-
-        return ci.capital_intent_strength(cand)[0]
     cur: Any = cand
     for k in path.split("."):
         cur = cur.get(k) if isinstance(cur, dict) else None
@@ -575,10 +533,7 @@ def evaluate(
         with patched(defmod, overrides):
             an = {"red_green_v2": bp.detect_red_green_v2(df.reset_index(drop=True))}
         return {f: field_value(an, f) for f in fields}
-    aliases = next(
-        (v.get("aliases") for v in MODULES.values() if v["defmod"] == defmod), None
-    )
-    with patched(defmod, overrides, aliases):
+    with patched(defmod, overrides):
         cand = ec.compute_metrics(df, index_asof, code=code, df_long=df_long)
         return {f: field_value(cand, f) for f in fields}
 
@@ -1384,8 +1339,8 @@ FIELD_DEF: dict[str, str] = {
     "dist_more.windmill": "出货 ⑥ 顶部大风车：高位（≥ 近 60 根最高 93%）出现长上影（上影 ≥ 实体）或宽幅震荡（振幅 ≥7%）的天量 K（量 ≥ 前 20 日中位数 1.5 倍），次日没有反包（收盘没收复实体上沿）。图上标那根 K",
     "stairstep.hit": "出货 ③ 阶梯放量跌破趋势线：最近 5 根里有一根收盘跌破 QSX（蓝线）且量 ≥ 前 5 日均量 1.2 倍，或收盘跌破 DKS（橙线，平量也算），并且这一根往前连着 ≥3 根阴线（含这根）。图上紫线标连阴段与跌破的那根",
     "pullback_v2.hit": "回调缩量企稳 v2：近 30 根高点之后回调 ≥3%，回调段的量一路缩（后 1/3 均量 ≤ 前 1/3 的 0.75），当根不放量（阴线 < 前 5 日均量 0.9、阳线 < 1.5），当根实体 < 4%。只判回调的量和当根 K 线；「收盘守住 DKS 或前一回踩低点」是数值判断，由钉测管，不用看。图上标高点与前一低点",
-    "base_volume.l2": "底部放量 ⭐⭐（连续放量）：近 20 根内、下跌之后的阶段底部（放量前走势三态有下跌段、最后一段不是上涨），连续 3 根量都 ≥ 之前 20 根最低日量 1.7 倍，且没有巨量。当根形态不管。图上标底部低点与放量 K",
-    "base_volume.l3": "底部放量 ⭐⭐⭐（巨量）：近 20 根内、下跌之后的阶段底部（同上），出现一根量 ≥ 近 250 根均量 2 倍的巨量。当根形态不管。图上标底部低点与放量 K",
+    "base_volume.l2": "底部放量 ⭐⭐（连续放量）：近 20 根内、下跌之后的阶段底部（放量前走势三态有下跌段、最后一段不是上涨；放量起点收盘不高于前 60 根最低收盘 20%），连续 3 根量都 ≥ 之前 20 根最低日量 1.7 倍，且没有巨量。当根形态不管。图上标底部低点与放量 K",
+    "base_volume.l3": "底部放量 ⭐⭐⭐（巨量）：近 20 根内、下跌之后的阶段底部（同上，含离底部低点 ≤20%），出现一根量 ≥ 近 250 根均量 2 倍的巨量。当根形态不管。图上标底部低点与放量 K",
     "macd_v2.bottom_divergence.hit": "MACD 底背离 v2（绿柱和绿柱比）：当根在绿柱组，本组股价创新低（低于上一组绿柱时的最低收盘），本波最长绿柱比上一波短（同一组绿柱里有多个柱长波峰时按波比）。图上紫线标两波的最低价",
     "macd_v2.top_divergence.hit": "MACD 顶背离 v2（红柱和红柱比）：最近两组红柱，后一波股价创新高，最长红柱比前一波短（同组多波峰按波比）。图上紫线标两波的最高价",
     "macd_v2.three_peaks.hit": "三打白骨精 v2：最近三波红柱，股价高点逐波抬高，最长红柱逐波缩短。图上紫线标三波的最高价",
@@ -1399,9 +1354,7 @@ FIELD_DEF: dict[str, str] = {
     "weekly_j_low": "周线 KDJ 的 J 值是否处于低位",
     "patterns.bbi_above": "收盘是否站上 BBI 多空线",
     "patterns.relative_strength_strong": "近 20 日涨幅是否明显强于上证指数（相对强势）",
-    "signal.rsi_deep_oversold": "研究标注 RD（RSI 深水区）：RSI14 < 25（rsi_state.DEEP_OVERSOLD），R21 / R27 跨窗成立的唯一 RSI 标注",
     "signal.surge_then_b1": "研究标注 SB（异动后的 B1）：近 60 根内出现过底部异动（巨量点火：量 ≥ 前 20 日均量 3 倍且涨幅 ≥5%，量随价升），且当根在 B1 区间（J<13）",
-    "@pb1_level": "完美 B1 贴合分（0-8）分档：J 深度（J<0 记 2、<7 记 1.5、<13 记 1）+ 收盘贴 QSX/DKS 线（≤3% 记 2、≤6% 记 1）+ 回调缩量（回调段/上涨段均量 ≤0.5 记 2、≤0.8 记 1）+ MACD 零轴上 + DKS 上行；≥6 = 高、≥3 = 中、其余 = 低",
     "@sshape_suggest": "S_shape 沙漏评分 S**（0-100）的建议档：压缩收敛 + 枢轴邻近 / 突破 + 量能 + 口袋支点 + 上方套牢 + 均线结构 + 催化 − 放量阴线惩罚；≥70 = 可买、60-69 = 观望、<60 = 不买",
     "hourglass_b1.hit": "沙漏后的 B1（只看形态）：近 60 根内出现过「先收敛、后放量突破」——突破日前 10 根相对再前 10 根日均振幅收敛到 ≤0.75 倍、均量缩到 ≤0.8 倍，突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍；当根日 J<13。图上黄线 = 突破的枢轴价（前 20 根最高），标「沙漏突破」",
     "red_green_v2.status": "红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并，owner 2026-11-16）：近 30 根剔除爆量根（量 ≥ 窗口均量 3 倍）后，阳线总量 > 阴线总量、阳线平均实体更大、阳线根数更多 = 阳占优；三项全反 = 阴占优。阶段底部（收盘距近 120 根最高回撤 ≥30%）+ 阳占优 = red_fat（红肥绿瘦）；阶段顶部（距最高 ≤5%）+ 阴占优 = green_fat（绿肥红瘦）；其余 neutral",
@@ -1416,7 +1369,6 @@ FIELD_DEF: dict[str, str] = {
     "bottom_volume.hit": "底部巨量（CZ §14.6）：从高点回撤 ≥40%，当日量 ≥250 日均量的 2 倍，且最低价未跌破此前 20 日最低",
     "ignition.hit": "放量点火：前段缩量之后，出现放量收阳的启动 K 线",
     "pullback_shrink.hit": "回调缩量企稳：自窗口高点回撤，回调段缩量，收盘守住多空线",
-    "b1_ignition.hit": "B1 点火：B1 低位之后出现放量启动 K 线",
     "macd_technics.zone": "MACD 区间：0 = 双线在水下（DIF / DEA 不全在 0 轴上方）；1 = 水上且红柱放长（本根 ≥ 上根）；2 = 水上但红柱缩短；3 = 水上但柱体已转绿或为 0",
     "macd_technics.bottom_divergence.hit": "MACD 底背离：价格创新低而 MACD 没有创新低",
     "macd_technics.top_divergence.hit": "MACD 顶背离：价格创新高而 MACD 没有创新高",
@@ -1424,7 +1376,6 @@ FIELD_DEF: dict[str, str] = {
     "distribution.risk_level": "主力出货风险等级（B1 §七.3）：none=无命中；watch=至少 1 腿但未达 high；high=命中①/②任一或同时 ≥2 腿",
     "distribution_confirm.revoked": "出货信号失效名单：之前命中 ① / ② 出货、后来被走势否定的信号；名单为空表示没有失效的信号",
     "wave.wave_type": "拉升波三分类（B1 §四.0）：冲刺波 sprint / 拉升波 rally / 建仓波 buildup，冲突时取保守",
-    "@capital_intent.level": "资金意图 = 10 项正向量价/资金流证据按 registry 的 ci_* 权重加分：≥5 强、≥2 中、否则弱；不是单看主力净流入",
 }
 
 _CLASS_ASK = {

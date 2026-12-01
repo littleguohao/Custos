@@ -10,7 +10,7 @@
 
 - **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 248 个模块级数值参数：**P0 88 个**（live 判定模块优先，9 个模块；🔄 原含 4 个只在 calib_probe 对照的 v2 候选，v0.626 已删）、
   **P1 live 展示 96 个**（1800 证据标注，不进判定）、P2 研究 64 个。
-- **定义校准（2026-11-30 按下方参数表「定义校准」列统计）**：252 个参数里已标 15、候选 15、无需 A 类 / 退出人工校准 10、未校准 212。🔄 原「0 / 248」是 2026-11-03 起点：当时现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
+- **定义校准（2026-12-01 按下方参数表「定义校准」列统计）**：253 个参数里已标 15、候选 16、无需 A 类 / 退出人工校准 21、未校准 201。（2026-11-30 为 252 / 15 / 15 / 10 / 212）🔄 原「0 / 248」是 2026-11-03 起点：当时现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
 - **清单未覆盖**（需在逐因子校准时一并核）：①函数体内联常量（KDJ 9/3/3、BBI 周期、20 日相对强度窗口等）；
   ②打分权重与分档（`DEFAULT_TECH_WEIGHTS`、`tech_strong/mid` 60/30、资金意图 `ci_*` 与 `CAP_STRONG/MID`——属打分，R35 终局 A 已收口，
   不在 A 类范围，只在因子定义改动时同步核对）；③出场规则（`EXIT_RULES.json`，R10/R44/R47 测过效果）与 0AMV 状态机（R4），另议。
@@ -141,7 +141,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 
 - 图集：`label_rd__mining_v1`、`label_sb__mining_v1`（各 36 张，同 mining_v1 的 2000 bar J<13 池；RD 图集带 RSI14 窗格与 25 线）。
 - 池内命中率：RD 5.2%；**SB 40.6%**——J<13 池里四成的票近 60 根内有过「量 ≥ 前 20 日均量 3 倍且涨 ≥5%」，宽口径偏松，是本轮重点看的地方。
-- RD 是纯数值比较（RSI14 < 25），同日 J 一样可考虑退出人工校准，owner 看图后定。
+- RD 是纯数值比较（RSI14 < 25），同日 J 一样可考虑退出人工校准，owner 看图后定。🔄 owner 2026-12-01 定：退出人工校准，钉测 `test_rd_is_rsi14_below_25_v0636` 管边界，`label_rd__mining_v2` 未标即归档。
 
 ### 阴阳量 + 红肥绿瘦合并定义（草案，2026-11-16，待 owner 定）
 
@@ -160,7 +160,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 抽检图集 `red_green_v2__mining_v1`（36 张；J<13 池命中 3.5%，池内无绿肥红瘦——J<13 很少出现在阶段顶部）。
 ### perfect_b1_fit / s_shape 重新校准（2026-11-17，v0.533，TODO #123④）
 
-- `perfect_b1_fit__mining_v1`（36 张）：按贴合分（0-8）分档抽样——≥6 高 / ≥3 中 / 其余低；J<13 池「中 + 高」占 68.7%。问「分档与图形是否相符」。
+- `perfect_b1_fit__mining_v1`（36 张）：按贴合分（0-8）分档抽样——≥6 高 / ≥3 中 / 其余低；J<13 池「中 + 高」占 68.7%。问「分档与图形是否相符」。🔄 owner 2026-12-01：退出人工校准（5 项里 4 项是纯数值），`perfect_b1_fit__mining_v2` 未标即归档；缩量那一项随回调缩量 v2 上线一起换。
 - `s_shape`：J<13 池 2000 根里 **S** 全部 < 60（建议档全为「不买」）**，抽样只得 13 张。开发机快照挖掘 B 抽 150 票：J<13 时 S** 中位 14、p99 37，
   无一 ≥60；J≥13 时中位 27、p90 59、≥60 占 9%。S_shape 是突破 / 压缩型评分，与 B1 超跌形态天然相反——**在 B1 候选上不具备可校准的信息**，
   coder 建议从 1800 候选表撤出（检测器保留给研究），待 owner 定。
@@ -248,7 +248,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   现行判法（收盘 2 根分型摆低 + DIF 比较）与此不符。候选 v2（v0.565）：`macd_technics.check_macd_divergence_v2`（同色柱组；夹在中间 <2 根的异色柱并入；更短须 ≥10%），
   顶背离 / 三打白骨精同理用红柱组。这 7 张上 v2 与 owner 全一致（不确定那张判不成立）。新图集 `macd_technics_v2__mining_v1`（53 张，图上紫线标比较的两组）。未接 live。
   `labels8.csv`（owner 11 张底背离）：对 6 / 错 4 / 不确定 1；错的理由都是「同组内有多个波峰，应在波之间比」。v2 改（v0.566）：同色柱组内按柱长波峰（左右各 2 根）再切成「波」，比较最近两个波；
-  更短门槛 10% → 0（10% 会漏掉同组内略短的背离）。两份共 16 张（有对错）一致 15/16，剩 #1（owner 比 11-09 与 10-31，检测器判成立）待核。新图集 `macd_technics_v2__mining_v2`。
+  更短门槛 10% → 0（10% 会漏掉同组内略短的背离）。两份共 16 张（有对错）一致 15/16，剩 #1（owner 比 11-09 与 10-31，检测器判成立）待核。🔄 owner 2026-12-01：#1 是看错了，按对计，两份 16 张一致 16/16。新图集 `macd_technics_v2__mining_v2`。
   复验 `labels9.csv`（owner 2026-11-23，36/36，新样本）：**对 35 / 错 0 / 不确定 1**——底背离 12/12、顶背离 12/12、三打白骨精 11/12（#34 不确定：owner 认为更早的两波已是顶背离，最近两波股价走低故检测器判否）。
   ⇒ 背离 v2 定义校准通过；**v0.567 替换 live**（owner 2026-11-23）：check_macd_technics 的底背离 / 顶背离 / 三打白骨精改由 v2 产出，分值与否决不变，v1 结果留 `*_v1`；macd_technics v2（bump）。
 - **v0.568 review 边界修复**：原左右 2 根窗会吞掉靠近大峰的矮峰，峰距 ≤2 且峰间已有更低谷底时补回候选；只合并连续同值平台峰。补底 / 顶背离、三打白骨精受控正例及近距双峰 / 平台钉测；原 35/35 未覆盖此边界。macd_technics v3（bump）。
@@ -256,7 +256,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 - **底部放量合并（owner 2026-11-24）**：`ignition__mining_v1` labels10.csv 的点火 36 张作废——图集问的是「出现放量收阳的启动 K」，没说检测器在近 10 根里找、也没标放量 K，owner 按当根判（错 13 张都是点火 K 在 3~9 根前）。
   owner 定义：放量点火 / 龙头量能 / 底部巨量说的都是「底部放量」，评价放量之后回调的量能状态，与当根无关；N 取 10~15 根；底部 = N 型结构的阶段低点；按程度用 1~3 星。
   候选（v0.570）：`volume_detectors.check_base_volume`，近 15 根内、从阶段低点（前 20 根最低收盘）起 5 根内的放量：⭐ 单根放量阳线 / ⭐⭐ 连续 3 根 ≥ 地量 1.7 倍 / ⭐⭐⭐ 单根 ≥ 250 根均量 2 倍，取最高档。挖掘 B 样本点：⭐ 2.7%、⭐⭐ 17.4%、⭐⭐⭐ 9.2%。
-  未接 live（live 仍是三项叠加 +4 / +6 / +10）。图集 `base_volume__mining_v1`；旧图集隐藏点火与 B1 点火（依赖点火，合并后重定），只留回调缩量。
+  未接 live（live 仍是三项叠加 +4 / +6 / +10）。图集 `base_volume__mining_v1`；旧图集隐藏点火与 B1 点火（依赖点火，合并后重定），只留回调缩量。🔄 owner 2026-12-01：B1 点火不再重定，退役（v0.636）。
 - **乖离过大（owner 2026-11-24）**：原名「过度伸展」是 agent 对字段 `overextended` 的直译，原文（qn/01_general.md §二）是「乖离过大 = 失去支撑力量，追高易站岗」。原判法 |DIF| 近 120 根分位 ≥90% 且柱体与 DIF 同号，绿柱也命中；`macd_technics__mining_v1` 的 24 张里 23 张绿柱、0 张水上红柱，不对题，已隐藏。
   owner 定义：MACD 双线还在上涨，但红柱开始滞涨或下降，且双线已经超过红柱范围。v0.571 落地：DIF、DEA 都比昨天高 ∧ 0 < 当根红柱 ≤ 昨天 ∧ DEA > 当根红柱；纯数值判定，退出人工校准（钉测）。删 MACD_OVEREXT_PCTL / WIN。挖掘 B 样本点命中 2.9%。live 仍只作风险标记「MACD 乖离过大」。
 - **出货 ①②（owner 2026-11-24，`distribution__mining_v1` labels11.csv 15 张）**：对 7 / 错 8；错的都是 owner 指出更早的顶部 / 次高点放量阴线应判 high，原 ①② 只看近 5 根、要求大阴（≥ 涨跌停 ×0.5 / 0.8）+ 加速 ≥25% / 前日缩量，一根都没认出。
@@ -298,6 +298,17 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   落地（v0.561）：`b1_structure.check_one_wave_v4`（120 根内 ≤10 根、途中收盘回撤 <10%、最高价较起点最低价 ≥50%），live 提醒改用 v4（风险列「一波流（提醒）」，不否决不计分）；
   owner 一波流标注 96 张（有 19）：v4 检出 12/19、准确 12/29（v3 7/19、7/16）。走势三态 v4 进 detect，候选表证据列显示「走势：X」（只展示）。b1_structure v3（bump）。
 - 全部图集取值改正面中文（字段专属对照）：非一波流字段显示「健康拉升 / 疑似一波流或出货 / 判断不了」，MACD 区间与出货失效名单措辞同步改，不再出现双重否定。
+- **owner 答复五项（2026-12-01，v0.636）**：
+  - 底部放量 ⭐⭐⭐ v3 #28 / #29 / #30（owner 判错、备注空）：owner 确认「放量时已离开底部太远」（#28 放量 K 收盘比阶段低点高 23%、#30 高 52%）和「放量后跌破阶段低点」（#29）两种。
+    已标 79 张（v2 31 + v3 48，v2 #21 / #23 / #24 按 owner 改判）逐条重算：现行一致 48。放量起点收盘离底部低点（前 60 根最低收盘）上限 15% / 20% / 25% ⇒ 50 / 50 / 47；
+    「放量后跌破底部低点即不认」容差 0 / 3% / 5% ⇒ 47 / 47 / 46——owner 判成立的 7 张（v2 #19 #20 #37 #38 #41 #42、v3 #5）放量后都跌破过，规则与它们冲突。
+    v0.636 只加 `BV_MAX_ABOVE_LOW=0.20`：48 → 50（#28 #29 #30 变对，v3 #1 002482 放量 K 离低点 +27.5% 变错）；破低不作否决。门槛按这 79 张定，须新图集复验。未接 live。
+  - 横盘中的放量（v3 #2 / #3 / #4、v2 #44）：「横盘且离 250 日高点回撤 ≥20% 也算底部」⇒ 50 张，但与 owner 2026-11-24 改判的 v2 #21 / #23 / #24（横盘 / 上涨转横盘不成立）方向相反，暂不加，保持现行，待 owner 定横盘放量算不算底部。
+  - MACD 底背离 v2 #1 300092：owner 确认看错，按对计，16/16（见上方 MACD 背离段）。
+  - B1 点火：owner「就是底部放量，可以合并」，选退役——技术分 +8、资金意图 +3 归零，不再出入场理由「知行B1点火确认」；`b1_ignition_hit` 与落盘字段留给研究（R24 三窗 add-one margin 均为负）。由 B1 健康回调组合包（J 低 ∧ 回调缩量 ∧ QSX>DKS，+9）表达。
+  - 资金意图、RD、完美 B1 贴合：退出人工校准，`calib_probe` 删三个模块，图集 `capital_intent__mining_v1`、`label_rd__mining_v2`、`perfect_b1_fit__mining_v2` 未标即移入 `_archive_retired/`。
+  - R52（TODO #129）：owner 定等全部校准完再跑。
+
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
 注册表外、但直接驱动 live 持仓状态机（`b1_holding_state`）的检测器，`pipeline/market_timing/technical_monitor.py`，18 个参数
@@ -380,8 +391,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `b1_structure` | `OW4_MAX_PULLBACK` | 0.1 | 连续：拉升途中收盘较途中最高收盘回撤 <10%，否则视为断开 | candidate | 已标 · live 提示（v0.561） |
 | `b1_structure` | `PLATFORM_BARS` | 120 | 走势三态：近 120 根（图上显示的范围）内的全部 MACD 平台点（v0.604 取代 N_LOOKBACK=90） | candidate | 已标（走势 `trend_shape__mining_v4` owner 2026-11-27「问题不大」；🔄 持仓 N v0.619 停用） |
 | `b1_structure` | `SW_MIN_PART_POINTS` | 4 | 走势按最高 H / 最低 L 切两段时每段至少 4 个平台点（两组 H / L） | candidate | 已标（`trend_shape__mining_v4`，owner 2026-11-27「问题不大」） |
-| `capital_intent` | `CAP_STRONG` | 5 | - | candidate | 未校准 |
-| `capital_intent` | `CAP_MID` | 2 | - | candidate | 未校准 |
+| `capital_intent` | `CAP_STRONG` | 5 | - | candidate | 退出人工校准（owner 2026-12-01） |
+| `capital_intent` | `CAP_MID` | 2 | - | candidate | 退出人工校准（owner 2026-12-01） |
 | `distribution` | `DIST_RECENT` | 5 | 待回测：出货形态观察最近N根 | active；R2 | 未校准 |
 | `distribution` | `DIST_HUGE_VOL_WIN` | 20 | 待回测：天量对比窗口（日） | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_MIN_BARS` | 3 | 待回测：阶梯放量阴线最少连续根数 | active；R2 | 未校准 |
@@ -401,7 +412,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST_DOUBLE_TOP_WIN` | 60 | 待回测：双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗） | active；R2 | 未校准 |
 | `distribution` | `DIST2_SEG_TAIL` | 2 | 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49） | active；R2 | 候选（owner 2026-11-25） |
 | `entry_patterns` | `RS_STRONG_PP` | 3.0 | 个股20日涨幅 − 上证20日涨幅 >= +3pp；纯数值比较 | candidate | 无需 A 类（owner 2026-11-14） |
-| `ignition` | `ZX_CROSS_RECENT` | 10 | 待回测：知行金叉"近N日"窗口 | candidate | 未校准 |
+| `ignition` | `ZX_CROSS_RECENT` | 10 | 待回测：知行金叉"近N日"窗口 | candidate | 退出人工校准（v0.636 B1 点火退役，只留给研究） |
 | `ignition` | `IGNITION_WINDOW` | 10 | 待回测：放量点火扫描窗口（日） | candidate | 未校准 |
 | `ignition` | `IGNITION_VOL_RATIO` | 1.5 | 待回测：点火量比（当日量/前5日均量） | candidate | 未校准 |
 | `ignition` | `IGNITION_MIN_GAIN` | 3.0 | 待回测：点火单日涨幅%下限 | candidate | 未校准 |
@@ -427,7 +438,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `volume_detectors` | `BOTTOM_NO_NEW_LOW_DAYS` | 20 | 待回测参数：不再创新低观察窗口 | candidate | 未校准 |
 | `volume_detectors` | `CZ_MIN_BARS` | 250 | CZ 三低/底部巨量最少K线数（不足→available=false） | candidate | 未校准 |
 | `volume_detectors` | `BV_WINDOW` | 20 | 近 20 根内（owner 2026-11-24 由 15 放宽：#51 301398 的底部巨量在 16~18 根前）；评价量能状态，与当根形态无关 | candidate | 候选（owner 2026-11-24） |
-| `volume_detectors` | `BV_BASE_LOW_WIN` | 60 | 底部低点（图上标注用）= 放量起点前 60 根最低收盘 | candidate | 候选（owner 2026-11-24） |
+| `volume_detectors` | `BV_BASE_LOW_WIN` | 60 | 底部低点 = 放量起点前 60 根（含起点）最低收盘；图上标注与「离低点」上限共用 | candidate | 候选（owner 2026-11-24） |
+| `volume_detectors` | `BV_MAX_ABOVE_LOW` | 0.2 | 放量起点收盘 ≤ 底部低点 ×1.2（owner 2026-12-01：放量时已离开底部不算；79 张 48 → 50） | candidate | 候选（owner 2026-12-01） |
 | `wave_type` | `WAVE_LOOKBACK` | 60 | 拉升波分析窗口（日） | active；R2 | 未校准 |
 | `wave_type` | `WAVE_MIN_BARS` | 40 | 拉升波分类最少K线数 | active；R2 | 未校准 |
 | `wave_type` | `WAVE_SPRINT_WINDOW` | 20 | 待回测参数：冲刺波涨停统计窗口（日） | active；R2 | 未校准 |
@@ -487,13 +499,13 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `bottom_patterns` | `WBOT_PLATFORM_WIN` | 60 | 待回测：双底只看近 60 根内的 MACD 平台底（v0.594 起替代 WBOT_WINDOW×2 的 40 根分型窗；平台点比分型稀，放宽） | untested；R2 | 未校准 |
 | `fundamentals` | `DIXI_NET_PROFIT_YOY` | 100.0 | 待回测：业绩预增代理阈值（净利同比%） | untested | 未校准 |
 | `fundamentals` | `REPORT_MAX_AGE_DAYS` | 270 | - | untested | 未校准 |
-| `perfect_b1_fit` | `FIT_J_DEEP` | 0.0 | J<0 → 2 分 | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_J_MID` | 7.0 | J<7 → 1.5 分；J<13 → 1 分 | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_NEAR_LINE_PCT` | 3.0 | 收盘距 QSX 或 DKS ≤3% → 2 分（回踩贴线） | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_NEAR_LINE_MAX_PCT` | 6.0 | ≤6% → 1 分 | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_SHRINK_DEEP` | 0.5 | 回调段/上涨段均量 ≤0.5 → 2 分 | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_SHRINK_MID` | 0.8 | ≤0.8 → 1 分 | candidate；R2 | 未校准 |
-| `perfect_b1_fit` | `FIT_DKS_SLOPE_DAYS` | 5 | DKS 上行判断窗口（DKS[t] > DKS[t-N]） | candidate；R2 | 未校准 |
+| `perfect_b1_fit` | `FIT_J_DEEP` | 0.0 | J<0 → 2 分 | candidate；R2 | 退出人工校准（owner 2026-12-01） |
+| `perfect_b1_fit` | `FIT_J_MID` | 7.0 | J<7 → 1.5 分；J<13 → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01） |
+| `perfect_b1_fit` | `FIT_NEAR_LINE_PCT` | 3.0 | 收盘距 QSX 或 DKS ≤3% → 2 分（回踩贴线） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
+| `perfect_b1_fit` | `FIT_NEAR_LINE_MAX_PCT` | 6.0 | ≤6% → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01） |
+| `perfect_b1_fit` | `FIT_SHRINK_DEEP` | 0.5 | 回调段/上涨段均量 ≤0.5 → 2 分 | candidate；R2 | 退出人工校准（owner 2026-12-01），随回调缩量 v2 换 |
+| `perfect_b1_fit` | `FIT_SHRINK_MID` | 0.8 | ≤0.8 → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01），随回调缩量 v2 换 |
+| `perfect_b1_fit` | `FIT_DKS_SLOPE_DAYS` | 5 | DKS 上行判断窗口（DKS[t] > DKS[t-N]） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
 | `platform_pullback` | `PLATFORM_LOOKBACK` | 60 | 平台回看窗 | needs_work；R2 | 未校准 |
 | `platform_pullback` | `BREAKOUT_WITHIN` | 40 | 突破须发生在近 40 日内 | needs_work；R2 | 未校准 |
 | `platform_pullback` | `PULLBACK_WITHIN` | 15 | 回踩发生在近 15 日内 | needs_work；R2 | 未校准 |
@@ -511,7 +523,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `rsi_state` | `BULL_RANGE_CONFIRM` | 70.0 | 牛市确认：区间内曾突破此值 | candidate；R8,R20,R21 | 未校准 |
 | `rsi_state` | `BEAR_RANGE_HIGH` | 60.0 | 熊市区间上沿：反弹高点 ≤ 此值 | candidate；R8,R20,R21 | 未校准 |
 | `rsi_state` | `BEAR_RANGE_LOW` | 30.0 | 熊市区间：低点曾 < 此值 | candidate；R8,R20,R21 | 未校准 |
-| `rsi_state` | `DEEP_OVERSOLD` | 25.0 | 深水区 | candidate；R8,R20,R21 | 未校准 |
+| `rsi_state` | `DEEP_OVERSOLD` | 25.0 | 深水区 | candidate；R8,R20,R21 | 退出人工校准（owner 2026-12-01），钉测管 |
 | `rsi_state` | `REGIME_LOOKBACK` | 60 | 区间行为的观察窗 | candidate；R8,R20,R21 | 未校准 |
 | `rsi_state` | `REGIME_EXCLUDE_RECENT` | 12 | - | candidate；R8,R20,R21 | 未校准 |
 | `rsi_state` | `DIV_LOOKBACK` | 30 | 背离观察窗 | candidate；R8,R20,R21 | 未校准 |

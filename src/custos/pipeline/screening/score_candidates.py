@@ -145,7 +145,9 @@ DEFAULT_TECH_WEIGHTS: dict[str, Any] = {
     # 点火/缩量企稳/复合确认 + B1 健康回调组合包
     "ignition": 4,
     "pullback_shrink": 5,  # v0.61：3→5
-    "b1_ignition": 8,
+    # v0.636（owner 2026-12-01）：B1 点火退役 8→0，由 B1 健康回调组合包表达；放量那条已并入底部放量。
+    # R24 三窗 add-one margin 均为负（−7.7 / −15.6 / −3.4）。检测器与落盘字段留给研究
+    "b1_ignition": 0,
     "b1_healthy_pullback_pack": 9,  # v0.64 组合奖
     # 趋势（周日共振 / ADX）
     "weekly_j_low": 5,
@@ -445,11 +447,10 @@ def _zhixing_score(cand: dict, w: dict) -> tuple[int, dict]:
 
 
 def _ignition_score(cand: dict, w: dict) -> tuple[int, dict]:
-    """点火/缩量企稳/复合确认 + B1 健康回调组合包。
+    """点火/缩量企稳 + B1 健康回调组合包。
 
-    注意：b1_ignition 是复合信号（含 ignition/pullback_shrink 条件），此处
-    子项与复合项有意叠加计分，待回测校准（与 reversal_k 的"复合取代子项"
-    口径不同，属已知不一致，回测后统一）。
+    🔄 v0.636（owner 2026-12-01）：B1 点火复合腿权重归零（退役，由组合包表达）；腿保留只为权重覆盖与研究
+    消融的键稳定，命中时 contrib 记 0。
     """
     contrib: dict[str, Any] = {}
     score = 0
@@ -773,15 +774,13 @@ def _reason_b1cz_signals(cand: dict, entry_reason: list) -> None:
 
 
 def _reason_wave_and_zhixing(cand: dict, wave_type, entry_reason: list) -> None:
-    """波浪类型 + 知行 B1 点火/多头（互斥二选一）。"""
+    """波浪类型 + 知行多头。🔄 v0.636 B1 点火退役，不再出「知行B1点火确认」。"""
     if wave_type and wave_type != "unknown":
         # 未登记的 wave_type 不得 KeyError 打挂整只票的打分：.get 兜底并留原值（审计）
         entry_reason.append(f"波浪:{WAVE_TYPE_LABELS.get(wave_type, wave_type)}")
-    if (cand.get("b1_ignition") or {}).get("hit"):
-        entry_reason.append("知行B1点火确认")
-    elif (cand.get("zhixing") or {}).get("available") and (
-        cand.get("zhixing") or {}
-    ).get("qsx_gt_dks"):
+    if (cand.get("zhixing") or {}).get("available") and (cand.get("zhixing") or {}).get(
+        "qsx_gt_dks"
+    ):
         entry_reason.append("知行多头(QSX>DKS)")
 
 

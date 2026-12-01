@@ -135,7 +135,7 @@ owner 拍板：无在链消费方）。
     `financials.enabled=false` 默认关，只证据层落盘、不驱动分层。
 - **因子 lift 验证**（`backtest_factors.py --factor-field <名>`）：把任意数值字段(如 `c_liquidity`)按分位
   分组看前向胜率/收益，验证是否有 lift。**流动性可历史回测**；**资金流无历史存档(只有每日快照)，只能前向验证**。
-- 🔄 资金意图（v0.529 起不进分层，只落盘；候选表资金意图列已删）= `capital_intent_strength`（B1点火 +3；知行多头且沿短线上行、20日相对强度强、
+- 🔄 资金意图（v0.529 起不进分层，只落盘；候选表资金意图列已删）= `capital_intent_strength`（B1点火 0，v0.636 退役；知行多头且沿短线上行、20日相对强度强、
   龙头量能、底部巨量、量能持续=主线确认、回调缩量、个股主力净流入在榜且为正各 +2；放量点火、反转K各 +1；
   ≥5 强 / ≥2 中 / 否则弱）。仅正向计"资金在进"，派发/顶背离由风控 cap 否决；实际权重以 registry 的 ci_* 为准。
 
@@ -255,10 +255,10 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 来源：优质 B1 图集 + 主力出货五方式图集，落地为确定性因子（阈值待回测、实际值随候选落盘）。知行趋势线严格对齐通达信 ZSDKX。
 
 - **知行指标**（`technical_monitor.zhixing_state`）：`QSX=EMA(EMA(C,10),10)`（白线/快）、`DKS=(MA14+MA28+MA57+MA114)/4`（黄线/慢）；多头 `QSX>DKS`，金叉=上穿当日；需 ≥114 根，否则 available=false。
-- **正向因子**（`enrich`，进 `technical_score` 加分）：知行多头 `qsx_gt_dks`(+6)、放量点火 `ignition`(+4)、回调缩量企稳 `pullback_shrink`(+3)、复合 `b1_ignition`(+8，=（J<13 或 反转K）+ 缩量企稳 +（近N日金叉 或 点火））、沿短线上行 `ride_above_fast`。
+- **正向因子**（`enrich`，进 `technical_score` 加分）：知行多头 `qsx_gt_dks`(+6)、放量点火 `ignition`(+4)、回调缩量企稳 `pullback_shrink`(+3)、复合 `b1_ignition`（=（J<13 或 反转K）+ 缩量企稳 +（近N日金叉 或 点火）；🔄 v0.636 owner 2026-12-01 退役，8→0，由 B1 健康回调组合包表达，只留给研究）、沿短线上行 `ride_above_fast`。
 - **负向因子**（`enrich.detect_distribution`，出货五方式）：① 顶部天量大阴、② 次高点巨量长阴、③ 阶梯放量跌破 QSX（白线用 QSX）、④ 双头双巨阴、⑤ 顶部绿肥红瘦；命中 ①/② 或 ≥2 项 → `risk_level=high`，否则 `watch`。
 - **打分接入**：`score_candidates` 新增 `distribution_cap`（registry `scoring.cap_rules`，默认开）——high→封 D；watch 只标记、不封顶（v0.530，技术分 −10 照旧）；关闭则仅记 `distribution_detected_cap_disabled`、不降档。
-- **落盘**：候选带 `zhixing/ignition/pullback_shrink/ride_above_fast/b1_ignition/distribution`，`entry_reason` 追加"知行B1点火确认/知行多头/出货信号:*"。
+- **落盘**：候选带 `zhixing/ignition/pullback_shrink/ride_above_fast/b1_ignition/distribution`，`entry_reason` 追加"知行多头/出货信号:*"（🔄 v0.636 起不再出「知行B1点火确认」）。
 
 ### 边界声明
 

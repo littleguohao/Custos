@@ -41,3 +41,40 @@ def test_base_volume_levels_from_stage_low_v0570(monkeypatch):
     v3[n - 10] = 5000  # 巨量
     r = vd.check_base_volume(df(v3))
     assert r["level"] == 3 and r["stars"] == "⭐⭐⭐" and r["stage_low_i"] == n - 13
+
+
+def test_base_volume_too_far_above_low_v0636(monkeypatch):
+    """owner 2026-12-01（v3 #28 / #30）：放量时已离开底部太远不算底部放量——起点收盘 > 前 60 根最低收盘 × 1.2 ⇒ 不认。"""
+    import numpy as np
+    import pandas as pd
+
+    from custos.core.factors import b1_structure as bs
+    from custos.core.factors import volume_detectors as vd
+
+    monkeypatch.setattr(
+        bs,
+        "check_swing_state",
+        lambda df: {"available": True, "state": "震荡下跌", "now": "震荡下跌"},
+    )
+    n = 200
+
+    def frame(rise: float, start_huge: int) -> pd.DataFrame:
+        close = np.r_[np.linspace(20, 10, n - 15), np.linspace(10, 10 * (1 + rise), 15)]
+        vol = np.full(n, 1000.0)
+        vol[start_huge] = 5000
+        return pd.DataFrame(
+            {
+                "open": close * 0.99,
+                "high": close * 1.01,
+                "low": close * 0.98,
+                "close": close,
+                "volume": vol,
+            }
+        )
+
+    # 底部低点在 n-15（收盘 10）；巨量在最后一根
+    near = vd.check_base_volume(frame(0.15, n - 1))  # 离低点 +15% ⇒ 认
+    far = vd.check_base_volume(frame(0.30, n - 1))  # 离低点 +30% ⇒ 不认
+    assert near["level"] == 3
+    assert far["level"] == 0
+    assert vd.BV_MAX_ABOVE_LOW == 0.20
