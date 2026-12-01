@@ -420,3 +420,19 @@ def test_cls_priority_columns_and_metadata():
     assert items[0]["source_url"] == "https://www.cls.cn/detail/1"
     assert items[0]["analysis_focus"]
     assert "recommend" in items[0] and "stocks" in items[0]
+
+
+def test_cls_rate_limited_single_source_v0634():
+    """限流识别只有一份：采集端（异常）与报告端（日志里的错误文本）同一函数、同一结论。"""
+    from custos.datasource.news import cls_priority as cp
+
+    assert cp.cls_rate_limited is kd.cls_rate_limited
+    for text, want in (
+        ('KimiWorkDataError: {"code": 26, "msg": "x"}', True),
+        ("code=26 访问过快", True),
+        ("访问频率限制", True),
+        ("code=260", False),
+        ("timeout", False),
+        (None, False),
+    ):
+        assert kd.cls_rate_limited(text) is want, text

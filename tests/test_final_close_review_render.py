@@ -158,6 +158,21 @@ class TestRenderNews:
         fcr.render_news(lines, {"date": "2026-11-30", "sections": {}})
         assert any("财联社访问频率限制" in line for line in lines)
 
+    def test_cls_collection_issue_uses_report_day_when_digest_missing_v0634(
+        self, monkeypatch
+    ):
+        """新闻摘要缺失时兜底 news 没有 date：提示必须按报告日取，不得因此漏掉。"""
+        seen = []
+        monkeypatch.setattr(
+            fcr,
+            "cls_collection_issue",
+            lambda day: seen.append(day) or "财联社采集失败，当前窗口栏目不完整",
+        )
+        lines = []
+        fcr.render_news(lines, {"status": "degraded", "sections": {}}, day="2026-11-30")
+        assert seen == ["2026-11-30"]
+        assert any("财联社采集失败" in line for line in lines)
+
     def test_industry_news_shown_without_holding_match(self):
         """广东算力规划没有持仓命中，也必须按行业影响进入正文。"""
         lines = []

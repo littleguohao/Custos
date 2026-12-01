@@ -126,6 +126,8 @@
 | 数据文件路径 | `paths.positions_file` / `amv_ledger_file` / `calendar_cache_file`、`CALENDAR_FILE` | 持仓快照、0AMV 台账、交易日历的文件名只在 paths 定义；参数是装文件的目录，测试改道与周 / 月报 base 注入照传（v0.627） |
 | 0AMV 台账 confirmed 读取 | `amv_context.ledger_confirmed` | 非 superseded、同日取 recorded_at 最晚；研究 `_amv_ledger_records` 委托它（v0.627） |
 | 0AMV 当日分区 / 粘滞转移 | `amv_state.daily_zone` / `sticky_state` | 当日 >4% 做多、<-2.3% 空头、其余中性；粘滞转移只在做多 / 空头区切换。live 状态机、台账重放、周 / 月报、研究重放共用（v0.628） |
+| 财联社限流识别 | `kimiwork_data.cls_rate_limited` | code=26 / 「访问频率限制」；采集退避与报告缺数提示共用（v0.634） |
+| RSS 采集日志路径 | `paths.rss_collection_log_file` | rss_collector 写、0905 / 1700 读财联社采集状态（v0.634） |
 | 投资账本数值校验 | `tzzb_trades.finite_number` | 账本字段必须是有限数（可选正数），否则报错（v0.621） |
 | OHLCV 数组 | `factors/_util.ohlcv_arrays` | 收 / 高 / 低 / 量四列 numpy 数组（v0.624） |
 | 表格 NaN ⇒ null | `paths.json_nan_to_none` | 只给表格来源的记录用（v0.625） |

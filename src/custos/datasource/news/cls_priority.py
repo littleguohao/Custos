@@ -8,7 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from custos.core.paths import LOGS, read_json_or
+from custos.core.paths import LOGS, read_json_or, rss_collection_log_file
+from custos.datasource.kimiwork_data import cls_rate_limited
 
 #: 顺序即判定优先级：连板股分析须先于泛“涨停分析”，避雷针独立于其他栏目。
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -105,7 +106,9 @@ def cls_collection_issue(day: str, logs_root: Path | None = None) -> str:
     if not day:
         return ""
     root = Path(logs_root) if logs_root is not None else LOGS
-    log = read_json_or(root / "rss" / f"{day}_collection_log.json", {})
+    log = read_json_or(
+        rss_collection_log_file(day, root / "rss"), {}
+    )  # v0.634 路径单一定义
     sources = log.get("sources") if isinstance(log, dict) else None
     row = next(
         (
@@ -117,7 +120,6 @@ def cls_collection_issue(day: str, logs_root: Path | None = None) -> str:
     )
     if row is None or row.get("status") == "ok":
         return ""
-    error = str(row.get("error") or "")
-    limited = "访问频率限制" in error or re.search(r"code\s*=\s*26\b", error)
-    reason = "访问频率限制" if limited else "采集失败"
+    # v0.634：限流识别与采集端同一实现（kimiwork_data.cls_rate_limited）
+    reason = "访问频率限制" if cls_rate_limited(row.get("error")) else "采集失败"
     return f"财联社{reason}，当前窗口栏目不完整"

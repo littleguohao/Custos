@@ -335,9 +335,10 @@ CLS_RATE_LIMIT_RETRIES = 2  # 每次采集全页共享的重试预算，避免�
 CLS_RATE_LIMIT_BACKOFF_SECONDS = 20.0
 
 
-def _cls_rate_limited(exc: KimiWorkDataError) -> bool:
-    """网关把上游限流包装成业务错误；只认 code=26 / 明确限流文案。"""
-    text = str(exc)
+def cls_rate_limited(error: Any) -> bool:
+    """财联社限流识别（**全项目唯一判定**，v0.634）：网关把上游限流包装成业务错误，只认 code=26 / 明确限流文案。
+    ``error`` 可以是异常，也可以是采集日志里记下的错误文本（cls_priority 读日志时用）。"""
+    text = str(error or "")
     return bool(re.search(r"(?:code\s*=\s*26\b|\"code\"\s*:\s*26\b)", text)) or (
         "访问频率限制" in text
     )
@@ -372,7 +373,7 @@ def cls_telegraphs(
                 raw = call_api("cls", "cls_telegraphs", params)
                 break
             except KimiWorkDataError as exc:
-                if not _cls_rate_limited(exc) or retries_left <= 0:
+                if not cls_rate_limited(exc) or retries_left <= 0:
                     raise
                 used = CLS_RATE_LIMIT_RETRIES - retries_left + 1
                 retries_left -= 1

@@ -78,6 +78,9 @@ REGISTRY = {
     ),
     # v0.628
     "0AMV 当日分区": ("pipeline/market_timing/amv_state.py", "daily_zone"),
+    # v0.634
+    "财联社限流识别": ("datasource/kimiwork_data.py", "cls_rate_limited"),
+    "RSS 采集日志路径": ("core/paths.py", "rss_collection_log_file"),
     "0AMV 粘滞状态转移": ("pipeline/market_timing/amv_state.py", "sticky_state"),
     "北京时间当前时刻": ("core/paths.py", "cn_now"),
     "stage 输出末行": ("core/pipeline_kit.py", "last_line"),

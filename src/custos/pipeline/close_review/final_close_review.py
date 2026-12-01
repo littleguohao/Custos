@@ -118,7 +118,7 @@ def sector_for(code, sectors):
     return {}
 
 
-def render_news(lines, news, evidence=None):
+def render_news(lines, news, evidence=None, day: str = ""):
     """§2：只按新闻热度与重点行业影响筛选，不提供持仓关键词匹配入口。"""
     lines += [
         "",
@@ -135,7 +135,8 @@ def render_news(lines, news, evidence=None):
 
     priority = presented_cls_priority(news)
     priority_titles = {row.get("title") for row in priority}
-    collection_issue = cls_collection_issue(str(news.get("date") or ""))
+    # v0.634：按报告日取采集状态——新闻摘要缺失时兜底 news 没有 date，原写法会漏掉提示
+    collection_issue = cls_collection_issue(day or str(news.get("date") or ""))
     if collection_issue or priority:
         lines += [
             "### 财联社重点栏目（文章链接）",
@@ -1111,7 +1112,7 @@ def main():
     render_habit_check(
         lines, revalued, execution, plans=plan_positions, regime=regime, tmap=tmap
     )
-    render_news(lines, news, evidence=rss_evidence)
+    render_news(lines, news, evidence=rss_evidence, day=day)
 
     render_market(lines, checks, chief, indices, market=market)
 

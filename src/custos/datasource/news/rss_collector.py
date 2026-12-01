@@ -18,6 +18,7 @@ from custos.core.contracts import require  # noqa: E402
 from custos.core.net_retry import retry_call  # noqa: E402
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import rss_collection_log_file  # noqa: E402  v0.634
 
 REG = RSS_SOURCE_REGISTRY_FILE
 DATA = NEWS_DIR / "rss"
@@ -692,7 +693,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     write_json(out, unique)
     LOG.mkdir(parents=True, exist_ok=True)
-    lp = LOG / f"{a.date}_collection_log.json"
+    lp = rss_collection_log_file(a.date, LOG)  # v0.634 路径单一定义
     write_json(
         lp,
         {

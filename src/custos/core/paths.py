@@ -224,6 +224,14 @@ def calendar_cache_file(market_dir: Optional[Path] = None) -> Path:
     )
 
 
+def rss_collection_log_file(day: str, rss_log_dir: Optional[Path] = None) -> Path:
+    """RSS 采集日志 ``{day}_collection_log.json``（rss_collector 写；0905 / 1700 读财联社采集状态，v0.634）。"""
+    return (
+        Path(rss_log_dir if rss_log_dir is not None else LOGS / "rss")
+        / f"{day}_collection_log.json"
+    )
+
+
 POSITIONS_FILE = positions_file()
 AMV_LEDGER_FILE = amv_ledger_file()
 CALENDAR_CACHE_FILE = calendar_cache_file()

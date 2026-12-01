@@ -34,6 +34,7 @@
 | 135 | 生产报告经子进程调研究工具，绕开「生产不 import 研究」：周 / 月报 `trade_cf_section` 调 `trade_counterfactual`，`holdout_tracking` 调 `pick_practice report` 与 `plan_shadow_review` | P2 | owner | owner 定：把用到的计算迁到 close_review / core/trades；或在 AGENTS 登记为例外并写明理由 | 2026-11-30 架构 review |
 | 136 | 持仓量价判定放在择时包：`technical_monitor`（L3 market_timing）的放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 驱动持仓信号，版本靠 `EXTRA_TRACKED` 单独登记，holdings 为此惰性导入 market_timing | P3 | coder | 校准主线之后：判定迁到 core/factors（新旧输出逐位对比），technical_monitor 只留读数与拼装，去掉 EXTRA_TRACKED | 2026-11-30 架构 review |
 | 137 | 收盘复盘手拼数据路径 29 处（周报 16、holdout_tracking 7、trade_cf_section 3、月报 3，写法 `base / "data" / ...`），快照改道不跟随；v0.627 只收了持仓 / 0AMV 台账 / 日历三个文件名 | P3 | coder | 校准主线之后：paths 提供按 base 取路径的函数（同 positions_file 写法），四个文件改调，钉测禁 close_review 拼 data / artifacts | 2026-11-30 架构 review |
+| 138 | 港股持仓在 1700 复盘显示不全：收盘 / 盈亏 / 仓位全「缺失」，B1 列误显「P3 条件持有」，指数代理误标深证成指，总仓位每天「待确认（行情不完整）」；无 market=HK 标记的行会被当深市 A 股取错价（02158→002158 汉钟精机） | P2 | owner | owner 定方案：识别回落 HK_LEDGER_CODES；港股行标「港股，A 股源不覆盖」、B1 不适用；市值取 16:50 账户快照；生产机核实账户快照代码 02158 与本地 002158 能否对上 | 2026-12-01 owner 提问 |
 
 ## 已闭环索引
 
