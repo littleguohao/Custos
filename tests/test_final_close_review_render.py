@@ -148,6 +148,16 @@ class TestRenderNews:
         fcr.render_news(lines, {"sections": {}})
         assert any("`unavailable`" in x and "时效和来源质量门" in x for x in lines)
 
+    def test_cls_collection_failure_is_explicit(self, monkeypatch):
+        monkeypatch.setattr(
+            fcr,
+            "cls_collection_issue",
+            lambda _day: "财联社访问频率限制，当前窗口栏目不完整",
+        )
+        lines = []
+        fcr.render_news(lines, {"date": "2026-11-30", "sections": {}})
+        assert any("财联社访问频率限制" in line for line in lines)
+
     def test_industry_news_shown_without_holding_match(self):
         """广东算力规划没有持仓命中，也必须按行业影响进入正文。"""
         lines = []

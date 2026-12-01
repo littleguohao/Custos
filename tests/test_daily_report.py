@@ -143,6 +143,13 @@ class TestClsPrioritySection:
         lines = dr._section_cls_priority([], available=False)
         assert any("重点栏目材料缺失" in line for line in lines)
 
+    def test_failed_cls_collection_is_not_described_as_empty(self):
+        lines = dr._section_cls_priority(
+            [], available=True, collection_issue="财联社采集失败，当前窗口栏目不完整"
+        )
+        text = "\n".join(lines)
+        assert "财联社采集失败" in text and "无新增" not in text
+
 
 class TestNonTradingDayReport:
     """--non-trading-day：数据口径回退最近已确认交易日；隔夜情报/海外行情仍按

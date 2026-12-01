@@ -15,7 +15,7 @@ from typing import Any
 from custos.datasource.news.premarket_intel_schema import (
     validate_premarket_intelligence,
 )
-from custos.datasource.news.cls_priority import render_cls_article
+from custos.datasource.news.cls_priority import cls_collection_issue, render_cls_article
 
 from custos.core.paths import DATA, PLANS, REVIEW_DIR, REVIEWS, cn_now, daily_report_dir
 from custos.core.paths import read_json as load
@@ -251,8 +251,10 @@ def _section_market_outlook(outlook: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _section_cls_priority(articles: list[dict[str, Any]], available: bool) -> list[str]:
-    """§2.4 财联社重点栏目：只展示盘前新增文章的标题链接。"""
+def _section_cls_priority(
+    articles: list[dict[str, Any]], available: bool, collection_issue: str = ""
+) -> list[str]:
+    """§2.4 财联社重点栏目：只展示盘前新增文章的标题链接；采集失败不得写成无新增。"""
     lines = [
         "",
         "### 2.4 财联社重点栏目（文章链接）",
@@ -260,13 +262,16 @@ def _section_cls_priority(articles: list[dict[str, Any]], available: bool) -> li
         "> 窗口为前一交易日 17:00～当日 08:50，并排除前次 1700 已收录文章；点击标题查看原文，不影响交易权限。",
         "",
     ]
+    if collection_issue:
+        lines.append(f"- ⚠️ {collection_issue}。")
     if not available:
         lines.append("- 重点栏目材料缺失：当日 `premarket_rss_topic_clusters` 未生成。")
         return lines
     if not articles:
-        lines.append(
-            "- 盘前窗口内无新增财联社重点栏目（已排除上一交易日 1700 收录文章）。"
-        )
+        if not collection_issue:
+            lines.append(
+                "- 盘前窗口内无新增财联社重点栏目（已排除上一交易日 1700 收录文章）。"
+            )
         return lines
 
     def cell(value) -> str:
@@ -343,6 +348,7 @@ def _section_overnight_news(
     market_outlook: dict[str, Any] | None = None,
     cls_priority_articles: list[dict[str, Any]] | None = None,
     cls_priority_available: bool = False,
+    cls_collection_issue_text: str = "",
 ) -> list[str]:
     """§2 市场消息分组排序，持仓消息仍由独立持仓事件源渲染。"""
     lines = [
@@ -386,7 +392,11 @@ def _section_overnight_news(
     if market_outlook is not None:
         lines += _section_market_outlook(market_outlook)
     if cls_priority_articles is not None:
-        lines += _section_cls_priority(cls_priority_articles, cls_priority_available)
+        lines += _section_cls_priority(
+            cls_priority_articles,
+            cls_priority_available,
+            collection_issue=cls_collection_issue_text,
+        )
     return lines
 
 
@@ -535,6 +545,7 @@ def main():
         inp["market_outlook"],
         inp["cls_priority_articles"],
         inp["cls_priority_available"],
+        cls_collection_issue_text=cls_collection_issue(day),
     )
     lines += _section_overseas(inp["market"].get("overseas_market", {}))
     # v0.611：原「持仓与预案确认」整节从 0905 下线，交易日/休市日均不渲染；

@@ -6,6 +6,9 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
+
+from custos.core.paths import LOGS, read_json_or
 
 #: 顺序即判定优先级：连板股分析须先于泛“涨停分析”，避雷针独立于其他栏目。
 RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -95,3 +98,26 @@ def render_cls_article(row: dict) -> str:
     if row.get("source_url"):
         return f"[{title}]({row['source_url']})"
     return title
+
+
+def cls_collection_issue(day: str, logs_root: Path | None = None) -> str:
+    """读取当日采集日志，给报告一句不含内部堆栈的财联社缺数提示（v0.631）。"""
+    if not day:
+        return ""
+    root = Path(logs_root) if logs_root is not None else LOGS
+    log = read_json_or(root / "rss" / f"{day}_collection_log.json", {})
+    sources = log.get("sources") if isinstance(log, dict) else None
+    row = next(
+        (
+            item
+            for item in sources or []
+            if isinstance(item, dict) and item.get("source_id") == "cls_telegraphs"
+        ),
+        None,
+    )
+    if row is None or row.get("status") == "ok":
+        return ""
+    error = str(row.get("error") or "")
+    limited = "访问频率限制" in error or re.search(r"code\s*=\s*26\b", error)
+    reason = "访问频率限制" if limited else "采集失败"
+    return f"财联社{reason}，当前窗口栏目不完整"

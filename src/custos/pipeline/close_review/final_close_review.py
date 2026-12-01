@@ -36,6 +36,7 @@ from custos.core.code_utils import finite  # noqa: E402
 from custos.core.code_utils import fnum as optional_finite  # noqa: E402
 from custos.core.fmt import pct_text  # noqa: E402
 from custos.datasource.news.cls_priority import (  # noqa: E402
+    cls_collection_issue,
     presented_cls_priority,
     render_cls_article,
 )
@@ -134,20 +135,26 @@ def render_news(lines, news, evidence=None):
 
     priority = presented_cls_priority(news)
     priority_titles = {row.get("title") for row in priority}
-    if priority:
+    collection_issue = cls_collection_issue(str(news.get("date") or ""))
+    if collection_issue or priority:
         lines += [
             "### 财联社重点栏目（文章链接）",
             "",
             "> 仅展示当日 08:50～17:00、当日 0905 未收录的文章；点击标题查看原文，不影响交易权限。",
             "",
-            "| 栏目 | 时间 | 文章链接 |",
-            "|---|---|---|",
         ]
-        for row in priority:
-            lines.append(
-                f"| {cell(row.get('cls_priority'))} | {cell(row.get('published_at'))} "
-                f"| {render_cls_article(row)} |"
-            )
+        if collection_issue:
+            lines.append(f"- ⚠️ {collection_issue}。")
+        if priority:
+            lines += [
+                "| 栏目 | 时间 | 文章链接 |",
+                "|---|---|---|",
+            ]
+            for row in priority:
+                lines.append(
+                    f"| {cell(row.get('cls_priority'))} | {cell(row.get('published_at'))} "
+                    f"| {render_cls_article(row)} |"
+                )
         lines.append("")
 
     rows = [

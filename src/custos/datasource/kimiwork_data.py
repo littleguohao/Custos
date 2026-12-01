@@ -16,6 +16,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 from typing import Any, cast
 
@@ -329,6 +331,18 @@ def _cls_telegraph_page(raw: dict[str, Any]) -> tuple[list[dict[str, Any]], int]
     raise KimiWorkDataError("财联社响应缺少正常快讯列表")
 
 
+CLS_RATE_LIMIT_RETRIES = 2  # 每次采集全页共享的重试预算，避免限流时紧密循环
+CLS_RATE_LIMIT_BACKOFF_SECONDS = 20.0
+
+
+def _cls_rate_limited(exc: KimiWorkDataError) -> bool:
+    """网关把上游限流包装成业务错误；只认 code=26 / 明确限流文案。"""
+    text = str(exc)
+    return bool(re.search(r"(?:code\s*=\s*26\b|\"code\"\s*:\s*26\b)", text)) or (
+        "访问频率限制" in text
+    )
+
+
 def cls_telegraphs(
     *,
     limit: int = 100,
@@ -336,8 +350,13 @@ def cls_telegraphs(
     end: int | None = None,
     max_pages: int = 1,
 ) -> list[dict[str, Any]]:
-    """财联社快讯；可选时间窗分页，页数不足时显式报错而不静默漏文。"""
+    """财联社快讯；可选时间窗分页，页数不足时显式报错而不静默漏文。
+
+    v0.631：code=26 限流按 20s / 40s 退避，重试预算由本次采集的全页共享；
+    非限流错误立即抛出，超过预算保留原异常，不把缺数写成空窗口。
+    """
     entries: list[dict[str, Any]] = []
+    retries_left = CLS_RATE_LIMIT_RETRIES
     for page in range(1, max(1, max_pages) + 1):
         params: dict[str, Any] = {
             "classification": 0,
@@ -348,7 +367,22 @@ def cls_telegraphs(
             params["start"] = int(start)
         if end is not None:
             params["end"] = int(end)
-        raw = call_api("cls", "cls_telegraphs", params)
+        while True:
+            try:
+                raw = call_api("cls", "cls_telegraphs", params)
+                break
+            except KimiWorkDataError as exc:
+                if not _cls_rate_limited(exc) or retries_left <= 0:
+                    raise
+                used = CLS_RATE_LIMIT_RETRIES - retries_left + 1
+                retries_left -= 1
+                delay = CLS_RATE_LIMIT_BACKOFF_SECONDS * used
+                print(
+                    f"[WARN] 财联社第 {page} 页限流，{delay:g} 秒后重试"
+                    f"（本次采集第 {used}/{CLS_RATE_LIMIT_RETRIES} 次）",
+                    file=sys.stderr,
+                )
+                time.sleep(delay)
         page_entries, total_pages = _cls_telegraph_page(raw)
         entries.extend(page_entries)
         if page >= total_pages:

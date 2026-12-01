@@ -86,6 +86,77 @@ def test_cls_adapter_paginates_window_and_rejects_truncation(monkeypatch):
         kd.cls_telegraphs(limit=1, start=100, end=200, max_pages=1)
 
 
+def test_cls_adapter_retries_rate_limit_with_bounded_backoff(monkeypatch):
+    calls = []
+    sleeps = []
+
+    def fake_call(data_source, api_name, params, **kwargs):
+        calls.append(params["pageIndex"])
+        if len(calls) == 1:
+            raise kd.KimiWorkDataError("cls.cls_telegraphs: code=26, 访问频率限制")
+        payload = {
+            "code": 0,
+            "result": [{"id": 1, "status": 1, "content": "正常"}],
+            "splitInfo": {"totalPage": 1},
+        }
+        return {
+            "is_success": True,
+            "result": {"user": [{"type": "text", "text": json.dumps(payload)}]},
+        }
+
+    monkeypatch.setattr(kd, "call_api", fake_call)
+    monkeypatch.setattr(kd.time, "sleep", sleeps.append)
+    assert [x["id"] for x in kd.cls_telegraphs(limit=1)] == [1]
+    assert calls == [1, 1]
+    assert sleeps == [20.0]
+
+
+def test_cls_adapter_rate_limit_has_two_retry_budget(monkeypatch):
+    calls = []
+    sleeps = []
+
+    def always_limited(*args, **kwargs):
+        calls.append(1)
+        raise kd.KimiWorkDataError("cls.cls_telegraphs: code=26, 访问频率限制")
+
+    monkeypatch.setattr(kd, "call_api", always_limited)
+    monkeypatch.setattr(kd.time, "sleep", sleeps.append)
+    with pytest.raises(kd.KimiWorkDataError, match="code=26"):
+        kd.cls_telegraphs(limit=1)
+    assert len(calls) == 3
+    assert sleeps == [20.0, 40.0]
+
+
+def test_cls_collection_issue_reads_failed_source_log(tmp_path):
+    from custos.datasource.news import cls_priority as cp
+
+    rss = tmp_path / "rss"
+    rss.mkdir()
+    path = rss / "2026-12-01_collection_log.json"
+    path.write_text(
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "source_id": "cls_telegraphs",
+                        "status": "failed",
+                        "error": "code=26, 访问频率限制",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert cp.cls_collection_issue("2026-12-01", tmp_path) == (
+        "财联社访问频率限制，当前窗口栏目不完整"
+    )
+    path.write_text(
+        json.dumps({"sources": [{"source_id": "cls_telegraphs", "status": "ok"}]}),
+        encoding="utf-8",
+    )
+    assert cp.cls_collection_issue("2026-12-01", tmp_path) == ""
+
+
 def test_yahoo_quote_adapter_reads_structured_row(monkeypatch):
     monkeypatch.setattr(
         kd,
