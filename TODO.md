@@ -34,7 +34,7 @@
 | 135 | 生产报告经子进程调研究工具，绕开「生产不 import 研究」：周 / 月报 `trade_cf_section` 调 `trade_counterfactual`，`holdout_tracking` 调 `pick_practice report` 与 `plan_shadow_review` | P2 | owner | owner 定：把用到的计算迁到 close_review / core/trades；或在 AGENTS 登记为例外并写明理由 | 2026-11-30 架构 review |
 | 136 | 持仓量价判定放在择时包：`technical_monitor`（L3 market_timing）的放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 驱动持仓信号，版本靠 `EXTRA_TRACKED` 单独登记，holdings 为此惰性导入 market_timing | P3 | coder | 校准主线之后：判定迁到 core/factors（新旧输出逐位对比），technical_monitor 只留读数与拼装，去掉 EXTRA_TRACKED | 2026-11-30 架构 review |
 | 137 | 收盘复盘手拼数据路径 29 处（周报 16、holdout_tracking 7、trade_cf_section 3、月报 3，写法 `base / "data" / ...`），快照改道不跟随；v0.627 只收了持仓 / 0AMV 台账 / 日历三个文件名 | P3 | coder | 校准主线之后：paths 提供按 base 取路径的函数（同 positions_file 写法），四个文件改调，钉测禁 close_review 拼 data / artifacts | 2026-11-30 架构 review |
-| 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选择挖掘（owner 2026-12-02：对应由市场选出、原不相关的标的会突然变成对应，且消息常滞后）。每个美股 AI 事件看 A 股个股 / 板块在消息前后一段窗口的表现，含消息前已开始的异动：记异动起点（放量、突破、涨停）相对消息日早几天，落台账，积累后挖掘领先 / 滞后与新出现的对应 | P2 | owner | ① owner 定窗口（如消息前 20 根、后 5 根）与展示方式 ② coder 核数据：本地日线、板块日榜、财联社盘面电报点名个股、历史新闻存档能回溯多久 ③ 台账 schema 进 contracts；作证据须立研究单元预注册 | owner 2026-12-02 |
+| 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选择挖掘（owner 2026-12-02：对应由市场选出、原不相关的标的会突然变成对应，且消息常滞后）。每个美股 AI 事件看 A 股个股 / 板块在消息前后一段窗口的表现，含消息前已开始的异动：记异动起点（放量、突破、涨停）相对消息日早几天，落台账，积累后挖掘领先 / 滞后与新出现的对应 | P2 | owner | ① 窗口：消息前 20 根（owner 2026-12-02 定），消息后暂按 5 根；展示方式待 owner 定 ② coder 核数据：本地日线、板块日榜、财联社盘面电报点名个股、历史新闻存档能回溯多久 ③ 台账 schema 进 contracts；作证据须立研究单元预注册 | owner 2026-12-02 |
 
 ## 已闭环索引
 
