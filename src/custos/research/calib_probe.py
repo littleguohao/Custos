@@ -1346,7 +1346,7 @@ FIELD_DEF: dict[str, str] = {
     "pullback_v2.hit": "回调缩量企稳 v2：近 30 根高点之后回调 ≥3%，回调段的量一路缩（后 1/3 均量 ≤ 前 1/3 的 0.75），当根不放量（阴线 < 前 5 日均量 0.9、阳线 < 1.5），当根实体 < 4%。只判回调的量和当根 K 线；「收盘守住 DKS 或前一回踩低点」是数值判断，由钉测管，不用看。图上标高点与前一低点",
     "base_volume.l2": "底部放量 ⭐⭐（连续放量）：近 20 根内连续 3 根量都 ≥ 之前 20 根最低日量 1.7 倍、且 3 根均量 ≥ 前 20 日均量 1.5 倍，取其中均量最大的一段，且没有成立的巨量。"
     "算不算看整体形态：要下跌之后企稳——放量后收盘没跌破底部低点（前 120 根最低收盘），放量起点在近 250 根收盘区间下半部；放量前走势在跌（震荡下跌 / X 转下跌）或横盘时，只认离平台底 L 比离平台顶 H 近的放量；"
-    "横盘须是下跌后的横盘；上涨 ⇒ 不算。图上标出放量前 60 根以来的平台点 H / L；放量起点收盘不高于底部低点 20%。当根形态不管。图上标底部低点与放量段（括号里是算数的理由）",
+    "横盘须是下跌后的横盘；上涨 ⇒ 不算；放量起点收盘不高于底部低点 20%。当根形态不管。图上标底部低点，并逐根标出识别到的放量 K（第一根括号里是算数的理由）",
     "base_volume.l3": "底部放量 ⭐⭐⭐（巨量）：近 20 根内量 ≥ 近 250 根均量 2 倍、且 ≥ 前 60 日均量 2 倍的巨量，取量最大的那根；位置判定同 ⭐⭐（放量后不破底部低点；在跌都算、横盘只认 L 附近、上涨不算、离底部低点 ≤20%）。"
     "当根形态不管。图上标底部低点与放量 K",
     "macd_v2.bottom_divergence.hit": "MACD 底背离 v2（绿柱和绿柱比）：当根在绿柱组，本组股价创新低（低于上一组绿柱时的最低收盘），本波最长绿柱比上一波短（同一组绿柱里有多个柱长波峰时按波比）。图上紫线标两波的最低价",
@@ -2636,36 +2636,20 @@ def pullback_v2_marks(df: Any) -> list[dict[str, Any]]:
 
 
 def base_volume_marks(df: Any) -> list[dict[str, Any]]:
-    """底部放量：底部低点一条线 + 放量段一条线（标星级与理由）+ 放量起点前 60 根以来的 MACD 平台点 H / L（v0.644，
-    owner「为什么高点低点还是识别不了」：把检测器看到的 H / L 画出来）。"""
-    from custos.core.factors import b1_structure as bsm  # noqa: PLC0415
+    """底部放量：底部低点一条线 + 逐根标出识别到的放量 K（⭐⭐ 3 根、⭐⭐⭐ 1 根，第一根写星级与理由）。
+
+    🔄 v0.645（owner 2026-12-02「不用标记 LH，你标记一下哪根是你识别到的底部放量」）：去掉 v0.644 的 H / L 点；
+    v0.644 前放量只画一条横线（在放量段最高价处），看不出是哪几根。"""
     from custos.core.factors import volume_detectors as vdm  # noqa: PLC0415
 
     d0 = df.reset_index(drop=True)
     r = vdm.check_base_volume(d0)
-    ds = [str(x)[:10] for x in d0["date"]]
-    out: list[dict[str, Any]] = []
-    anchor = r["start"] if r.get("hit") else len(d0) - 1
-    for x in bsm.macd_platform_segments(d0):
-        if x["idx"] >= anchor - vdm.BV_PLATFORM_WIN:
-            out.append(
-                {
-                    "kind": x["kind"],
-                    "price": x["price"],
-                    "date": x["date"],
-                    "start": x["start"],
-                    "end": x["end"],
-                    "label": f"{x['kind']} {x['price']:.2f}"
-                    + ("…" if x["ongoing"] else ""),
-                    "point": True,
-                    "ongoing": x["ongoing"],
-                }
-            )
     if not r.get("hit"):
-        return out
+        return []
+    ds = [str(x)[:10] for x in d0["date"]]
     hi = d0["high"].astype(float).to_numpy()
     p, st, en = r["stage_low_i"], r["start"], r["end"]
-    return out + [
+    out: list[dict[str, Any]] = [
         {
             "kind": "M",
             "price": round(r["stage_low"], 2),
@@ -2674,17 +2658,24 @@ def base_volume_marks(df: Any) -> list[dict[str, Any]]:
             "end": ds[en],
             "label": "底部低点",
             "ongoing": False,
-        },
-        {
-            "kind": "M",
-            "price": round(float(hi[st : en + 1].max()), 2),
-            "date": ds[en],
-            "start": ds[st],
-            "end": ds[en],
-            "label": f"放量{r['stars']}（{r.get('location') or ''}）",
-            "ongoing": False,
-        },
+        }
     ]
+    total = en - st + 1
+    for k in range(st, en + 1):
+        head = f"放量{r['stars']}（{r.get('location') or ''}）" if k == st else "放量"
+        out.append(
+            {
+                "kind": "M",
+                "price": round(float(hi[k]), 2),
+                "date": ds[k],
+                "start": ds[k],
+                "end": ds[k],
+                "label": head + (f" {k - st + 1}/{total}" if total > 1 else ""),
+                "point": True,
+                "ongoing": False,
+            }
+        )
+    return out
 
 
 def kc_assets() -> Optional[str]:

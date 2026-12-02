@@ -892,3 +892,45 @@ def test_numeric_scores_exit_manual_calibration_v0636():
         "b1_ignition.hit",
     ):
         assert key not in cp.FIELD_DEF, key
+
+
+def test_base_volume_marks_each_volume_bar_v0645(monkeypatch):
+    """owner 2026-12-02「不用标记 LH，你标记一下哪根是你识别到的底部放量」：逐根标放量 K，不画 H / L。"""
+    import pandas as pd
+
+    from custos.core.factors import volume_detectors as vdm
+
+    df = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=10).strftime("%Y-%m-%d"),
+            "open": [10.0] * 10,
+            "high": [10.5 + i * 0.1 for i in range(10)],
+            "low": [9.5] * 10,
+            "close": [10.0] * 10,
+            "volume": [1000.0] * 10,
+        }
+    )
+    monkeypatch.setattr(
+        vdm,
+        "check_base_volume",
+        lambda d: {
+            "hit": True,
+            "level": 2,
+            "stars": "⭐⭐",
+            "start": 5,
+            "end": 7,
+            "stage_low_i": 2,
+            "stage_low": 9.8,
+            "location": "下跌后企稳·L 附近",
+        },
+    )
+    marks = cp.base_volume_marks(df)
+    labels = [m["label"] for m in marks]
+    assert labels == [
+        "底部低点",
+        "放量⭐⭐（下跌后企稳·L 附近） 1/3",
+        "放量 2/3",
+        "放量 3/3",
+    ]
+    assert [m["date"] for m in marks[1:]] == ["2024-01-06", "2024-01-07", "2024-01-08"]
+    assert all(m["kind"] not in ("H", "L") for m in marks)
