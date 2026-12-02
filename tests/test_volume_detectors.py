@@ -15,6 +15,12 @@ def test_base_volume_levels_from_stage_low_v0570(monkeypatch):
         "check_swing_state",
         lambda df: {"available": True, "state": "震荡下跌", "now": "震荡下跌"},
     )
+    # v0.644 起只认 L 附近的放量：夹具里在放量处放一个平台底 L
+    monkeypatch.setattr(
+        bs,
+        "macd_platform_segments",
+        lambda d: [{"kind": "L", "idx": len(d) - 10, "price": 10.0}],
+    )
     n = 200
     close = np.r_[
         np.linspace(20, 10, n - 12),
@@ -55,6 +61,12 @@ def test_base_volume_too_far_above_low_v0636(monkeypatch):
         bs,
         "check_swing_state",
         lambda df: {"available": True, "state": "震荡下跌", "now": "震荡下跌"},
+    )
+    # v0.644 起只认 L 附近的放量：夹具里在放量处放一个平台底 L
+    monkeypatch.setattr(
+        bs,
+        "macd_platform_segments",
+        lambda d: [{"kind": "L", "idx": len(d) - 10, "price": 10.0}],
     )
     n = 200
 
@@ -119,9 +131,14 @@ def test_base_volume_location_by_trend_v0637(monkeypatch):
             ],
         )
 
-    setup("震荡下跌", l_idx=n - 15, h_idx=n - 5)  # 在跌：放量在 H 上也算
+    # 🔄 v0.644（owner「只过滤出在 L 点附近放量」）：在跌时 H 上的放量也不算，L 附近才算
+    setup("震荡下跌", l_idx=n - 15, h_idx=n - 5)
+    assert vd.check_base_volume(df)["level"] == 0
+    setup("震荡下跌", l_idx=n - 5, h_idx=n - 15)
     r = vd.check_base_volume(df)
-    assert r["level"] == 2 and r["start"] == n - 6 and r["location"] == "下跌后企稳"
+    assert (
+        r["level"] == 2 and r["start"] == n - 6 and r["location"] == "下跌后企稳·L 附近"
+    )
     setup(
         "下跌转横盘", l_idx=n - 15, h_idx=n - 5
     )  # 横盘：最显著那段在 H 上 ⇒ 不算（不回落到较弱的一段）
@@ -182,7 +199,7 @@ def test_base_volume_requires_low_held_and_prior_decline_v0639(monkeypatch):
     monkeypatch.setattr(
         bs, "check_swing_state", lambda d: {"available": True, "state": "震荡下跌"}
     )
-    assert vd.check_base_volume(frame(held))["location"] == "下跌后企稳"
+    assert vd.check_base_volume(frame(held))["location"] == "下跌后企稳·L 附近"
     assert vd.check_base_volume(frame(broke))["level"] == 0
     monkeypatch.setattr(
         bs, "check_swing_state", lambda d: {"available": True, "state": "横盘震荡"}
@@ -206,7 +223,11 @@ def test_base_volume_needs_clear_volume_and_low_position_v0643(monkeypatch):
     monkeypatch.setattr(
         bs, "check_swing_state", lambda d: {"available": True, "state": "震荡下跌"}
     )
-    monkeypatch.setattr(bs, "macd_platform_segments", lambda d: [])
+    monkeypatch.setattr(
+        bs,
+        "macd_platform_segments",
+        lambda d: [{"kind": "L", "idx": len(d) - 7, "price": 10.0}],
+    )
     n = 300
 
     def frame(close: np.ndarray, vol: np.ndarray) -> pd.DataFrame:

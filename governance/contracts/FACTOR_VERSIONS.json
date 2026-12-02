@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 6,
-      "source_digest": "ea88f1bb11058f8185e7",
+      "version": 7,
+      "source_digest": "9014b675d51bd9394f49",
       "history": [
         {
           "version": 1,
@@ -981,6 +981,11 @@
           "version": 6,
           "date": "2026-12-02",
           "change": "v0.643 底部放量候选：放量须对近期量明显放大、底部低点回看 120、须在年度区间下半部（owner 2026-12-02 mining_v6）；未接 live"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-02",
+          "change": "v0.644 底部放量候选：无论走势只认平台底 L 附近的放量（owner 2026-12-02「严格一点」）；未接 live"
         }
       ]
     },

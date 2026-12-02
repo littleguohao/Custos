@@ -236,33 +236,9 @@ BV_SIDE_MIN_DROP = 0.20
 BV_STARS = ("", "⭐", "⭐⭐", "⭐⭐⭐")
 
 
-def _bv_location(df, start: int, end: int, low_i: int) -> Optional[str]:
-    """放量段所处的位置（owner 2026-12-01「要看整体形态」）。返回放量算数的理由，不算 ⇒ None。
-
-    调用方已确认放量后没有跌破底部低点（企稳，见 check_base_volume）。
-
-    - 放量起点前的走势三态最后一段是**下跌**（震荡下跌 / X 转下跌）⇒ ``"下跌后企稳"``：股价已从高点回落，
-      底部 N 型结构里的放量不论在 L 还是 H 附近都算；
-    - 最后一段是**横盘**（横盘震荡 / X 转横盘）⇒ 看放量段离哪个平台点近：离平台底 L 比离平台顶 H 近（按根数，
-      取放量起点前 BV_BASE_LOW_WIN 根以来的 MACD 平台点）⇒ ``"横盘·L 附近"``；在 H 附近 ⇒ 不算（「相对高位放量」）；
-    - 最后一段是上涨 ⇒ 不算；
-    - 走势里没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥ BV_SIDE_MIN_DROP（v0.639：「下跌后」的横盘）。
-    🔄 v0.637 前用 ``price_zone == "bottom"``（有下跌段且最后一段不是上涨）：横盘里 H 附近的放量也算，纯横盘震荡一律不算。"""
-    from custos.core.factors.b1_structure import (  # noqa: PLC0415
-        check_swing_state,
-        macd_platform_segments,
-    )
-
-    state = check_swing_state(df.iloc[:start]).get("state") or ""
-    if state.endswith("下跌"):
-        return "下跌后企稳"
-    if not (state.endswith("横盘") or state == "横盘震荡"):
-        return None
-    if "下跌" not in state:
-        close = df["close"].astype(float).to_numpy()
-        top = float(close[max(0, start - CZ_MIN_BARS) : start + 1].max())
-        if close[low_i] > top * (1 - BV_SIDE_MIN_DROP):
-            return None  # 没有下跌在先的横盘
+def _bv_near_l(df, start: int, end: int) -> bool:
+    """放量段离平台底 L 比离平台顶 H 近（按根数；放量段内含该点记 0）。只看放量起点前 BV_PLATFORM_WIN 根以来的 MACD 平台点。"""
+    from custos.core.factors.b1_structure import macd_platform_segments  # noqa: PLC0415
 
     def gap(i: int) -> int:
         return 0 if start <= i <= end else min(abs(i - start), abs(i - end))
@@ -270,9 +246,36 @@ def _bv_location(df, start: int, end: int, low_i: int) -> Optional[str]:
     pts = [g for g in macd_platform_segments(df) if g["idx"] >= start - BV_PLATFORM_WIN]
     d_l = min((gap(g["idx"]) for g in pts if g["kind"] == "L"), default=None)
     d_h = min((gap(g["idx"]) for g in pts if g["kind"] == "H"), default=None)
-    if d_l is not None and (d_h is None or d_l < d_h):
-        return "横盘·L 附近"
-    return None
+    return d_l is not None and (d_h is None or d_l < d_h)
+
+
+def _bv_location(df, start: int, end: int, low_i: int) -> Optional[str]:
+    """放量段所处的位置（owner 2026-12-01「要看整体形态」）。返回放量算数的理由，不算 ⇒ None。
+
+    调用方已确认放量后没有跌破底部低点（企稳，见 check_base_volume）。
+
+    - 放量前走势三态最后一段是上涨 ⇒ 不算；
+    - 最后一段是下跌（震荡下跌 / X 转下跌）或横盘（横盘震荡 / X 转横盘）⇒ 放量段须离平台底 L 比离平台顶 H 近
+      （:func:`_bv_near_l`），理由分别记 ``"下跌后企稳·L 附近"`` / ``"横盘·L 附近"``；
+    - 走势里没有下跌段的横盘，底部低点须比前 250 根最高收盘低 ≥ BV_SIDE_MIN_DROP（v0.639：「下跌后」的横盘）。
+    🔄 v0.644（owner 2026-12-02 mining_v7 #1「为什么高点低点还是识别不了」→「严格一点，只过滤出在 L 点附近放量」）：
+    下跌后企稳也要 L 附近；v0.638~v0.643 下跌时不论 L / H，反弹高点 H 上的放量也算。
+    🔄 v0.637 前用 ``price_zone == "bottom"``（有下跌段且最后一段不是上涨）：横盘里 H 附近的放量也算，纯横盘震荡一律不算。"""
+    from custos.core.factors.b1_structure import check_swing_state  # noqa: PLC0415
+
+    state = check_swing_state(df.iloc[:start]).get("state") or ""
+    if state.endswith("下跌"):
+        where = "下跌后企稳·L 附近"
+    elif state.endswith("横盘") or state == "横盘震荡":
+        where = "横盘·L 附近"
+        if "下跌" not in state:
+            close = df["close"].astype(float).to_numpy()
+            top = float(close[max(0, start - CZ_MIN_BARS) : start + 1].max())
+            if close[low_i] > top * (1 - BV_SIDE_MIN_DROP):
+                return None  # 没有下跌在先的横盘
+    else:
+        return None
+    return where if _bv_near_l(df, start, end) else None
 
 
 def check_base_volume(df) -> dict[str, Any]:
@@ -284,6 +287,8 @@ def check_base_volume(df) -> dict[str, Any]:
 
     v0.639（owner 2026-12-01「没有企稳还在创新低的不行，因为你不知道底部区间在哪」）：放量后收盘跌破底部低点
     （放量起点前 60 根最低收盘）⇒ 不算。🔄 v0.636 / v0.638 不作否决（当时已标样本里 owner 判对的有 14 张放量后跌破过）。
+
+    v0.644（owner 2026-12-02）：只认平台底 L 附近的放量（见 :func:`_bv_location`），已标 110 张一致 76 → 69。
 
     v0.643（owner 2026-12-02 mining_v6「还是有很多问题」）：放量须相对近期量明显放大（⭐⭐ 段均量 ≥ 前 20 日均量 1.5 倍、
     ⭐⭐⭐ 还须 ≥ 前 60 日均量 2 倍）；底部低点回看 60 → 120 根；放量起点须在近 250 根收盘区间下半部。已标 110 张一致 66 → 76，
