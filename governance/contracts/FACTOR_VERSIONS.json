@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 8,
-      "source_digest": "c22683952a67f17d3826",
+      "version": 9,
+      "source_digest": "451753b3cf079c326382",
       "history": [
         {
           "version": 1,
@@ -991,6 +991,11 @@
           "version": 8,
           "date": "2026-12-02",
           "change": "v0.646 底部放量候选：⭐⭐ 放量须紧贴平台底 L（相隔 ≤1 根）（owner 2026-12-02 mining_v8）；未接 live"
+        },
+        {
+          "version": 9,
+          "date": "2026-12-02",
+          "change": "v0.647 底部放量候选：在 120 根里先找最低点定底部，再看底部 L 前后的放量（owner 2026-12-02）；未接 live"
         }
       ]
     },
