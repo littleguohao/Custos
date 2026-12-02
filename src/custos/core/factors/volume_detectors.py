@@ -227,6 +227,10 @@ BV_RUN_MEAN_RATIO = 1.5
 BV_GIANT_RECENT_RATIO = 2.0
 # v0.643（owner v6 #2「高位横盘」）：放量起点收盘须在近 250 根收盘区间的下半部（位置 ≤ 此值），一年内已大涨后的回调低点不算底部
 BV_MAX_POS_250 = 0.5
+# v0.646（owner 2026-12-02 mining_v8 #7「还是找 L 当根和附近两根有放量的情况，放量越大越好」、#2「距离底部已经 5 根了」）：
+# ⭐⭐ 那段放量须紧贴平台底 L——与 L 相隔 ≤ 此根数（放量段含 L 记 0）。v8 判对的 #1 #3 #8 都相隔 1 根，判错的 #7 相隔 2、#2 相隔 7。
+# ⭐⭐⭐ 不加（v8 判对的 #9 #10 巨量离 L 13 / 3 根），维持「离 L 比离 H 近」
+BV_L_GAP_MAX = 1
 # v0.636（owner 2026-12-01 确认 v3 #28 / #30「放量时已离开底部太远」）：放量起点那根收盘 ≤ 底部低点 × (1 + 此值)。
 # 已标 79 张一致 48 → 50（#28 #29 #30 变对，v3 #1 002482 +27.5% 变错）；门槛按这批样本定，须新图集复验
 BV_MAX_ABOVE_LOW = 0.20
@@ -236,8 +240,8 @@ BV_SIDE_MIN_DROP = 0.20
 BV_STARS = ("", "⭐", "⭐⭐", "⭐⭐⭐")
 
 
-def _bv_near_l(df, start: int, end: int) -> bool:
-    """放量段离平台底 L 比离平台顶 H 近（按根数；放量段内含该点记 0）。只看放量起点前 BV_PLATFORM_WIN 根以来的 MACD 平台点。"""
+def _bv_platform_gaps(df, start: int, end: int) -> tuple[Optional[int], Optional[int]]:
+    """放量段离最近平台底 L、平台顶 H 各几根（放量段内含该点记 0）；只看放量起点前 BV_PLATFORM_WIN 根以来的 MACD 平台点。"""
     from custos.core.factors.b1_structure import macd_platform_segments  # noqa: PLC0415
 
     def gap(i: int) -> int:
@@ -246,6 +250,12 @@ def _bv_near_l(df, start: int, end: int) -> bool:
     pts = [g for g in macd_platform_segments(df) if g["idx"] >= start - BV_PLATFORM_WIN]
     d_l = min((gap(g["idx"]) for g in pts if g["kind"] == "L"), default=None)
     d_h = min((gap(g["idx"]) for g in pts if g["kind"] == "H"), default=None)
+    return d_l, d_h
+
+
+def _bv_near_l(df, start: int, end: int) -> bool:
+    """放量段离平台底 L 比离平台顶 H 近（按根数）。"""
+    d_l, d_h = _bv_platform_gaps(df, start, end)
     return d_l is not None and (d_h is None or d_l < d_h)
 
 
@@ -287,6 +297,8 @@ def check_base_volume(df) -> dict[str, Any]:
 
     v0.639（owner 2026-12-01「没有企稳还在创新低的不行，因为你不知道底部区间在哪」）：放量后收盘跌破底部低点
     （放量起点前 60 根最低收盘）⇒ 不算。🔄 v0.636 / v0.638 不作否决（当时已标样本里 owner 判对的有 14 张放量后跌破过）。
+
+    v0.646（owner 2026-12-02 mining_v8）：⭐⭐ 那段放量须紧贴平台底 L（相隔 ≤ BV_L_GAP_MAX 根），已标 126 张一致 81 → 83、v8 12 → 14。
 
     v0.644（owner 2026-12-02）：只认平台底 L 附近的放量（见 :func:`_bv_location`），已标 110 张一致 76 → 69。
 
@@ -347,6 +359,10 @@ def check_base_volume(df) -> dict[str, Any]:
         where = _bv_location(df, st, en, p)
         if where is None:
             continue
+        if lv == 2:
+            d_l, _d_h = _bv_platform_gaps(df, st, en)
+            if d_l is None or d_l > BV_L_GAP_MAX:
+                continue  # v0.646：⭐⭐ 须紧贴 L
         return {
             "hit": True,
             "available": True,

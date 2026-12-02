@@ -258,3 +258,42 @@ def test_base_volume_needs_clear_volume_and_low_position_v0643(monkeypatch):
         np.linspace(5, 20, n - 40), np.linspace(20, 15, 25), np.linspace(15, 15.5, 15)
     ]
     assert vd.check_base_volume(frame(high, clear))["level"] == 0
+
+
+def test_base_volume_two_star_must_hug_l_v0646(monkeypatch):
+    """owner 2026-12-02（mining_v8 #7）：「还是找 L 当根和附近两根有放量的情况」——⭐⭐ 那段放量与平台底 L 相隔 ≤1 根才算。"""
+    import numpy as np
+    import pandas as pd
+
+    from custos.core.factors import b1_structure as bs
+    from custos.core.factors import volume_detectors as vd
+
+    n = 300
+    close = np.r_[np.linspace(20, 10, n - 15), np.linspace(10, 10.8, 15)]
+    vol = np.full(n, 1000.0)
+    vol[n - 8 : n - 5] = 1900.0  # ⭐⭐：n-8 ~ n-6
+    df = pd.DataFrame(
+        {
+            "open": close * 0.99,
+            "high": close * 1.01,
+            "low": close * 0.98,
+            "close": close,
+            "volume": vol,
+        }
+    )
+    monkeypatch.setattr(
+        bs, "check_swing_state", lambda d: {"available": True, "state": "震荡下跌"}
+    )
+
+    def with_l(idx: int) -> int:
+        monkeypatch.setattr(
+            bs,
+            "macd_platform_segments",
+            lambda d: [{"kind": "L", "idx": idx, "price": 10.0}],
+        )
+        return vd.check_base_volume(df)["level"]
+
+    assert vd.BV_L_GAP_MAX == 1
+    assert with_l(n - 9) == 2  # 紧挨放量段前一根
+    assert with_l(n - 7) == 2  # 放量段内
+    assert with_l(n - 10) == 0  # 相隔 2 根

@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 7,
-      "source_digest": "9014b675d51bd9394f49",
+      "version": 8,
+      "source_digest": "c22683952a67f17d3826",
       "history": [
         {
           "version": 1,
@@ -986,6 +986,11 @@
           "version": 7,
           "date": "2026-12-02",
           "change": "v0.644 底部放量候选：无论走势只认平台底 L 附近的放量（owner 2026-12-02「严格一点」）；未接 live"
+        },
+        {
+          "version": 8,
+          "date": "2026-12-02",
+          "change": "v0.646 底部放量候选：⭐⭐ 放量须紧贴平台底 L（相隔 ≤1 根）（owner 2026-12-02 mining_v8）；未接 live"
         }
       ]
     },
