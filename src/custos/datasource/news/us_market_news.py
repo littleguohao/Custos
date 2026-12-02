@@ -6,7 +6,10 @@ v0.641（owner 2026-12-02「美股主要关注 AI 相关的产业和 AI+ 相关�
 
 - **AI 产业**：芯片 / 算力 / 存储 / 设备 / 云与大模型公司的消息（财报、指引、资本开支、产品、订单、
   出口管制、美股股价异动），以及有美国语境的 AI 政策与产业新闻；费城半导体指数异动也归此类；
-- **AI+**：机器人、自动驾驶、AI 软件与应用；
+- **AI+**：机器人、自动驾驶、AI 软件与应用，以及 AI 赋能的传统行业（v0.642，owner 2026-12-02）：
+  医疗医药、生物、科学研究（物理 / 化学 / 材料 / 气象 / 核聚变）、能源与制造、金融、消费与传媒等。
+  须标题同时有 AI 词与行业词，且有美国语境（美国 / 美企 / FDA 或名单里的美国公司）；
+  AI 产业与 AI+ 有候选时各至少保留 1 条；
 - 背景各最多 1 条：标题带 AI / 芯片 / 科技股字样的「美股收盘」综述、美联储利率与通胀动态；
   超过 5 条时先让出美联储，不挤占 AI 条目。纯指数涨跌（纳指 / 标普 / 道指）不再单列，0905 第 3 节已有指数行情。
 
@@ -85,6 +88,82 @@ AI_PLUS = {
 }
 #: 两地上市：股价异动须有美股语境（台股台积电、阿姆斯特丹阿斯麦不算）
 DUAL_LISTED = {"台积电", "阿斯麦"}
+#: AI 赋能的传统美企（v0.642）：标题须带 AI 词才算（别名 → (规范名, 默认领域)）
+TRADITIONAL = {
+    "礼来": ("礼来", "医疗医药"),
+    "辉瑞": ("辉瑞", "医疗医药"),
+    "默沙东": ("默沙东", "医疗医药"),
+    "强生": ("强生", "医疗医药"),
+    "艾伯维": ("艾伯维", "医疗医药"),
+    "安进": ("安进", "医疗医药"),
+    "联合健康": ("联合健康", "医疗医药"),
+    "雅培": ("雅培", "医疗医药"),
+    "美敦力": ("美敦力", "医疗医药"),
+    "直觉外科": ("直觉外科", "医疗医药"),
+    "Tempus": ("Tempus", "医疗医药"),
+    "Recursion": ("Recursion", "生物"),
+    "因美纳": ("因美纳", "生物"),
+    "Illumina": ("因美纳", "生物"),
+    "赛默飞": ("赛默飞", "生物"),
+    "摩根大通": ("摩根大通", "金融"),
+    "美国银行": ("美国银行", "金融"),
+    "Visa": ("Visa", "金融"),
+    "万事达": ("万事达", "金融"),
+    "沃尔玛": ("沃尔玛", "消费与传媒"),
+    "迪士尼": ("迪士尼", "消费与传媒"),
+    "卡特彼勒": ("卡特彼勒", "能源与制造"),
+    "通用电气": ("通用电气", "能源与制造"),
+    "霍尼韦尔": ("霍尼韦尔", "能源与制造"),
+    "波音": ("波音", "能源与制造"),
+    "埃克森美孚": ("埃克森美孚", "能源与制造"),
+    "洛克希德": ("洛克希德", "能源与制造"),
+}
+#: AI+ 领域（按顺序取第一个命中的）；机器人 / 自动驾驶 / AI 软件本身即 AI+，其余须同时有 AI 词
+AI_PLUS_DOMAINS: tuple[tuple[str, re.Pattern[str], bool], ...] = (
+    (
+        "机器人与自动驾驶",
+        re.compile(
+            r"机器人|具身|物理AI|自动驾驶|智能驾驶|无人驾驶|Robotaxi|FSD|Optimus"
+        ),
+        False,
+    ),
+    (
+        "医疗医药",
+        re.compile(
+            r"医疗|医药|制药|药企|药物|新药|创新药|临床|诊断|影像|病理|医院|医生|患者|手术|FDA"
+        ),
+        True,
+    ),
+    ("生物", re.compile(r"生物|基因|蛋白质?|细胞|抗体|测序|分子"), True),
+    (
+        "科学研究",
+        re.compile(r"物理|化学|材料|数学|气象|天气|核聚变|科研|科学发现|实验室|量子"),
+        True,
+    ),
+    (
+        "能源与制造",
+        re.compile(
+            r"能源|电力|电网|核电|石油|制造|工业|工厂|汽车|航空|航天|矿业|农业|国防"
+        ),
+        True,
+    ),
+    ("金融", re.compile(r"金融|银行|保险|投顾|支付|交易所"), True),
+    ("消费与传媒", re.compile(r"零售|电商|广告|游戏|影视|传媒|教育|法律|招聘"), True),
+    (
+        "AI 软件",
+        re.compile(
+            r"智能体|Agent|AI应用|AI 应用|AI眼镜|AI手机|AI PC|软件|编程|Copilot"
+        ),
+        False,
+    ),
+)
+#: AI 基建词：与能源 / 电力同时出现时归 AI 产业（算力配套），不归 AI+
+AI_INFRA = re.compile(r"数据中心|算力|GPU|芯片|服务器|液冷")
+#: 「AI 赋能」须有的 AI 词（比 AI_TERMS 严：不含芯片 / 存储 / 机器人这类产业词）
+AI_CORE = re.compile(
+    r"(?<![A-Za-z])AI(?![A-Za-z])|人工智能|大模型|生成式|机器学习|深度学习|智能体|ChatGPT|GPT|Gemini|Claude|Copilot"
+)
+
 #: AI+ 里业务不全是 AI 的：须标题带 AI / AI+ 词或有股价异动（特斯拉销量、价格新闻不算）
 PLUS_NEEDS_AI = {"特斯拉"}
 #: 股价异动也不算、只认 AI 词的
@@ -109,7 +188,9 @@ AI_PLUS_TERMS = re.compile(
     r"机器人|自动驾驶|智能驾驶|Robotaxi|FSD|Optimus|智能体|Agent|AI应用|AI 应用|AI医疗|AI眼镜|AI手机|AI PC|软件"
 )
 #: 美国语境（无公司名的 AI 新闻须有其一，防止国内 AI 新闻混入美股节）
-US_CONTEXT = re.compile(r"美股|美国|美企|白宫|华尔街|硅谷|纳斯达克|纽交所|费城半导体")
+US_CONTEXT = re.compile(
+    r"美股|美国|美企|白宫|华尔街|硅谷|纳斯达克|纽交所|费城半导体|FDA|美国食品药品监督管理局"
+)
 #: 美股股价语境（两地上市公司的股价异动须有其一）
 US_QUOTE_CONTEXT = re.compile(r"美股|盘前|盘后|夜盘|ADR|纳斯达克|纽交所")
 #: 经营数字：标题里有这些词时，涨跌说的是销量 / 价格等，不是股价
@@ -127,7 +208,7 @@ MOVE_PCT = re.compile(
 )
 #: 不属于美股 AI 动态：期货（含郑商所苹果）、A 股 / 港股 / 台股及其概念股、基金产品、券商目标价评级
 EXCLUDE = re.compile(
-    r"期货|概念股|概念板块|产业链|供应链|A股|港股|台股|沪指|深成指|创业板|科创板|恒生|恒指|日经|韩国综合|"
+    r"期货|概念股|概念板块|产业链|供应链(?:公司|个股|概念|板块|标的|走强|走弱|拉升|大涨|涨停)|A股|港股|台股|沪指|深成指|创业板|科创板|恒生|恒指|日经|韩国综合|"
     r"KOSPI|ETF|标普中国|中概股|金龙指数|目标价|评级|唱多|唱空"
 )
 EVENT_GROUPS = (
@@ -140,7 +221,7 @@ EVENT_GROUPS = (
     (
         "产品与交易",
         re.compile(
-            r"发布|推出|亮相|订单|合作|签约|协议|收购|并购|融资|投资|估值|上市|量产|交付|扩产|裁员"
+            r"发布|推出|亮相|获批|批准|临床|突破|订单|合作|签约|协议|收购|并购|融资|投资|估值|上市|量产|交付|扩产|裁员"
         ),
         8.0,
     ),
@@ -151,12 +232,14 @@ FED_TERMS = re.compile(
 
 
 def _entities(title: str) -> list[tuple[str, str]]:
-    """标题里出现的 (分组, 规范名)，按出现位置排序；分组 ∈ chain / platform / plus。"""
+    """标题里出现的 (分组, 规范名)，按出现位置排序；分组 ∈ chain / platform / plus / trad。"""
     hits = []
+    trad = {a: n for a, (n, _d) in TRADITIONAL.items()}
     for table, group in (
         (AI_CHAIN, "chain"),
         (PLATFORMS, "platform"),
         (AI_PLUS, "plus"),
+        (trad, "trad"),
     ):
         for alias, name in table.items():
             m = re.search(
@@ -190,6 +273,17 @@ def _us_move(title: str, name: str, alias_names: list[str]) -> bool:
     return False
 
 
+def plus_domain(title: str, *, ai_word: bool) -> str | None:
+    """AI+ 领域；机器人 / 自动驾驶 / AI 软件不要求 AI 词，其余领域须 ``ai_word``（AI 赋能该行业）。"""
+    infra = bool(AI_INFRA.search(title))
+    for name, pat, needs_ai in AI_PLUS_DOMAINS:
+        if name == "能源与制造" and infra:
+            continue  # AI 数据中心 / 算力带动的电力需求属 AI 产业，不是 AI 赋能能源
+        if pat.search(title) and (ai_word or not needs_ai):
+            return name
+    return None
+
+
 def _move_bonus(title: str) -> float:
     """排序加分只认涨跌幅（「涨超 3%」），不把「概率 94.1%」之类当涨跌幅。"""
     values = [float(x) for x in MOVE_PCT.findall(title)]
@@ -213,6 +307,7 @@ def classify(title: str) -> dict[str, Any] | None:
             return None  # 无 AI 信息的收盘综述：0905 第 3 节已有指数行情
         return {
             "category": "美股收盘",
+            "domain": "",
             "entity": "美股收盘",
             "kind": "收盘",
             "score": 100.0,
@@ -222,22 +317,30 @@ def classify(title: str) -> dict[str, Any] | None:
     if "费城半导体" in title and MOVE.search(title):
         return {
             "category": "AI 产业",
+            "domain": "",
             "entity": "费城半导体指数",
             "kind": "异动",
             "score": 80.0 + _move_bonus(title),
         }
     fed = "美联储" in title or ("联储" in title and "美国" in title)
     if fed and FED_TERMS.search(title):
-        return {"category": "美联储", "entity": "美联储", "kind": "利率", "score": 70.0}
+        return {
+            "category": "美联储",
+            "domain": "",
+            "entity": "美联储",
+            "kind": "利率",
+            "score": 70.0,
+        }
     ent = _entity(title)
     ai_word = bool(AI_TERMS.search(title))
+    domain = plus_domain(title, ai_word=bool(AI_CORE.search(title)))
     if ent is None:
         if not (ai_word and US_CONTEXT.search(title)):
             return None
         kind, bonus = _event(title)
-        plus = bool(AI_PLUS_TERMS.search(title))
         return {
-            "category": "AI+" if plus else "AI 产业",
+            "category": "AI+" if domain else "AI 产业",
+            "domain": domain or "",
             "entity": "",
             "kind": kind,
             "score": 55.0 + bonus,
@@ -245,7 +348,7 @@ def classify(title: str) -> dict[str, Any] | None:
     group, name = ent
     aliases = [
         a for t in (AI_CHAIN, PLATFORMS, AI_PLUS) for a, n in t.items() if n == name
-    ]
+    ] + [a for a, (n, _d) in TRADITIONAL.items() if n == name]
     moved = _us_move(title, name, aliases)
     kind, bonus = _event(title)
     if (
@@ -259,6 +362,17 @@ def classify(title: str) -> dict[str, Any] | None:
         )
     ):
         return None  # 两地上市公司在别的市场的股价异动（台股台积电、阿姆斯特丹阿斯麦）
+    if group == "trad":
+        # AI 赋能的传统企业：只认带 AI 词的消息（礼来的普通新药、沃尔玛财报不进本节）
+        if not AI_CORE.search(title):
+            return None
+        return {
+            "category": "AI+",
+            "domain": domain or TRADITIONAL[aliases[-1]][1],
+            "entity": name,
+            "kind": "异动" if moved and kind == "其他" else kind,
+            "score": 60.0 + bonus + (_move_bonus(title) if moved else 0.0),
+        }
     has_chain = any(g == "chain" for g, _ in _entities(title))
     plus_word = bool(AI_PLUS_TERMS.search(title))
     if not has_chain:
@@ -269,11 +383,13 @@ def classify(title: str) -> dict[str, Any] | None:
             return None
         if name in PLUS_NEEDS_AI and not (ai_word or plus_word or moved):
             return None
-    plus = group == "plus" or plus_word
+    # v0.642：赋能领域优先——「礼来与英伟达合作用 AI 研发新药」归 AI+·医疗医药，不归 AI 产业
+    plus = group == "plus" or plus_word or domain is not None
     score = 60.0 + bonus + (_move_bonus(title) if moved else 0.0)
     score += 5.0 if name in BELLWETHERS else 0.0
     return {
         "category": "AI+" if plus else "AI 产业",
+        "domain": (domain or "AI 软件") if plus else "",
         "entity": name,
         "kind": "异动" if moved and kind == "其他" else kind,
         "score": score,
@@ -388,7 +504,9 @@ def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def _select(items: list[dict[str, Any]], max_items: int) -> list[dict[str, Any]]:
-    """美股收盘 ≤1（首位）→ AI 产业 / AI+ 按分数 → 美联储 ≤1（末位，名额不够时先让出）。"""
+    """美股收盘 ≤1（首位）→ AI 产业 / AI+ 按分数 → 美联储 ≤1（末位，名额不够时先让出）。
+
+    v0.642：AI 产业与 AI+ 有候选时各至少保留 1 条（AI 产业分数普遍高，不保底的话 AI+ 常被挤掉）。"""
 
     def rank(x: dict[str, Any]) -> tuple:
         return (x["importance_score"], x["published_at"])
@@ -404,7 +522,22 @@ def _select(items: list[dict[str, Any]], max_items: int) -> list[dict[str, Any]]
         key=rank,
         reverse=True,
     )
-    picked = close + ai[: max(0, max_items - len(close))]
+    room = max(0, max_items - len(close))
+    chosen = ai[:room]
+    if room >= 2:
+        for cat in ("AI+", "AI 产业"):
+            if any(x["category"] == cat for x in chosen):
+                continue
+            best = next((x for x in ai if x["category"] == cat), None)
+            if best is None:
+                continue
+            drop = next(
+                x for x in reversed(chosen) if x["category"] != cat
+            )  # 另一类分最低的
+            chosen.remove(drop)
+            chosen.append(best)
+    chosen.sort(key=rank, reverse=True)
+    picked = close + chosen
     if len(picked) < max_items:
         picked += fed
     return picked[: max(0, max_items)]
@@ -461,6 +594,7 @@ def build_us_market_report(
                 "title": title,
                 "published_at": local.isoformat(timespec="seconds"),
                 "category": hit["category"],
+                "domain": hit["domain"],
                 "entity": hit["entity"],
                 "kind": hit["kind"],
                 "importance_score": hit["score"],
@@ -494,6 +628,11 @@ def _window_text(report: dict[str, Any]) -> str:
     return f"{a:%m-%d %H:%M}～{b:%m-%d %H:%M}"
 
 
+def _category_text(row: dict[str, Any]) -> str:
+    cat = str(row.get("category") or "待确认")
+    return f"{cat}·{row['domain']}" if cat == "AI+" and row.get("domain") else cat
+
+
 def render_us_market_news(
     lines: list[str],
     day: str,
@@ -524,7 +663,7 @@ def render_us_market_news(
         "",
         "### 美股重要动态",
         "",
-        f"> 窗口：{_window_text(report)}（北京时间）{issue_note}。聚焦 AI 产业与 AI+，另附 AI 相关的美股收盘综述、"
+        f"> 窗口：{_window_text(report)}（北京时间）{issue_note}。聚焦 AI 产业与 AI+（含 AI 赋能的医疗医药、生物、科研、能源制造等），另附 AI 相关的美股收盘综述、"
         f"美联储动态各最多 1 条；最多展示 {MAX_ITEMS} 条，不影响交易权限。",
         "",
     ]
@@ -554,6 +693,6 @@ def render_us_market_news(
         impact = str(row.get("impact") or "待确认").replace("|", "／")
         source = "、".join(row.get("source_names") or [])
         lines.append(
-            f"| {time_text} | {row.get('category') or '待确认'} | {render_cls_article({**row, 'title': title})}"
+            f"| {time_text} | {_category_text(row)} | {render_cls_article({**row, 'title': title})}"
             f"<br>{source} | {impact} |"
         )

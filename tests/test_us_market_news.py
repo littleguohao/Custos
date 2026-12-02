@@ -205,3 +205,65 @@ def test_0905_passes_calendar_date():
 
     src = inspect.getsource(daily_report.main)
     assert 'render_us_market_news(lines, a.date, session="0905")' in src
+
+
+@pytest.mark.parametrize(
+    "title,domain",
+    [
+        (
+            "礼来与英伟达合作建设AI超算加速新药研发",
+            "医疗医药",
+        ),  # 赋能领域优先于 AI 产业
+        ("FDA批准首款AI病理诊断系统", "医疗医药"),
+        ("美国药企加速引入AI做临床试验", "医疗医药"),
+        ("Recursion公布AI发现药物临床数据", "医疗医药"),
+        ("微软发布AI医疗助手Dragon Copilot", "医疗医药"),
+        ("谷歌DeepMind用AI预测蛋白质相互作用取得突破", "生物"),
+        ("美国能源部启动AI加速核聚变研究计划", "科学研究"),
+        ("通用电气用AI优化燃气轮机运维", "能源与制造"),
+        ("摩根大通推出生成式AI投顾工具", "金融"),
+        ("迪士尼与OpenAI合作生成式AI视频", "消费与传媒"),
+        ("英伟达发布物理AI平台Cosmos", "机器人与自动驾驶"),
+        ("Salesforce财报超预期", "AI 软件"),
+    ],
+)
+def test_ai_plus_empowered_industries_v0642(title, domain):
+    """owner 2026-12-02：AI+ 包含 AI 赋能的传统行业（医疗 / 医药 / 物理 / 生物等）。"""
+    hit = umn.classify(title)
+    assert hit is not None and hit["category"] == "AI+" and hit["domain"] == domain, (
+        title,
+        hit,
+    )
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "礼来减肥药临床三期结果积极",  # 传统企业的非 AI 消息
+        "沃尔玛三季度营收超预期",
+        "恒瑞医药发布AI新药研发平台",  # 无美国语境
+        "高盛：AI投资热潮将持续",  # 机构观点、无美国语境
+    ],
+)
+def test_ai_plus_needs_ai_and_us_context(title):
+    assert umn.classify(title) is None, title
+
+
+def test_ai_infra_power_stays_ai_industry():
+    hit = umn.classify("美国AI数据中心电力需求激增，电网承压")
+    assert hit is not None and hit["category"] == "AI 产业"
+
+
+def test_each_ai_category_keeps_one_slot():
+    """AI 产业分数普遍高：有 AI+ 候选时至少留 1 条（反之亦然）。"""
+    rows = [
+        _row(f"{name}盘前涨超{i + 2}%", f"2026-12-01T0{i + 1}:00:00+00:00")
+        for i, name in enumerate(["英伟达", "AMD", "博通", "美光", "迈威尔"])
+    ]
+    rows.append(_row("FDA批准首款AI病理诊断系统", "2026-12-01T07:00:00+00:00"))
+    report = umn.build_us_market_report(DAY, "1700", rows=rows)
+    cats = [x["category"] for x in report["items"]]
+    assert len(cats) == 5 and cats.count("AI+") == 1
+    lines: list[str] = []
+    umn.render_us_market_news(lines, DAY, session="1700", report=report)
+    assert any("| AI+·医疗医药 |" in x for x in lines)
