@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 5,
-      "source_digest": "3d8c5e66bc3deeb83cee",
+      "version": 6,
+      "source_digest": "ea88f1bb11058f8185e7",
       "history": [
         {
           "version": 1,
@@ -976,6 +976,11 @@
           "version": 5,
           "date": "2026-12-01",
           "change": "v0.639 底部放量候选：放量后跌破底部低点不算、横盘须下跌在先（owner 2026-12-01「没有企稳还在创新低的不行」）；未接 live"
+        },
+        {
+          "version": 6,
+          "date": "2026-12-02",
+          "change": "v0.643 底部放量候选：放量须对近期量明显放大、底部低点回看 120、须在年度区间下半部（owner 2026-12-02 mining_v6）；未接 live"
         }
       ]
     },

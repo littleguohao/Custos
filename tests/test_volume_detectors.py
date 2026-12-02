@@ -193,3 +193,47 @@ def test_base_volume_requires_low_held_and_prior_decline_v0639(monkeypatch):
     assert (
         vd.check_base_volume(frame(held, head_top=11.0))["level"] == 0
     )  # 只比高点低 9%：不是下跌后的横盘
+
+
+def test_base_volume_needs_clear_volume_and_low_position_v0643(monkeypatch):
+    """owner 2026-12-02（mining_v6）：放量须相对近期量明显放大；放量起点须在近 250 根收盘区间下半部。"""
+    import numpy as np
+    import pandas as pd
+
+    from custos.core.factors import b1_structure as bs
+    from custos.core.factors import volume_detectors as vd
+
+    monkeypatch.setattr(
+        bs, "check_swing_state", lambda d: {"available": True, "state": "震荡下跌"}
+    )
+    monkeypatch.setattr(bs, "macd_platform_segments", lambda d: [])
+    n = 300
+
+    def frame(close: np.ndarray, vol: np.ndarray) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "open": close * 0.99,
+                "high": close * 1.01,
+                "low": close * 0.98,
+                "close": close,
+                "volume": vol,
+            }
+        )
+
+    close = np.r_[np.linspace(20, 10, n - 15), np.linspace(10, 10.8, 15)]
+    base = np.full(n, 1000.0)
+    base[n - 80 :] = 1600.0  # 近期量已放大
+    base[n - 15 : n - 12] = 500.0  # 几根地量：「≥ 20 根地量 1.7 倍」很容易满足
+    weak = base.copy()
+    weak[n - 8 : n - 5] = 1900.0  # ≥ 地量 1.7 倍，但只有前 20 日均量 1.3 倍
+    assert vd.check_base_volume(frame(close, weak))["level"] == 0
+    clear = base.copy()
+    clear[n - 8 : n - 5] = (
+        2800.0  # 前 20 日均量 1.9 倍；不到前 60 日均量 2 倍，不算巨量
+    )
+    assert vd.check_base_volume(frame(close, clear))["level"] == 2
+    # 一年内先大涨再回调：放量起点在年度区间上半部 ⇒ 高位，不算
+    high = np.r_[
+        np.linspace(5, 20, n - 40), np.linspace(20, 15, 25), np.linspace(15, 15.5, 15)
+    ]
+    assert vd.check_base_volume(frame(high, clear))["level"] == 0

@@ -215,9 +215,18 @@ def check_bottom_volume(df) -> dict[str, Any]:
 
 # --- 底部放量（合并候选，owner 2026-11-24）：点火 / 龙头量能 / 底部巨量描述的都是「底部放量」 ---
 BV_WINDOW = 20  # 近 20 根内（owner 2026-11-24 由 15 放宽：#51 301398 的底部巨量在 16~18 根前）；评价量能状态，与当根形态无关
-BV_BASE_LOW_WIN = (
-    60  # 底部低点 = 放量起点前 60 根（含起点）最低收盘；图上标注与「离低点」上限共用
-)
+# 底部低点 = 放量起点前 BV_BASE_LOW_WIN 根（含起点）最低收盘；图上标注、「离低点」上限、「放量后不破低点」共用。
+# 🔄 v0.643（owner 2026-12-02 v6 #7「底部低点不是 4-28 吗」）：60 → 120 根，60 根会漏掉更早的真实底部
+BV_BASE_LOW_WIN = 120
+# 横盘时判「放量离 L 近还是 H 近」只看放量起点前 60 根以来的平台点（v0.638 口径，不随底部低点回看放宽）
+BV_PLATFORM_WIN = 60
+# v0.643（owner 2026-12-02 v6「底部没有明显放量」「不算是巨量」）：放量须相对近期量明显放大——
+# ⭐⭐ 那 3 根均量 ≥ 前 20 日均量 × BV_RUN_MEAN_RATIO（原只比 20 根地量 1.7 倍，v6 #8 那段还不到前 20 日均量）；
+# ⭐⭐⭐ 除 ≥ 250 日均量 2 倍外，还须 ≥ 前 60 日均量 × BV_GIANT_RECENT_RATIO（v6 #12 只有前 60 日均量 0.81 倍）
+BV_RUN_MEAN_RATIO = 1.5
+BV_GIANT_RECENT_RATIO = 2.0
+# v0.643（owner v6 #2「高位横盘」）：放量起点收盘须在近 250 根收盘区间的下半部（位置 ≤ 此值），一年内已大涨后的回调低点不算底部
+BV_MAX_POS_250 = 0.5
 # v0.636（owner 2026-12-01 确认 v3 #28 / #30「放量时已离开底部太远」）：放量起点那根收盘 ≤ 底部低点 × (1 + 此值)。
 # 已标 79 张一致 48 → 50（#28 #29 #30 变对，v3 #1 002482 +27.5% 变错）；门槛按这批样本定，须新图集复验
 BV_MAX_ABOVE_LOW = 0.20
@@ -258,7 +267,7 @@ def _bv_location(df, start: int, end: int, low_i: int) -> Optional[str]:
     def gap(i: int) -> int:
         return 0 if start <= i <= end else min(abs(i - start), abs(i - end))
 
-    pts = [g for g in macd_platform_segments(df) if g["idx"] >= start - BV_BASE_LOW_WIN]
+    pts = [g for g in macd_platform_segments(df) if g["idx"] >= start - BV_PLATFORM_WIN]
     d_l = min((gap(g["idx"]) for g in pts if g["kind"] == "L"), default=None)
     d_h = min((gap(g["idx"]) for g in pts if g["kind"] == "H"), default=None)
     if d_l is not None and (d_h is None or d_l < d_h):
@@ -275,6 +284,10 @@ def check_base_volume(df) -> dict[str, Any]:
 
     v0.639（owner 2026-12-01「没有企稳还在创新低的不行，因为你不知道底部区间在哪」）：放量后收盘跌破底部低点
     （放量起点前 60 根最低收盘）⇒ 不算。🔄 v0.636 / v0.638 不作否决（当时已标样本里 owner 判对的有 14 张放量后跌破过）。
+
+    v0.643（owner 2026-12-02 mining_v6「还是有很多问题」）：放量须相对近期量明显放大（⭐⭐ 段均量 ≥ 前 20 日均量 1.5 倍、
+    ⭐⭐⭐ 还须 ≥ 前 60 日均量 2 倍）；底部低点回看 60 → 120 根；放量起点须在近 250 根收盘区间下半部。已标 110 张一致 66 → 76，
+    四份图集各自都升（v2 19→20、v3 31→33、v4 9→11、v6 7→12）。
 
     v0.637（owner 2026-12-01）：每档只看**最显著的那段放量**（⭐⭐ = 合格 3 根里均量最大的一段，⭐⭐⭐ = 量最大的那根），
     再判位置（见 :func:`_bv_location`）与离底部低点（起点收盘 ≤ 前 60 根最低收盘 × (1 + BV_MAX_ABOVE_LOW)）；
@@ -294,12 +307,23 @@ def check_base_volume(df) -> dict[str, Any]:
         s3 = t - 2
         if s3 >= n - BV_WINDOW and s3 - LEADER_VOL_BASE_DAYS >= 0:
             floor = float(vol[s3 - LEADER_VOL_BASE_DAYS : s3].min())
-            if floor and all(
-                vol[k] >= floor * LEADER_VOL_RATIO for k in range(s3, t + 1)
+            m20 = float(vol[max(0, s3 - 20) : s3].mean())
+            if (
+                floor
+                and all(vol[k] >= floor * LEADER_VOL_RATIO for k in range(s3, t + 1))
+                and m20
+                and float(vol[s3 : t + 1].mean()) >= m20 * BV_RUN_MEAN_RATIO
             ):
                 runs.append((float(vol[s3 : t + 1].mean()), s3, t))
         ma = vol[max(0, t - CZ_MIN_BARS + 1) : t + 1]
-        if len(ma) >= 120 and ma.mean() and vol[t] >= ma.mean() * BOTTOM_VOL_RATIO:
+        m60 = float(vol[max(0, t - 60) : t].mean())
+        if (
+            len(ma) >= 120
+            and ma.mean()
+            and vol[t] >= ma.mean() * BOTTOM_VOL_RATIO
+            and m60
+            and vol[t] >= m60 * BV_GIANT_RECENT_RATIO
+        ):
             giants.append((float(vol[t]), t, t))
     for lv, cands in ((3, giants), (2, runs)):
         if not cands:
@@ -311,6 +335,10 @@ def check_base_volume(df) -> dict[str, Any]:
             continue  # v0.636：放量时已离开底部
         if float(close[st:].min()) < float(close[p]):
             continue  # v0.639：放量后跌破底部低点 = 还没企稳
+        yr = close[max(0, st - 250) : st + 1]
+        lo, hi = float(yr.min()), float(yr.max())
+        if hi > lo and (close[st] - lo) / (hi - lo) > BV_MAX_POS_250:
+            continue  # v0.643：一年区间的上半部 = 高位，不是底部
         where = _bv_location(df, st, en, p)
         if where is None:
             continue
