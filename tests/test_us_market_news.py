@@ -1,6 +1,10 @@
-"""0905 / 1700 美股重要动态：时间窗、重要性、去重与渲染（v0.640）。"""
+"""0905 / 1700 美股重要动态（v0.640；v0.641 聚焦 AI 产业与 AI+，owner 2026-12-02）。"""
 
 from __future__ import annotations
+
+import inspect
+
+import pytest
 
 from custos.datasource.news import us_market_news as umn
 
@@ -19,67 +23,135 @@ def _row(title: str, published: str, source: str = "cls_telegraphs") -> dict:
     }
 
 
-def test_0905_converts_utc_and_filters_noise():
+@pytest.mark.parametrize(
+    "title",
+    [
+        "苹果期货主力合约涨超3%",  # 郑商所苹果
+        "苹果概念股走强，立讯精密涨停",
+        "英伟达概念股午后拉升",
+        "特斯拉概念股集体走弱",
+        "台积电股价涨2%，台股加权指数收涨",  # 台股
+        "阿斯麦股价跌3%",  # 两地上市且无美股语境
+        "苹果宣布iPhone涨价",  # 产品涨价、非 AI
+        "苹果股价大涨5%",  # 苹果只认 AI 词
+        "Meta被欧盟罚款8亿欧元",  # 平台巨头的非 AI 消息
+        "特斯拉中国11月销量下跌12%",  # 销量涨跌不是股价
+        "国产大模型发布新版本",  # 无美国语境
+        "纳斯达克100指数涨幅扩大至2%",  # 纯指数涨跌不单列
+        "美股收盘：三大股指涨跌不一",  # 收盘综述无 AI 信息
+        "大摩上调英伟达目标价至250美元",  # 券商目标价
+        "澳洲联储主席布洛克：通胀率已有五六年过高",  # 他国央行
+        "美元兑日元跌破150",
+    ],
+)
+def test_excluded(title):
+    assert umn.classify(title) is None, title
+
+
+@pytest.mark.parametrize(
+    "title,category",
+    [
+        ("台积电美股盘前涨近4%", "AI 产业"),
+        ("台积电11月营收同比增长30%", "AI 产业"),
+        ("英伟达涨超3%", "AI 产业"),
+        ("黄仁勋：Blackwell需求极其强劲", "AI 产业"),  # CEO 别名
+        ("微软与OpenAI签署新协议", "AI 产业"),  # 标题含产业链公司即算
+        ("Meta上调资本开支指引至700亿美元", "AI 产业"),
+        ("谷歌发布Gemini 3大模型", "AI 产业"),
+        ("美国商务部拟收紧对华AI芯片出口管制", "AI 产业"),  # 无公司名、有美国语境
+        ("费城半导体指数涨超4%", "AI 产业"),
+        ("特斯拉Robotaxi在奥斯汀扩大运营", "AI+"),
+        ("特斯拉股价盘后大涨6%", "AI+"),
+        ("Salesforce财报超预期", "AI+"),
+        ("Palantir盘后大跌8%", "AI+"),
+        ("美股收盘：三大指数集体收涨，存储股大涨，热门中概股普跌", "美股收盘"),
+        ("美联储12月加息25个基点的概率为94.1%", "美联储"),
+    ],
+)
+def test_included(title, category):
+    hit = umn.classify(title)
+    assert hit is not None and hit["category"] == category, (title, hit)
+
+
+def test_bonus_only_counts_price_moves():
+    """排序加分只认涨跌幅，不把加息概率之类的百分数当涨跌幅。"""
+    assert umn._move_bonus("美联储12月加息25个基点的概率为94.1%") == 0.0
+    assert umn._move_bonus("费城半导体指数涨超4%") == 4.0
+    assert umn._move_bonus("英伟达涨幅扩大至6.5%") == 6.5
+
+
+def test_0905_window_utc_and_order():
     rows = [
         _row("美股收盘：三大指数集体收涨，存储股大涨", "2026-11-30T21:00:35+00:00"),
         _row("费城半导体指数涨超4%", "2026-11-30T18:03:18+00:00"),
-        _row("标普中国A股大盘红利低波50指数昨日收跌0.73%", "2026-11-30T19:00:00+00:00"),
-        _row("阿克曼：看好美股年底迎来一轮上涨行情", "2026-11-30T20:00:00+00:00"),
-        _row("纳指期货涨0.5%", "2026-12-01T08:51:00+08:00"),
-        _row("纳指期货涨0.5%", "2026-11-30T16:59:00+08:00"),
+        _row("美联储12月加息25个基点的概率为94.1%", "2026-11-30T19:00:00+00:00"),
+        _row("英伟达盘前涨超3%", "2026-12-01T08:51:00+08:00"),  # 窗口外
+        _row("英伟达盘前涨超3%", "2026-11-30T16:59:00+08:00"),  # 窗口外
     ]
     report = umn.build_us_market_report(DAY, "0905", rows=rows)
-    titles = [x["title"] for x in report["items"]]
-    assert titles == [
-        "美股收盘：三大指数集体收涨，存储股大涨",
-        "费城半导体指数涨超4%",
-    ]
+    assert [x["category"] for x in report["items"]] == ["美股收盘", "AI 产业", "美联储"]
     assert report["items"][0]["published_at"].startswith("2026-12-01T05:00:35")
     assert report["window_start"] == "2026-11-30T17:00:00+08:00"
     assert report["window_end"] == "2026-12-01T08:50:00+08:00"
 
 
-def test_company_move_requires_same_clause():
-    rows = [
-        _row("台积电美股盘前涨近4%", "2026-12-01T08:00:00+00:00"),
-        _row(
-            "特斯拉计划现场演示第三代Optimus，南方基金旗下机器人ETF南方跟踪指数涨超3%",
-            "2026-12-01T07:00:00+00:00",
-        ),
+def test_fed_yields_to_ai_items_when_full():
+    rows = [_row("美联储12月加息25个基点的概率为94.1%", "2026-12-01T01:00:00+00:00")]
+    rows += [
+        _row(f"{name}盘前涨超{i + 2}%", f"2026-12-01T0{i + 2}:00:00+00:00")
+        for i, name in enumerate(["英伟达", "AMD", "博通", "美光", "迈威尔", "高通"])
     ]
     report = umn.build_us_market_report(DAY, "1700", rows=rows)
-    assert [x["title"] for x in report["items"]] == ["台积电美股盘前涨近4%"]
-    assert report["items"][0]["category"] == "科技巨头"
+    cats = [x["category"] for x in report["items"]]
+    assert len(cats) == 5 and "美联储" not in cats
 
 
-def test_1700_does_not_repeat_0905_and_dedupes_fed_event():
+def test_cross_source_dedupe_same_event_within_30_min():
     rows = [
-        _row("美股收盘：三大指数集体收涨", "2026-11-30T21:00:35+00:00"),
-        _row("美联储12月加息25个基点的概率为94.1%", "2026-12-01T07:00:00+00:00"),
+        _row("英伟达盘前涨超3%", "2026-12-01T07:00:00+00:00"),
+        _row("英伟达美股盘前涨3.2%", "2026-12-01T07:10:00+00:00", "jin10_flash"),
+        _row("英伟达发布新一代GPU", "2026-12-01T07:15:00+00:00"),  # 不同类：不合并
         _row(
-            "【美联储12月加息25个基点的概率为94.1%】金十数据12月1日讯",
-            "2026-12-01T07:01:00+00:00",
+            "英伟达盘前涨幅扩大至5%", "2026-12-01T08:20:00+00:00"
+        ),  # 超 30 分钟：不合并
+        _row("【美联储12月加息25个基点的概率为94.1%】", "2026-12-01T06:00:00+00:00"),
+        _row(
+            "美联储12月加息25个基点的概率为94.1%",
+            "2026-12-01T06:01:00+00:00",
             "jin10_flash",
         ),
-        _row("标普500指数预计明年上涨", "2026-12-01T08:00:00+00:00"),
-        _row("澳洲联储主席布洛克：通胀率已有五六年过高", "2026-12-01T08:50:00+00:00"),
-        _row("澳元兑美元AUD/USD一度上涨0.6%", "2026-12-01T08:39:00+00:00"),
     ]
     report = umn.build_us_market_report(DAY, "1700", rows=rows)
-    assert report["candidate_count"] == 1
-    assert len(report["items"]) == 1
-    item = report["items"][0]
-    assert item["category"] == "美联储与宏观"
-    assert item["source_count"] == 2
-    assert item["source_ids"] == ["cls_telegraphs", "jin10_flash"]
-    assert "全球风险偏好" in item["impact"]
+    assert report["candidate_count"] == 4
+    merged = next(x for x in report["items"] if x["title"] == "英伟达盘前涨超3%")
+    assert merged["source_ids"] == ["cls_telegraphs", "jin10_flash"]
+    assert merged["source_count"] == 2
+    fed = next(x for x in report["items"] if x["category"] == "美联储")
+    assert fed["source_count"] == 2
 
 
-def test_empty_and_unavailable_are_different(tmp_path):
-    empty = umn.build_us_market_report(DAY, "1700", rows=[])
-    lines = []
-    umn.render_us_market_news(lines, DAY, session="1700", report=empty)
-    assert any("无符合重要性门槛" in line for line in lines)
+def test_window_unknown_is_unavailable(monkeypatch):
+    """日历取不到上一交易日：窗口待确认，不写成「无新增」。"""
+    monkeypatch.setattr(umn, "previous_confirmed_trading_day", lambda d: None)
+    report = umn.build_us_market_report(
+        DAY, "0905", rows=[_row("英伟达涨超3%", "2026-11-30T21:00:00+00:00")]
+    )
+    assert report["status"] == "unavailable" and report["reason"] == "window_unknown"
+    lines: list[str] = []
+    umn.render_us_market_news(lines, DAY, session="0905", report=report)
+    text = "\n".join(lines)
+    assert "窗口待确认" in text and "无符合条件" not in text
+
+
+def test_empty_unavailable_and_degraded_differ(tmp_path, monkeypatch):
+    lines: list[str] = []
+    umn.render_us_market_news(
+        lines,
+        DAY,
+        session="1700",
+        report=umn.build_us_market_report(DAY, "1700", rows=[]),
+    )
+    assert any("无符合条件的 AI 相关美股动态" in x for x in lines)
 
     missing = umn.build_us_market_report(
         DAY, "1700", news_path=tmp_path / "missing.json"
@@ -87,18 +159,49 @@ def test_empty_and_unavailable_are_different(tmp_path):
     assert missing["status"] == "unavailable"
     lines = []
     umn.render_us_market_news(lines, DAY, session="1700", report=missing)
-    assert any("消息源不可用" in line for line in lines)
+    assert any("消息源不可用" in x for x in lines)
+
+    issue = "财联社电报采集失败：code=26 限流，当前窗口栏目不完整"
+    monkeypatch.setattr(umn, "cls_collection_issue", lambda d: issue)
+    degraded = umn.build_us_market_report(DAY, "1700", rows=[])
+    assert degraded["status"] == "degraded"
+    lines = []
+    umn.render_us_market_news(lines, DAY, session="1700", report=degraded)
+    text = "\n".join(lines)
+    assert issue not in text, "采集异常全文已在上方消息节，本节只留指引"
+    assert "采集不完整" in text and "不能据此判断无新增" in text
 
 
-def test_renderer_caps_at_five_and_keeps_links():
+def test_renderer_caps_readable_window_and_links():
     rows = [
-        _row(f"纳斯达克100指数涨幅扩大至{i + 1}%", f"2026-12-01T0{i}:00:00+00:00")
-        for i in range(1, 7)
+        _row(f"{name}盘前涨超{i + 2}%", f"2026-12-01T0{i + 1}:00:00+00:00")
+        for i, name in enumerate(["英伟达", "AMD", "博通", "美光", "迈威尔", "高通"])
     ]
     report = umn.build_us_market_report(DAY, "1700", rows=rows)
     assert len(report["items"]) == 5
-    lines = []
+    lines: list[str] = []
     umn.render_us_market_news(lines, DAY, session="1700", report=report)
     text = "\n".join(lines)
+    assert "窗口：12-01 08:50～12-01 17:00（北京时间）" in text
+    assert "| 时间 | 类别 | 动态 | 行业影响 |" in text
     assert text.count("https://www.cls.cn/detail/1") == 5
     assert "财联社" in text
+
+
+def test_render_isolates_exceptions(monkeypatch, capsys):
+    def boom(*_a, **_k):
+        raise RuntimeError("坏数据")
+
+    monkeypatch.setattr(umn, "build_us_market_report", boom)
+    lines: list[str] = []
+    umn.render_us_market_news(lines, DAY, session="1700")
+    assert any("本节生成失败（RuntimeError）" in x for x in lines)
+    assert "美股重要动态生成失败" in capsys.readouterr().err
+
+
+def test_0905_passes_calendar_date():
+    """休市日 0905 的 day 是上一交易日；美股节必须按日历日读新闻、算窗口（否则周六漏掉周五夜盘的美股收盘）。"""
+    from custos.pipeline import daily_report
+
+    src = inspect.getsource(daily_report.main)
+    assert 'render_us_market_news(lines, a.date, session="0905")' in src

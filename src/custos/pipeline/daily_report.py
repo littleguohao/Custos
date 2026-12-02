@@ -550,7 +550,8 @@ def main():
         cls_collection_issue_text=cls_collection_issue(day),
     )
     lines += _section_overseas(inp["market"].get("overseas_market", {}))
-    render_us_market_news(lines, day, session="0905")
+    # v0.641：传日历日——休市日 day 是上一交易日，会读错新闻文件、漏掉周五夜盘的美股收盘
+    render_us_market_news(lines, a.date, session="0905")
     # v0.611：原「持仓与预案确认」整节从 0905 下线，交易日/休市日均不渲染；
     # 条件化预案仍由盘后复盘生成，不在盘前报告重复展示。
     lines += [

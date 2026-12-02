@@ -1,13 +1,24 @@
-"""0905 / 1700 共用的「美股重要动态」筛选与渲染（v0.640）。
+"""0905 / 1700 共用的「美股重要动态」筛选与渲染（v0.640；v0.641 聚焦 AI 产业与 AI+）。
 
-只消费当日已落盘的规范化新闻，不新增网络请求。脚本负责北京时间窗口、重要性、
-跨源去重与行业影响；不调用 LLM，不改变任何交易权限。无重要新增与源不可用分开。
+只消费当日已落盘的规范化新闻，不新增网络请求，不调用 LLM，不改变任何交易权限。
+
+v0.641（owner 2026-12-02「美股主要关注 AI 相关的产业和 AI+ 相关的新闻」）：
+
+- **AI 产业**：芯片 / 算力 / 存储 / 设备 / 云与大模型公司的消息（财报、指引、资本开支、产品、订单、
+  出口管制、美股股价异动），以及有美国语境的 AI 政策与产业新闻；费城半导体指数异动也归此类；
+- **AI+**：机器人、自动驾驶、AI 软件与应用；
+- 背景各最多 1 条：标题带 AI / 芯片 / 科技股字样的「美股收盘」综述、美联储利率与通胀动态；
+  超过 5 条时先让出美联储，不挤占 AI 条目。纯指数涨跌（纳指 / 标普 / 道指）不再单列，0905 第 3 节已有指数行情。
+
+🔄 v0.640 的「科技巨头」按公司名后 20 字内出现单字「涨 / 跌」判定，郑商所苹果期货、A 股苹果 / 特斯拉概念股、
+台股台积电、iPhone 涨价都会被选中；v0.641 起排除期货 / 概念股 / 产业链 / A 股港股台股等，股价异动须有美股语境。
 """
 
 from __future__ import annotations
 
 import re
-from datetime import datetime
+import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -16,186 +27,260 @@ from custos.core.runtime_guards import previous_confirmed_trading_day
 from custos.datasource.news.cls_priority import cls_collection_issue, render_cls_article
 from custos.datasource.news.industry_news import impact_narrative, industry_assessment
 
-INDEX_TERMS = (
-    "纳斯达克",
-    "纳指",
-    "标普500",
-    "道琼斯",
-    "道指",
-    "费城半导体",
-    "纳斯达克中国金龙",
-)
-COMPANIES = (
+MAX_ITEMS = 5
+#: 同一公司同类消息在此分钟数内算同一事件（跨源 / 改写标题都合并为一条）
+DEDUPE_MINUTES = 30
+
+#: AI 产业链公司：这些公司的消息都算 AI 产业（别名 → 规范名）
+AI_CHAIN = {
+    "英伟达": "英伟达",
+    "黄仁勋": "英伟达",
+    "AMD": "AMD",
+    "苏姿丰": "AMD",
+    "博通": "博通",
+    "台积电": "台积电",
+    "美光": "美光",
+    "迈威尔": "迈威尔",
+    "Marvell": "迈威尔",
+    "Arm": "Arm",
+    "高通": "高通",
+    "英特尔": "英特尔",
+    "超微电脑": "超微电脑",
+    "戴尔": "戴尔",
+    "甲骨文": "甲骨文",
+    "CoreWeave": "CoreWeave",
+    "OpenAI": "OpenAI",
+    "奥特曼": "OpenAI",
+    "Anthropic": "Anthropic",
+    "xAI": "xAI",
+    "阿斯麦": "阿斯麦",
+    "ASML": "阿斯麦",
+    "应用材料": "应用材料",
+    "泛林": "泛林",
+    "科磊": "科磊",
+    "闪迪": "闪迪",
+    "西部数据": "西部数据",
+    "希捷": "希捷",
+    "Vertiv": "Vertiv",
+}
+#: 平台巨头：业务不全是 AI，须标题带 AI 词或有股价异动才算（苹果只认 AI 词）
+PLATFORMS = {
+    "微软": "微软",
+    "谷歌": "谷歌",
+    "Alphabet": "谷歌",
+    "亚马逊": "亚马逊",
+    "AWS": "亚马逊",
+    "Meta": "Meta",
+    "苹果": "苹果",
+}
+#: AI+ 公司：机器人 / 自动驾驶 / AI 软件
+AI_PLUS = {
+    "特斯拉": "特斯拉",
+    "Waymo": "Waymo",
+    "Palantir": "Palantir",
+    "Salesforce": "Salesforce",
+    "ServiceNow": "ServiceNow",
+    "Adobe": "Adobe",
+    "Figure": "Figure",
+}
+#: 两地上市：股价异动须有美股语境（台股台积电、阿姆斯特丹阿斯麦不算）
+DUAL_LISTED = {"台积电", "阿斯麦"}
+#: AI+ 里业务不全是 AI 的：须标题带 AI / AI+ 词或有股价异动（特斯拉销量、价格新闻不算）
+PLUS_NEEDS_AI = {"特斯拉"}
+#: 股价异动也不算、只认 AI 词的
+AI_WORD_ONLY = {"苹果"}
+BELLWETHERS = {
     "英伟达",
-    "特斯拉",
-    "苹果",
+    "台积电",
+    "博通",
     "微软",
     "谷歌",
     "亚马逊",
     "Meta",
-    "AMD",
-    "博通",
-    "台积电",
-    "奈飞",
-    "英特尔",
-    "Anthropic",
-    "SpaceX",
+    "OpenAI",
+    "特斯拉",
+}
+
+AI_TERMS = re.compile(
+    r"(?<![A-Za-z])AI(?![A-Za-z])|人工智能|大模型|生成式|算力|GPU|数据中心|智能体|HBM|芯片|半导体|存储|"
+    r"云计算|资本开支|机器人|自动驾驶|Robotaxi|FSD|Optimus|科技股"
 )
-MOVES = (
-    "收涨",
-    "收跌",
-    "大涨",
-    "大跌",
-    "涨超",
-    "跌超",
-    "涨幅",
-    "跌幅",
-    "上涨",
-    "下跌",
-    "走强",
-    "走弱",
-    "高开",
-    "低开",
-    "跳水",
-    "反弹",
-    "回升",
-    "创新高",
-    "创新低",
-    "收高",
-    "收低",
-    "翻红",
-    "转涨",
-    "转跌",
-    "累涨",
-    "累跌",
-    "涨",
-    "跌",
+AI_PLUS_TERMS = re.compile(
+    r"机器人|自动驾驶|智能驾驶|Robotaxi|FSD|Optimus|智能体|Agent|AI应用|AI 应用|AI医疗|AI眼镜|AI手机|AI PC|软件"
 )
-MACRO_TERMS = (
-    "加息",
-    "降息",
-    "利率",
-    "通胀",
-    "CPI",
-    "PPI",
-    "非农",
-    "就业",
-    "逆回购",
-    "缩表",
-    "货币政策",
-    "国债收益率",
-    "资本方案",
+#: 美国语境（无公司名的 AI 新闻须有其一，防止国内 AI 新闻混入美股节）
+US_CONTEXT = re.compile(r"美股|美国|美企|白宫|华尔街|硅谷|纳斯达克|纽交所|费城半导体")
+#: 美股股价语境（两地上市公司的股价异动须有其一）
+US_QUOTE_CONTEXT = re.compile(r"美股|盘前|盘后|夜盘|ADR|纳斯达克|纽交所")
+#: 经营数字：标题里有这些词时，涨跌说的是销量 / 价格等，不是股价
+BUSINESS = re.compile(
+    r"销量|交付|出货|营收|收入|利润|产量|价格|售价|涨价|降价|订单|份额"
 )
-FORECAST_TERMS = ("看好", "预计", "预测", "有望", "建议", "或将")
+#: 股价动作：不用单字「涨 / 跌」——「涨价」「下跌风险」等会误配
+MOVE = re.compile(
+    r"收涨|收跌|大涨|大跌|暴涨|暴跌|飙升|跳水|走高|走低|拉升|跌破|创(?:历史)?新高|创新低|上涨|下跌|"
+    r"涨幅|跌幅|[涨跌](?:超|近|逾|约)?\s*\d"
+)
+MOVE_PCT = re.compile(
+    r"(?:[涨跌](?:超|近|逾|约|幅)?|飙升|暴涨|暴跌|大涨|大跌|跳水|上涨|下跌|收涨|收跌|走高|走低)"
+    r"(?:扩大至|收窄至|达)?\s*(\d+(?:\.\d+)?)\s*%"
+)
+#: 不属于美股 AI 动态：期货（含郑商所苹果）、A 股 / 港股 / 台股及其概念股、基金产品、券商目标价评级
+EXCLUDE = re.compile(
+    r"期货|概念股|概念板块|产业链|供应链|A股|港股|台股|沪指|深成指|创业板|科创板|恒生|恒指|日经|韩国综合|"
+    r"KOSPI|ETF|标普中国|中概股|金龙指数|目标价|评级|唱多|唱空"
+)
+EVENT_GROUPS = (
+    ("业绩", re.compile(r"财报|业绩|营收|收入|利润|指引|资本开支"), 15.0),
+    (
+        "政策",
+        re.compile(r"出口管制|禁令|制裁|关税|许可证|商务部|白宫|反垄断|调查|诉讼|起诉"),
+        10.0,
+    ),
+    (
+        "产品与交易",
+        re.compile(
+            r"发布|推出|亮相|订单|合作|签约|协议|收购|并购|融资|投资|估值|上市|量产|交付|扩产|裁员"
+        ),
+        8.0,
+    ),
+)
+FED_TERMS = re.compile(
+    r"加息|降息|利率|通胀|CPI|PCE|非农|就业|缩表|货币政策|点阵图|议息"
+)
 
 
-def _movement(title: str) -> bool:
-    return any(word in title for word in MOVES)
+def _entities(title: str) -> list[tuple[str, str]]:
+    """标题里出现的 (分组, 规范名)，按出现位置排序；分组 ∈ chain / platform / plus。"""
+    hits = []
+    for table, group in (
+        (AI_CHAIN, "chain"),
+        (PLATFORMS, "platform"),
+        (AI_PLUS, "plus"),
+    ):
+        for alias, name in table.items():
+            m = re.search(
+                r"(?<![A-Za-z])" + re.escape(alias) + r"(?![A-Za-z])"
+                if alias.isascii()
+                else re.escape(alias),
+                title,
+            )
+            if m:
+                hits.append((m.start(), group, name))
+    return [(g, n) for _, g, n in sorted(hits)]
 
 
-def _noise(title: str) -> bool:
-    """排除标普中国 A 股等非美国证券；真正同时提到美股的内容不排除。"""
-    return any(word in title for word in ("标普中国", "中国A股")) and not any(
-        word in title for word in ("美股", "美国", "纳斯达克", "道琼斯")
-    )
+def _entity(title: str) -> tuple[str, str] | None:
+    """最早出现的公司 (分组, 规范名)。"""
+    ents = _entities(title)
+    return ents[0] if ents else None
 
 
-def _percent_bonus(title: str) -> float:
-    values = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)\s*%", title)]
+def _us_move(title: str, name: str, alias_names: list[str]) -> bool:
+    """公司名后同一句内出现股价动作；两地上市公司另须美股语境；经营数字的涨跌不算。"""
+    if BUSINESS.search(title):
+        return False
+    if name in DUAL_LISTED and not US_QUOTE_CONTEXT.search(title):
+        return False
+    for alias in alias_names:
+        if re.search(
+            re.escape(alias) + r"[^，。；]{0,20}?(?:" + MOVE.pattern + ")", title
+        ):
+            return True
+    return False
+
+
+def _move_bonus(title: str) -> float:
+    """排序加分只认涨跌幅（「涨超 3%」），不把「概率 94.1%」之类当涨跌幅。"""
+    values = [float(x) for x in MOVE_PCT.findall(title)]
     return min(10.0, max(values, default=0.0))
 
 
-def _index_score(title: str) -> float | None:
-    if _noise(title) or not _movement(title):
-        return None
-    if "美股收盘" in title:
-        return 100.0 + _percent_bonus(title)
-    known_index = any(term in title for term in INDEX_TERMS)
-    actual_marker = any(
-        term in title
-        for term in (
-            "盘前",
-            "盘中",
-            "期指",
-            "期货",
-            "现涨",
-            "现跌",
-            "开盘",
-            "高开",
-            "低开",
-            "收涨",
-            "收跌",
-            "大涨",
-            "大跌",
-        )
-    )
-    if known_index:
-        if any(term in title for term in FORECAST_TERMS) and not actual_marker:
-            return None
-        return 70.0 + (8.0 if "费城半导体" in title else 0.0) + _percent_bonus(title)
-    if "美股" in title and actual_marker:
-        # 纯机构预测不是当前涨跌事实；带盘前/收盘等事实标记的复合标题仍可保留。
-        if any(term in title for term in FORECAST_TERMS) and not any(
-            term in title for term in ("盘前", "盘中", "收盘", "期指", "期货")
-        ):
-            return None
-        return 65.0 + _percent_bonus(title)
-    return None
+def _event(title: str) -> tuple[str, float]:
+    for name, pat, bonus in EVENT_GROUPS:
+        if pat.search(title):
+            return name, bonus
+    return "其他", 0.0
 
 
-def _company_score(title: str) -> float | None:
-    if _noise(title):
-        return None
-    for company in COMPANIES:
-        # 公司名后同一句内必须出现价格动作，避免「特斯拉演示…机器人 ETF 上涨」误配。
-        pattern = re.escape(company) + r"[^，。；]{0,20}?(?:" + "|".join(MOVES) + ")"
-        if re.search(pattern, title, re.I):
-            return 55.0 + _percent_bonus(title)
-    return None
-
-
-def _macro_score(title: str) -> float | None:
-    if _noise(title):
-        return None
-    # 只认美联储；地区联储须有明确美国语境，不能把澳洲联储等其他国家央行混入。
-    fed = "美联储" in title or ("联储" in title and "美国" in title)
-    if fed and any(term in title for term in MACRO_TERMS):
-        return 70.0 + _percent_bonus(title)
-    if "美元指数" in title and _movement(title):
-        return 65.0 + _percent_bonus(title)
-    if ("美债" in title or "美国国债" in title) and (
-        _movement(title) or "收益率" in title
-    ):
-        return 65.0 + _percent_bonus(title)
-    return None
-
-
-def _candidate(row: dict[str, Any]) -> tuple[str, float] | None:
-    title = str(row.get("title") or "").strip()
+def classify(title: str) -> dict[str, Any] | None:
+    """单条标题 → {category, entity, kind, score}；不属于本节 ⇒ None。纯函数，便于逐条审计。"""
+    title = title.strip()
     if not title:
         return None
-    if "美股收盘" in title:
-        return "美股收盘", 100.0 + _percent_bonus(title)
-    macro = _macro_score(title)
-    if macro is not None:
-        return "美联储与宏观", macro
-    company = _company_score(title)
-    if company is not None:
-        return "科技巨头", company
-    index = _index_score(title)
-    if index is not None:
-        return "指数与行业涨跌", index
-    return None
+    if "美股收盘" in title:  # 综述常带「中概股」等字样，先于排除词判
+        if not AI_TERMS.search(title) and _entity(title) is None:
+            return None  # 无 AI 信息的收盘综述：0905 第 3 节已有指数行情
+        return {
+            "category": "美股收盘",
+            "entity": "美股收盘",
+            "kind": "收盘",
+            "score": 100.0,
+        }
+    if EXCLUDE.search(title):
+        return None
+    if "费城半导体" in title and MOVE.search(title):
+        return {
+            "category": "AI 产业",
+            "entity": "费城半导体指数",
+            "kind": "异动",
+            "score": 80.0 + _move_bonus(title),
+        }
+    fed = "美联储" in title or ("联储" in title and "美国" in title)
+    if fed and FED_TERMS.search(title):
+        return {"category": "美联储", "entity": "美联储", "kind": "利率", "score": 70.0}
+    ent = _entity(title)
+    ai_word = bool(AI_TERMS.search(title))
+    if ent is None:
+        if not (ai_word and US_CONTEXT.search(title)):
+            return None
+        kind, bonus = _event(title)
+        plus = bool(AI_PLUS_TERMS.search(title))
+        return {
+            "category": "AI+" if plus else "AI 产业",
+            "entity": "",
+            "kind": kind,
+            "score": 55.0 + bonus,
+        }
+    group, name = ent
+    aliases = [
+        a for t in (AI_CHAIN, PLATFORMS, AI_PLUS) for a, n in t.items() if n == name
+    ]
+    moved = _us_move(title, name, aliases)
+    kind, bonus = _event(title)
+    if (
+        name in DUAL_LISTED
+        and not moved
+        and not BUSINESS.search(title)
+        and not US_QUOTE_CONTEXT.search(title)
+        and any(
+            re.search(re.escape(a) + r"[^，。；]{0,20}?(?:" + MOVE.pattern + ")", title)
+            for a in aliases
+        )
+    ):
+        return None  # 两地上市公司在别的市场的股价异动（台股台积电、阿姆斯特丹阿斯麦）
+    has_chain = any(g == "chain" for g, _ in _entities(title))
+    plus_word = bool(AI_PLUS_TERMS.search(title))
+    if not has_chain:
+        # 产业链公司的消息都算；平台巨头 / 特斯拉的非 AI 消息（iPhone 涨价、欧盟罚款、销量）不进本节
+        if name in AI_WORD_ONLY and not ai_word:
+            return None
+        if group == "platform" and not (ai_word or moved):
+            return None
+        if name in PLUS_NEEDS_AI and not (ai_word or plus_word or moved):
+            return None
+    plus = group == "plus" or plus_word
+    score = 60.0 + bonus + (_move_bonus(title) if moved else 0.0)
+    score += 5.0 if name in BELLWETHERS else 0.0
+    return {
+        "category": "AI+" if plus else "AI 产业",
+        "entity": name,
+        "kind": "异动" if moved and kind == "其他" else kind,
+        "score": score,
+    }
 
 
-def _event_key(title: str) -> str:
-    """同一宏观事件跨媒体只留一条；其他内容按规范化标题精确去重。"""
-    fed = re.search(
-        r"美联储.*?(\d{1,2})月.*?(加|降)息\s*(\d+(?:\.\d+)?)\s*个基点.*?([\d.]+)\s*%",
-        title,
-    )
-    if fed:
-        return "fed:" + ":".join(fed.groups())
+def _norm_title(title: str) -> str:
     return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", title.lower())
 
 
@@ -222,12 +307,15 @@ def _impact(row: dict[str, Any], category: str, cfg: dict[str, Any]) -> str:
     if assessed["matched_industries"]:
         names = "、".join(assessed["matched_industries"])
         return f"{names}：{impact_narrative({**row, **assessed})}"
-    if category == "美联储与宏观":
-        return "全球风险偏好与成长板块估值；仅作信息分析，不改变交易权限"
-    return "A 股同行业与科技成长情绪映射；仅作信息分析，不改变交易权限"
+    if category == "美联储":
+        return "全球风险偏好与成长股估值；仅作信息分析，不改变交易权限"
+    if category == "AI+":
+        return "A 股 AI 应用 / 机器人情绪映射；仅作信息分析，不改变交易权限"
+    return "A 股 AI 算力链情绪映射；仅作信息分析，不改变交易权限"
 
 
 def _window(day: str, session: str) -> tuple[datetime | None, datetime | None]:
+    """``day`` 是报告日历日（0905 休市日也是当天日期，不是上一交易日）。"""
     if session == "1700":
         start = datetime.fromisoformat(f"{day}T08:50:00").replace(tzinfo=CN_TZ)
         end = datetime.fromisoformat(f"{day}T17:00:00").replace(tzinfo=CN_TZ)
@@ -243,17 +331,107 @@ def _window(day: str, session: str) -> tuple[datetime | None, datetime | None]:
     )
 
 
+def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """跨源去重：规范化标题相同，或同一公司（事件）同类消息相隔 ≤DEDUPE_MINUTES 分钟 ⇒ 一条。
+    展示优先财联社那条（有文章链接），其次分高、较早；排序分取组内最高。来源合并计数。"""
+    clusters: list[dict[str, Any]] = []
+    for c in sorted(cands, key=lambda x: x["_local"]):
+        hit = None
+        for cl in clusters:
+            same_title = c["_norm"] in cl["_norms"]
+            same_event = (
+                c["entity"]
+                and c["entity"] == cl["entity"]
+                and c["kind"] == cl["kind"]
+                and c["_local"] - cl["_last"] <= timedelta(minutes=DEDUPE_MINUTES)
+            )
+            if same_title or same_event:
+                hit = cl
+                break
+        if hit is None:
+            clusters.append(
+                {**c, "_norms": {c["_norm"]}, "_last": c["_local"], "_members": [c]}
+            )
+            continue
+        hit["_norms"].add(c["_norm"])
+        hit["_last"] = max(hit["_last"], c["_local"])
+        hit["_members"].append(c)
+    out = []
+    for cl in clusters:
+        best = max(
+            cl["_members"],
+            key=lambda m: (
+                m.get("source_id") == "cls_telegraphs",
+                m["importance_score"],
+                -m["_local"].timestamp(),
+            ),
+        )
+        best = {
+            **best,
+            "importance_score": max(m["importance_score"] for m in cl["_members"]),
+        }
+        out.append(
+            {
+                **best,
+                "source_ids": sorted(
+                    {str(m.get("source_id") or "unknown") for m in cl["_members"]}
+                ),
+                "source_names": sorted(
+                    {
+                        str(m.get("source_name") or m.get("source_id") or "unknown")
+                        for m in cl["_members"]
+                    }
+                ),
+            }
+        )
+    return out
+
+
+def _select(items: list[dict[str, Any]], max_items: int) -> list[dict[str, Any]]:
+    """美股收盘 ≤1（首位）→ AI 产业 / AI+ 按分数 → 美联储 ≤1（末位，名额不够时先让出）。"""
+
+    def rank(x: dict[str, Any]) -> tuple:
+        return (x["importance_score"], x["published_at"])
+
+    close = sorted(
+        (x for x in items if x["category"] == "美股收盘"), key=rank, reverse=True
+    )[:1]
+    fed = sorted(
+        (x for x in items if x["category"] == "美联储"), key=rank, reverse=True
+    )[:1]
+    ai = sorted(
+        (x for x in items if x["category"] in ("AI 产业", "AI+")),
+        key=rank,
+        reverse=True,
+    )
+    picked = close + ai[: max(0, max_items - len(close))]
+    if len(picked) < max_items:
+        picked += fed
+    return picked[: max(0, max_items)]
+
+
 def build_us_market_report(
     day: str,
     session: str,
     *,
     rows: list[dict[str, Any]] | None = None,
     news_path: Path | None = None,
-    max_items: int = 5,
+    max_items: int = MAX_ITEMS,
 ) -> dict[str, Any]:
-    """构造单时点小节数据；测试可直接注入 rows，生产只读 normalized JSON。"""
+    """构造单时点小节数据；``day`` = 报告日历日。测试可直接注入 rows，生产只读当日 normalized JSON。"""
     start, end = _window(day, session)
     issue = cls_collection_issue(day)
+    base: dict[str, Any] = {
+        "date": day,
+        "session": session,
+        "window_start": start.isoformat() if start else None,
+        "window_end": end.isoformat() if end else None,
+        "collection_issue": issue,
+        "items": [],
+    }
+    if start is None or end is None:
+        # v0.641：窗口算不出来不是「无新增」
+        return {**base, "status": "unavailable", "reason": "window_unknown"}
     if rows is None:
         path = (
             news_path
@@ -262,80 +440,58 @@ def build_us_market_report(
         rows = read_json_or(path, None)
     if not isinstance(rows, list):
         return {
-            "date": day,
-            "session": session,
+            **base,
             "status": "unavailable",
             "reason": "normalized_news_unavailable",
-            "window_start": start.isoformat() if start else None,
-            "window_end": end.isoformat() if end else None,
-            "collection_issue": issue,
-            "items": [],
         }
-    grouped: dict[str, dict[str, Any]] = {}
+    cands = []
     for row in rows:
         if not isinstance(row, dict):
             continue
-        selected = _candidate(row)
-        local = _local_time(row.get("published_at"))
-        if selected is None or local is None:
-            continue
-        if start is None or end is None or not (start <= local <= end):
-            continue
-        category, score = selected
         title = str(row.get("title") or "").strip()
-        key = _event_key(title)
-        source_id = str(row.get("source_id") or "unknown")
-        source_name = str(row.get("source_name") or source_id)
-        if key not in grouped:
-            grouped[key] = {
-                **row,
-                "title": title,
-                "published_at": local.isoformat(timespec="seconds"),
-                "category": category,
-                "importance_score": score,
-                "source_ids": {source_id},
-                "source_names": {source_name},
-            }
+        local = _local_time(row.get("published_at"))
+        if local is None or not (start <= local <= end):
             continue
-        current = grouped[key]
-        current["source_ids"].add(source_id)
-        current["source_names"].add(source_name)
-        if (score, local.isoformat(), source_id == "cls_telegraphs") > (
-            current["importance_score"],
-            current["published_at"],
-            current.get("source_id") == "cls_telegraphs",
-        ):
-            sources = (current["source_ids"], current["source_names"])
-            grouped[key] = {
+        hit = classify(title)
+        if hit is None:
+            continue
+        cands.append(
+            {
                 **row,
                 "title": title,
                 "published_at": local.isoformat(timespec="seconds"),
-                "category": category,
-                "importance_score": score,
-                "source_ids": sources[0],
-                "source_names": sources[1],
+                "category": hit["category"],
+                "entity": hit["entity"],
+                "kind": hit["kind"],
+                "importance_score": hit["score"],
+                "_local": local,
+                "_norm": _norm_title(title),
             }
-    items = list(grouped.values())
-    items.sort(
-        key=lambda item: (item["importance_score"], item["published_at"]),
-        reverse=True,
-    )
+        )
+    items = _dedupe(cands)
+    picked = _select(items, max_items)
     cfg = read_json_or(RSS_FILTER_CONFIG_FILE, {})
-    for item in items:
-        item["source_ids"] = sorted(item["source_ids"])
-        item["source_names"] = sorted(item["source_names"])
+    for item in picked:
+        for k in [k for k in item if k.startswith("_")]:
+            item.pop(k)
         item["source_count"] = len(item["source_ids"])
         item["impact"] = _impact(item, item["category"], cfg)
     return {
-        "date": day,
-        "session": session,
+        **base,
         "status": "degraded" if issue else "ok",
-        "window_start": start.isoformat() if start else None,
-        "window_end": end.isoformat() if end else None,
-        "collection_issue": issue,
         "candidate_count": len(items),
-        "items": items[: max(0, max_items)],
+        "items": picked,
     }
+
+
+def _window_text(report: dict[str, Any]) -> str:
+    a, b = (
+        _local_time(report.get("window_start")),
+        _local_time(report.get("window_end")),
+    )
+    if a is None or b is None:
+        return "待确认"
+    return f"{a:%m-%d %H:%M}～{b:%m-%d %H:%M}"
 
 
 def render_us_market_news(
@@ -345,27 +501,51 @@ def render_us_market_news(
     session: str,
     report: dict[str, Any] | None = None,
 ) -> None:
-    """就地追加同一小节；0905 / 1700 不各写一份表格模板。"""
-    report = report or build_us_market_report(day, session)
+    """就地追加同一小节（0905 / 1700 共用）；``day`` = 报告日历日。
+
+    旁路隔离：本节只读本地文件、不影响交易权限，生成异常只 WARN 并在节内写明，不打断整份报告。"""
+    try:
+        report = report or build_us_market_report(day, session)
+    except Exception as exc:  # noqa: BLE001 — 信息节旁路隔离，异常写进报告
+        print(f"[WARN] 美股重要动态生成失败：{exc!r}", file=sys.stderr)
+        lines += [
+            "",
+            "### 美股重要动态",
+            "",
+            f"- 本节生成失败（{type(exc).__name__}），不影响报告其他部分。",
+        ]
+        return
+    issue_note = (
+        "；财联社采集不完整（见上方消息节），可能有遗漏"
+        if report.get("collection_issue")
+        else ""
+    )
     lines += [
         "",
         "### 美股重要动态",
         "",
-        f"> 窗口：{report.get('window_start') or '待确认'}～{report.get('window_end') or '待确认'}（北京时间）；最多展示 5 条，不影响交易权限。",
+        f"> 窗口：{_window_text(report)}（北京时间）{issue_note}。聚焦 AI 产业与 AI+，另附 AI 相关的美股收盘综述、"
+        f"美联储动态各最多 1 条；最多展示 {MAX_ITEMS} 条，不影响交易权限。",
         "",
     ]
-    if report.get("collection_issue"):
-        lines.append(f"- ⚠️ {report['collection_issue']}。")
     if report.get("status") == "unavailable":
-        lines.append("- 美股规范化消息源不可用，本节不作空窗推断。")
+        if report.get("reason") == "window_unknown":
+            lines.append("- 交易日历取不到上一交易日，窗口待确认，本节不作空窗推断。")
+        else:
+            lines.append("- 美股规范化消息源不可用，本节不作空窗推断。")
         return
     items = report.get("items") or []
     if not items:
-        lines.append("- 当前窗口无符合重要性门槛的新增美股动态。")
+        if report.get("collection_issue"):
+            lines.append(
+                "- 当前窗口未见符合条件的 AI 相关美股动态；采集不完整，不能据此判断无新增。"
+            )
+        else:
+            lines.append("- 当前窗口无符合条件的 AI 相关美股动态。")
         return
     lines += [
-        "| 时间 | 动态 | 行业影响 |",
-        "|---|---|---|",
+        "| 时间 | 类别 | 动态 | 行业影响 |",
+        "|---|---|---|---|",
     ]
     for row in items:
         local = _local_time(row.get("published_at"))
@@ -374,6 +554,6 @@ def render_us_market_news(
         impact = str(row.get("impact") or "待确认").replace("|", "／")
         source = "、".join(row.get("source_names") or [])
         lines.append(
-            f"| {time_text} | {render_cls_article({**row, 'title': title})}"
+            f"| {time_text} | {row.get('category') or '待确认'} | {render_cls_article({**row, 'title': title})}"
             f"<br>{source} | {impact} |"
         )
