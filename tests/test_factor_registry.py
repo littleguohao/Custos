@@ -760,7 +760,7 @@ class TestCharacterizationSnapshot:
         "s_shape": "e5ce9b0517c3",  # v0.218…B2 更新（score 规范入口槽上移接管）
         "sector_mainstream": "2f6b4e2841cc",
         "sector_phase": "3fb204571d9e",
-        "volume_detectors": "33ec8965a8ee",  # v0.223…B4 更新（detect 打包门面接管）
+        "volume_detectors": "e9f3e2f1192b",  # v0.648 detect 门面加 base_volume（owner 2026-12-03 底部放量上 live）
         "wave_type": "c700313d395f",  # v0.597 二次启动窗口边界修复（owner review 2026-11-25）
         "weekly_j": "4e64459f31a6",
     }

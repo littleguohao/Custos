@@ -217,8 +217,8 @@ def test_score_positive_zhixing_and_ignition_add():
     # v0.61：知行多头 6->9；v0.636（owner 2026-12-01）B1 点火退役 8->0
     assert c.get("zhixing_bull") == 9 and c.get("b1_ignition") == 0
     assert (
-        c.get("ignition") == 4 and c.get("pullback_shrink") == 5
-    )  # v0.61：回调缩量 3->5
+        c.get("ignition") == 0 and c.get("pullback_shrink") == 5
+    )  # v0.61：回调缩量 3->5；v0.648 放量点火并入底部放量 4->0
     assert (
         s1["score_detail"]["technical_score"] >= s0["score_detail"]["technical_score"]
     )

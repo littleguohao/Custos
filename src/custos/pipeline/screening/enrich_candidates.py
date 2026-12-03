@@ -767,6 +767,9 @@ def _assemble_metrics(
         "leader_volume": _vol["leader_volume"],
         "three_lows": check_three_lows(df),
         "bottom_volume": _vol["bottom_volume"],
+        "base_volume": _vol[
+            "base_volume"
+        ],  # v0.648 底部放量（技术分 ⭐⭐ +6 / ⭐⭐⭐ +10）
         # --- 知行量价 + 出货识别（good_b1 / 出货五方式，阈值待回测，实际值落盘） ---
         "zhixing": zx,
         "ignition": ev["ignition"],

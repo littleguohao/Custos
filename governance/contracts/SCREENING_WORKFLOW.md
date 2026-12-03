@@ -200,7 +200,8 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 |---|---|---|---|
 | five_day_entry | CZ §十六 | 三条件缺一不可：收盘>MA5；连续3日放量（递增或均≥20日均量）；近7日存在单日量≥前一日×1.45 | 1.45 / 7日 |
 | volume_sustain | CZ §14.6 | 近13日量峰值日：峰值日≥7日前且其后日均量≥峰值×55% → mainline_confirmed；连续3日量<峰值×55% → retreat；否则 neutral | 55% / 13日 / 3日 / 7日（待回测） |
-| leader_volume | CZ §九 | 连续3日量 ≥ 前20日最低日量×1.7 | 1.7 |
+| leader_volume | CZ §九 | 连续3日量 ≥ 前20日最低日量×1.7（🔄 v0.648 技术分归零，只留资金意图证据与研究） | 1.7 |
+| base_volume | owner 2026-11-24~12-03 合并定义（底部放量） | 近 120 根最低收盘定底部（当根最低不算）；底部 L = 价位 ≤ 最低×1.1 的平台底；⭐⭐ = L 当根前后 1 根内连续 3 根放量（≥地量 1.7 倍、均量 ≥ 前 20 日均量 1.5 倍），⭐⭐⭐ = L 前后 5 根内巨量（≥250 日均量 2 倍且 ≥ 前 60 日均量 2 倍）；L 在年度区间下半部、L 前是下跌或下跌后的横盘 | 定义校准 mining_v10 16/16 |
 | three_lows | CZ §九/§18.6 | 低价格（收盘自250日高点回撤≥40%）+ 低量（当日量<250日均量×30%）；第三维"低关注度"非量价可计算不输出 | 40% / 30%（待回测参数） |
 | bottom_volume | CZ §14.6 | 回撤≥40% + 当日量≥250日均量×2 + 当日最低价≥前20日最低价（不再创新低） | 40% / 2倍 / 20日（待回测参数） |
 
@@ -226,7 +227,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 ### 打分与分层整合（score_candidates.py）
 
 - 加分（计入技术分，factor_contrib 逐项落盘；**现值以 registry `scoring.weights` 为准**）：
-  leader_volume +6、bottom_volume +10、repair_signals 每项 +4（上限 +8）、non_one_wave=confirmed +5；
+  底部放量 base_volume ⭐⭐ +6 / ⭐⭐⭐ +10（v0.648，owner 2026-12-03；🔄 取代 leader_volume +6、bottom_volume +10、ignition +4，三项归零）、repair_signals 每项 +4（上限 +8）、non_one_wave=confirmed +5；
   five_day_entry 0（v0.529 退出打分，owner：五日战法属持股规则）。
 - 降档/否决（cap 只降不升）：
   - wave_type=sprint → 最高 B（B1 §四.0：冲刺波后首个 B1 禁买），
@@ -255,7 +256,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 来源：优质 B1 图集 + 主力出货五方式图集，落地为确定性因子（阈值待回测、实际值随候选落盘）。知行趋势线严格对齐通达信 ZSDKX。
 
 - **知行指标**（`technical_monitor.zhixing_state`）：`QSX=EMA(EMA(C,10),10)`（白线/快）、`DKS=(MA14+MA28+MA57+MA114)/4`（黄线/慢）；多头 `QSX>DKS`，金叉=上穿当日；需 ≥114 根，否则 available=false。
-- **正向因子**（`enrich`，进 `technical_score` 加分）：知行多头 `qsx_gt_dks`(+6)、放量点火 `ignition`(+4)、回调缩量企稳 `pullback_shrink`(+3)、复合 `b1_ignition`（=（J<13 或 反转K）+ 缩量企稳 +（近N日金叉 或 点火）；🔄 v0.636 owner 2026-12-01 退役，8→0，由 B1 健康回调组合包表达，只留给研究）、沿短线上行 `ride_above_fast`。
+- **正向因子**（`enrich`，进 `technical_score` 加分）：知行多头 `qsx_gt_dks`(+6)、放量点火 `ignition`（🔄 v0.648 归零，并入底部放量；仍作门内提醒判据）、回调缩量企稳 `pullback_shrink`(+3)、复合 `b1_ignition`（=（J<13 或 反转K）+ 缩量企稳 +（近N日金叉 或 点火）；🔄 v0.636 owner 2026-12-01 退役，8→0，由 B1 健康回调组合包表达，只留给研究）、沿短线上行 `ride_above_fast`。
 - **负向因子**（`enrich.detect_distribution`，出货五方式）：① 顶部天量大阴、② 次高点巨量长阴、③ 阶梯放量跌破 QSX（白线用 QSX）、④ 双头双巨阴、⑤ 顶部绿肥红瘦；命中 ①/② 或 ≥2 项 → `risk_level=high`，否则 `watch`。
 - **打分接入**：`score_candidates` 新增 `distribution_cap`（registry `scoring.cap_rules`，默认开）——high→封 D；watch 只标记、不封顶（v0.530，技术分 −10 照旧）；关闭则仅记 `distribution_detected_cap_disabled`、不降档。
 - **落盘**：候选带 `zhixing/ignition/pullback_shrink/ride_above_fast/b1_ignition/distribution`，`entry_reason` 追加"知行多头/出货信号:*"（🔄 v0.636 起不再出「知行B1点火确认」）。

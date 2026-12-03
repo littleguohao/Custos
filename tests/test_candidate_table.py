@@ -560,3 +560,17 @@ def test_three_lows_uses_recent5_mean_v0583():
     vol[-1] = 3000.0  # 当根放量把近 5 根均量拉到 0.84 倍
     df["volume"] = vol
     assert ec.check_three_lows(df)["hit"] is False
+
+
+def test_trigger_cell_shows_base_volume_v0648():
+    """owner 2026-12-03：触发列 CZ 标签显示底部放量星级，不再显示龙头量 / 底部巨量。"""
+    from custos.pipeline.screening import candidate_table as ct
+
+    c = {
+        "base_volume": {"hit": True, "stars": "⭐⭐⭐", "level": 3},
+        "leader_volume": {"hit": True},
+        "bottom_volume": {"hit": True},
+    }
+    assert ct._cz_tags(c) == "底部放量⭐⭐⭐"
+    assert ct._cz_tags({"leader_volume": {"hit": True}}) == "-"
+    assert "底部放量" not in ct._evidence_cell(c)

@@ -125,8 +125,12 @@ DEFAULT_TECH_WEIGHTS: dict[str, Any] = {
     "relative_strength_strong": 0,  # v0.529（owner 2026-11-16，#124）：非 B1 规则，15→0
     # B1/CZ 对齐加分
     "five_day_entry": 0,  # v0.529（owner 2026-11-16）：五日战法是持股规则不是 B1 形态，8→0
-    "leader_volume": 6,
-    "bottom_volume": 10,
+    # v0.648（owner 2026-12-03）：底部放量上 live，取代龙头量能 6 / 底部巨量 10 / 放量点火 4——三项归零，
+    # 检测器与落盘字段留给资金意图证据与研究。底部放量定义校准 mining_v10 16/16
+    "leader_volume": 0,
+    "bottom_volume": 0,
+    "base_volume_l2": 6,  # 底部放量 ⭐⭐（连续放量，沿用龙头量能分值）
+    "base_volume_l3": 10,  # 底部放量 ⭐⭐⭐（巨量，沿用底部巨量分值）
     "repair_signals_each": 4,  # v0.61：每项 3→4
     "repair_signals_cap": 8,  # v0.61：上限 6→8
     "non_one_wave_confirmed": 5,
@@ -143,7 +147,7 @@ DEFAULT_TECH_WEIGHTS: dict[str, Any] = {
     "zhixing_close_above_qsx": 5,
     "zhixing_in_qsx_dks_band": 5,
     # 点火/缩量企稳/复合确认 + B1 健康回调组合包
-    "ignition": 4,
+    "ignition": 0,  # v0.648：放量点火并入底部放量（owner 2026-11-24「合并上线时原点火 +4 一并退出」）
     "pullback_shrink": 5,  # v0.61：3→5
     # v0.636（owner 2026-12-01）：B1 点火退役 8→0，由 B1 健康回调组合包表达；放量那条已并入底部放量。
     # R24 三窗 add-one margin 均为负（−7.7 / −15.6 / −3.4）。检测器与落盘字段留给研究
@@ -367,6 +371,12 @@ def _b1_bonus_score(cand: dict, w: dict) -> tuple[int, dict]:
     if bottom.get("available") and bottom.get("hit"):
         score += w["bottom_volume"]
         contrib["bottom_volume"] = w["bottom_volume"]
+    base = cand.get("base_volume") or {}
+    lv = int(base.get("level") or 0) if base.get("available") else 0
+    if lv in (2, 3):
+        key = f"base_volume_l{lv}"
+        score += w[key]
+        contrib[key] = w[key]
     repair_hits = (cand.get("repair_signals") or {}).get("signals") or []
     if repair_hits:
         # v0.61（owner 定向）：每项 3 -> 4、上限 6 -> 8（正例里 J 拐头/缩量止跌
@@ -762,11 +772,10 @@ def _reason_patterns(cand: dict, entry_reason: list) -> None:
 
 
 def _reason_b1cz_signals(cand: dict, entry_reason: list) -> None:
-    """B1/CZ 对齐信号：五日战法/龙头量/底部巨量/修复信号/非一波流。"""
-    if (cand.get("leader_volume") or {}).get("hit"):
-        entry_reason.append("龙头量能")
-    if (cand.get("bottom_volume") or {}).get("hit"):
-        entry_reason.append("底部巨量")
+    """B1/CZ 对齐信号：底部放量/修复信号/非一波流。🔄 v0.648 起「龙头量能」「底部巨量」由「底部放量」取代。"""
+    base = cand.get("base_volume") or {}
+    if base.get("hit"):
+        entry_reason.append(f"底部放量{base.get('stars') or ''}")
     for sig in (cand.get("repair_signals") or {}).get("signals") or []:
         entry_reason.append(f"修复信号:{sig}")
     if (cand.get("non_one_wave") or {}).get("status") == "confirmed":
@@ -1030,6 +1039,7 @@ def _b1cz_passthrough(cand: dict) -> dict:
         "leader_volume": cand.get("leader_volume") or {},
         "three_lows": cand.get("three_lows") or {},
         "bottom_volume": cand.get("bottom_volume") or {},
+        "base_volume": cand.get("base_volume") or {},  # v0.648 候选表证据列
     }
 
 

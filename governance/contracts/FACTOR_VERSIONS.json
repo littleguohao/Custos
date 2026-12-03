@@ -929,8 +929,8 @@
       ]
     },
     "volume_detectors": {
-      "version": 9,
-      "source_digest": "451753b3cf079c326382",
+      "version": 10,
+      "source_digest": "5e6b7cb73d6dac9c5e98",
       "history": [
         {
           "version": 1,
@@ -996,6 +996,11 @@
           "version": 9,
           "date": "2026-12-02",
           "change": "v0.647 底部放量候选：在 120 根里先找最低点定底部，再看底部 L 前后的放量（owner 2026-12-02）；未接 live"
+        },
+        {
+          "version": 10,
+          "date": "2026-12-03",
+          "change": "v0.648 detect 门面加 base_volume，底部放量上 live 取代龙头量能 / 底部巨量 / 放量点火技术分（owner 2026-12-03）"
         }
       ]
     },

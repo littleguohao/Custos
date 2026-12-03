@@ -104,6 +104,7 @@ def test_bonus_factor_contrib_recorded():
         five_day_entry={"hit": True, "available": True},
         leader_volume={"hit": True, "available": True},
         bottom_volume={"hit": True, "available": True},
+        base_volume={"hit": True, "available": True, "level": 3, "stars": "⭐⭐⭐"},
         repair_signals={"signals": ["j_turn_up", "rs_turn_strong"]},
         non_one_wave={"status": "confirmed"},
     )
@@ -116,13 +117,14 @@ def test_bonus_factor_contrib_recorded():
     assert (
         "five_day_entry" not in contrib or contrib["five_day_entry"] == 0
     )  # v0.529：8→0
-    assert contrib["leader_volume"] == 6
-    assert contrib["bottom_volume"] == 10  # v0.58：6→10
+    # v0.648（owner 2026-12-03）：龙头量能 6 / 底部巨量 10 归零，由底部放量 ⭐⭐ +6 / ⭐⭐⭐ +10 取代
+    assert contrib["leader_volume"] == 0 and contrib["bottom_volume"] == 0
+    assert contrib["base_volume_l3"] == 10
     assert contrib["repair_signals"] == 8  # 每项+4，上限+8（v0.61：3/6 -> 4/8）
     assert contrib["non_one_wave_confirmed"] == 5
     # v0.529：强RS 15→0、五日战法 8→0；夹具补 zhixing（QSX>DKX）带来 zhixing_bull +9
-    # ⇒ bbi5 + 反转K4 + j_low24 + 缩量15 + 6+10+8+5 + 9 = 86
-    assert scored["score_detail"]["technical_score"] == 86
+    # ⇒ bbi5 + 反转K4 + j_low24 + 缩量15 + 底部放量⭐⭐⭐10 + 修复8 + 非一波流5 + 9 = 80
+    assert scored["score_detail"]["technical_score"] == 80
 
 
 def test_v058_new_score_items():

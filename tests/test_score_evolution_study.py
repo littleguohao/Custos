@@ -944,8 +944,8 @@ class TestV0LatticeUnits:
         for leg in V0L_LEGS:
             for key in ses._v0_leg_weight_keys(leg):
                 assert ov1[key] == DEFAULT_TECH_WEIGHTS[key]
-        # 32 键 = 30 直映腿（v0.578 +distribution_top_bear） + repair_signals 双键
-        assert len(ov1) == 32
+        # 34 键 = 32 直映腿（v0.578 +distribution_top_bear、v0.648 +base_volume_l2 / l3） + repair_signals 双键
+        assert len(ov1) == 34
 
     def test_mult_overrides_negative_leg_sign_preserved(self):
         """负腿倍率缩放罚分幅度、永不变号；0 = 罚分移除。"""
@@ -1046,7 +1046,7 @@ class TestV0LatticeEndToEnd:
         assert "倍率" in cfg["multiplier_space"]
         assert rep["legs"] == V0L_LEGS  # 腿轴 = 权威清单
         lat = rep["lattice"]
-        assert lat["kind"] == "v0_multiplier" and lat["n_legs"] == 31
+        assert lat["kind"] == "v0_multiplier" and lat["n_legs"] == 33
         assert lat["n_combos"] == 64
         assert lat["default_weights_snapshot"] == DEFAULT_TECH_WEIGHTS
         assert lat["leg_weight_keys"]["repair_signals"] == [
@@ -1109,7 +1109,7 @@ class TestV0LatticeEndToEnd:
         assert c2["judgment_window"] is False
         assert rep["criteria_readings"]["R34-C1"]["top_n_mining"] == 2
         # 单腿臂带腿名且全部有读数
-        assert len(rep["arms"]["single_legs"]) == 31
+        assert len(rep["arms"]["single_legs"]) == len(V0L_LEGS)  # v0.648 起 33 腿
         assert {s["name"] for s in rep["arms"]["single_legs"]} == {
             f"single_{i}" for i in range(len(V0L_LEGS))
         }
@@ -1158,7 +1158,7 @@ class TestV0LatticeEndToEnd:
         assert sens["flips"] == 0
         assert rep["criteria_readings"]["R34-C3"]["flips"] == 0
         for arm in sens["arms"]:
-            assert len(arm["weights"]) == 31
+            assert len(arm["weights"]) == 33
             assert all(w >= 0 for w in arm["weights"])  # 倍率非负
             assert arm["weights"] != rep["top_genome"]["weights"]  # 确实扰动
             assert arm["flip"] is False
@@ -1226,7 +1226,10 @@ class TestV0LatticeEndToEnd:
                 },
             ]
 
-        rep = _run_v0l(tmp_path, FakeRunner(default=_reading(0.5)), collector)
+        # v0.648 起 33 腿：默认 64 格（等倍率 + 33 单腿 + 30 关腿臂）放不下全部关腿边际臂，显式放大上限
+        rep = _run_v0l(
+            tmp_path, FakeRunner(default=_reading(0.5)), collector, "--max-combos", "80"
+        )
         rows = rep["arms"]["lattice"]
         # 等倍率：P = 24 − 10 = 14 < Q = 15 ⇒ 选 Q（rets −0.02/+0.04）
         eq = rep["arms"]["equal_weight"]["reading"]
@@ -1361,7 +1364,7 @@ class TestV0LatticeAddon:
         # C2 机械读数 = top margin − 基准 margin（在场可判）
         assert rep["criteria_readings"]["R34-C2"]["delta_mining"] is not None
         # 灵敏度扰动 31 维（30 倍率 + λ——λ 也是基因组参数同受扰）
-        assert len(rep["sensitivity"]["arms"][0]["weights"]) == 32
+        assert len(rep["sensitivity"]["arms"][0]["weights"]) == 34
         # 每加腿最佳档行 = λ=24
         per = rep["arms"]["addon_per_expr"]
         assert per[0]["expr"] == ADDON_EXPR

@@ -185,3 +185,41 @@ def test_b1_ignition_retired_zero_weight():
     sc._reason_wave_and_zhixing(cand, None, reasons)
     assert reasons == ["知行多头(QSX>DKS)"]
     assert ci.capital_intent_strength({"b1_ignition": {"hit": True}})[1] == 0
+
+
+def test_base_volume_replaces_old_volume_legs_v0648():
+    """owner 2026-12-03：底部放量上 live——⭐⭐ +6 / ⭐⭐⭐ +10；龙头量能、底部巨量、放量点火的技术分归零。"""
+    import json
+
+    from custos.core.paths import CONTRACTS_DIR
+    from custos.pipeline.screening import score_candidates as sc
+
+    w = sc.DEFAULT_TECH_WEIGHTS
+    assert (w["base_volume_l2"], w["base_volume_l3"]) == (6, 10)
+    assert w["leader_volume"] == w["bottom_volume"] == w["ignition"] == 0
+    reg = json.loads(
+        (CONTRACTS_DIR / "SCREEN_FORMULA_REGISTRY.json").read_text(encoding="utf-8")
+    )
+    rw = reg["scoring"]["weights"]
+    assert (rw["base_volume_l2"], rw["base_volume_l3"]) == (6, 10)
+    assert rw["leader_volume"] == rw["bottom_volume"] == rw["ignition"] == 0
+
+    def contrib(base):
+        return sc.technical_score({"base_volume": base})[2]
+
+    assert contrib({"available": True, "hit": True, "level": 2, "stars": "⭐⭐"}) == {
+        "base_volume_l2": 6
+    }
+    assert contrib({"available": True, "hit": True, "level": 3, "stars": "⭐⭐⭐"}) == {
+        "base_volume_l3": 10
+    }
+    assert contrib({"available": True, "hit": False, "level": 0}) == {}
+    reasons: list = []
+    sc._reason_b1cz_signals(
+        {
+            "base_volume": {"hit": True, "stars": "⭐⭐⭐"},
+            "leader_volume": {"hit": True},
+        },
+        reasons,
+    )
+    assert reasons == ["底部放量⭐⭐⭐"]

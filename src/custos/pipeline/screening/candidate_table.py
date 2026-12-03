@@ -47,13 +47,10 @@ WAVE_LABELS = {"buildup": "建仓", "rally": "拉升", "sprint": "冲刺"}
 
 
 def _cz_tags(c: dict) -> str:
-    """CZ 标签紧凑拼接：龙头量/底部巨量。🔄 v0.576 去掉「五日」（v0.529 已退出打分，owner 2026-11-24：不再显示）与「撤退」（owner 2026-11-24 去掉）。"""
-    tags = []
-    if (c.get("leader_volume") or {}).get("hit"):
-        tags.append("龙头量")
-    if (c.get("bottom_volume") or {}).get("hit"):
-        tags.append("底部巨量")
-    return "、".join(tags) or "-"
+    """CZ 标签：底部放量⭐⭐ / ⭐⭐⭐（v0.648，技术分 +6 / +10）。
+    🔄 v0.648 前显示「龙头量」「底部巨量」（已并入底部放量、技术分归零）；v0.576 去掉「五日」与「撤退」。"""
+    bv = c.get("base_volume") or {}
+    return f"底部放量{bv.get('stars') or ''}" if bv.get("hit") else "-"
 
 
 def _fmt(v: Any, suffix: str = "") -> str:
@@ -309,7 +306,7 @@ COLUMN_LEGEND = [
     ),
     (
         "触发",
-        "公式命中 · 模式标签（BBI上/低J/缩量/反转K/强RS）· CZ 标签（龙头量/底部巨量）· 波浪（建仓/拉升/冲刺）",
+        "公式命中 · 模式标签（BBI上/低J/缩量/反转K/强RS）· CZ 标签（底部放量⭐⭐ / ⭐⭐⭐，v0.648 起取代龙头量 / 底部巨量）· 波浪（建仓/拉升/冲刺）",
     ),
     (
         "证据标记",
