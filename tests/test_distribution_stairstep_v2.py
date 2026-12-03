@@ -75,3 +75,28 @@ def test_live_stairstep_unchanged():
         "stairstep_vol_decline"
     ]
     assert set(sig) == {"hit", "detail"}
+
+
+def _stair_after_strong_bulls(bear_vols):
+    """200 根慢涨，顶部前最后 3 根阳线量 2000；顶部后 3 根阴线按 bear_vols 放量。"""
+    close = [10 + 0.05 * i for i in range(200)]  # 200 根：DKS 要足够历史才有值
+    open_ = [c - 0.02 for c in close]
+    vol = [1000.0] * 197 + [2000.0] * 3
+    top = close[-1]
+    for k, v in enumerate(bear_vols):  # 每根跌 7%，第 3 根收盘跌破 DKS（平量也算）
+        o = top * (1 - 0.08 * k)
+        close.append(o * 0.93)
+        open_.append(o)
+        vol.append(v)
+    close += [close[-1]] * 10
+    open_ += [close[-1]] * 10
+    vol += [800.0] * 10
+    return _df(close, open_, vol)
+
+
+def test_stair_volume_compared_with_bulls_v0651():
+    """owner 2026-12-03 #14「量放的不大，跟阳线比」：连阴段均量 < 段前 3 根阳线均量 × 0.9 ⇒ 不算。"""
+    weak = dsm.check_stairstep_top(_stair_after_strong_bulls((1700.0, 1720.0, 1740.0)))
+    assert weak["hit"] is False  # 段均 1720 / 阳线 2000 = 0.86
+    ok = dsm.check_stairstep_top(_stair_after_strong_bulls((1900.0, 1950.0, 2000.0)))
+    assert ok["hit"] and ok["vol_vs_bull"] == 0.975

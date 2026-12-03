@@ -348,6 +348,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   🔄 **上 live（v0.649，owner 2026-12-03「不用再抽了」「受限改成提醒吧」「可以上 live」）**：定义 v2 直接上 live，不出复验图集；1800 冲刺波由「受限」改「提醒」（`cap_rules.sprint_wave` 关，风险列「冲刺波（提醒）」，开关保留）。wave_type v6；图集归档 `_archive_labeled/`。
 - **出货 ③ 阶梯放量 v2 候选（owner 2026-12-03「stairstep__mining_v2 的识别都有问题，需要 120 根 K 线都看，找到顶部附近有特征的才行」）**：现行 ③ 只看最近 5 根、不找顶部、连阴不要求放量，J<13 抽样（400 只、5.7 万根）命中 53.6%。
   候选 `distribution.check_stairstep_top`（未接 live）：① 近 120 根最高收盘为顶部，且高于它前面 20 根收盘；② 顶部到其后 5 根内开始，连续 ≥3 根放量阴（比前一根量大或 ≥ 前 5 日均量；阴阳按顶部口径）；③ 连阴段内或其后 2 根内收盘放量跌破 QSX（量比 ≥1.2）或跌破 DKS。J<13 抽样命中 3.3%，跌破那根距今中位 58 根。`stairstep__mining_v2`（未逐张填）移入 `_archive_retired/`；复验图集 `stairstep_v2__mining_v1`（16 张：成立 8 + 边界 8，种子 20261210），图上标顶部、逐根放量阴与跌破那根。
+  **读回 `stairstep_v2__mining_v1`（owner 2026-12-03 labels24.csv）**：对 14 / 错 2，都是成立类判错——#5 002066「你标记的这几个没有明显放量，8-16 这根是明显放量」（连阴段均量只有段前 3 根阳线的 0.77）、#14 600858「这个量放的不大，跟阳线比」（0.85）；已标对的 10 张最低 0.98。
+  落地（v0.651，候选，未接 live）：加「跟阳线比」——连阴段均量 ≥ 段前最近 3 根阳线均量 × 0.9（`DIST_STAIR_BULL_N` / `DIST_STAIR_VS_BULL`）；16/16，J<13 抽样命中 3.3% → 2.5%（估）。#11 000151 备注「6-5 是顶部放量」：顶部放量阴线（①）已识别，按「找最近的」落在 6-6；#5 的 8-16（离顶部 21 根、回到顶部 0.98 处的放量阴）①② 都没识别，另记。复验图集 `stairstep_v2__mining_v2`。
 
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
@@ -437,10 +439,12 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST_HUGE_VOL_WIN` | 20 | 待回测：天量对比窗口（日） | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_MIN_BARS` | 3 | 待回测：阶梯放量阴线最少连续根数 | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_BREAK_VR` | 1.2 | 待回测：放量跌破QSX的量比下限 | active；R2 | 未校准 |
-| `distribution` | `DIST_STAIR_LOOKBACK` | 120 | ③ v2 候选：在近 120 根（= 图集根数）里找顶部（最高收盘） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
-| `distribution` | `DIST_STAIR_TOP_NEAR` | 5 | ③ v2 候选：连阴段第一根距顶部 ≤5 根 | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
-| `distribution` | `DIST_STAIR_BREAK_AFTER` | 2 | ③ v2 候选：跌破趋势线那根在连阴段内或其后 ≤2 根（抽样 ×0.8 / ×1.2 无变化） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
-| `distribution` | `DIST_STAIR_PEAK_WIN` | 20 | ③ v2 候选：顶部须高于它前面 20 根收盘（图左边界上的下跌途中不算顶部） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
+| `distribution` | `DIST_STAIR_LOOKBACK` | 120 | ③ v2 候选：在近 120 根（= 图集根数）里找顶部（最高收盘） | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
+| `distribution` | `DIST_STAIR_TOP_NEAR` | 5 | ③ v2 候选：连阴段第一根距顶部 ≤5 根 | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
+| `distribution` | `DIST_STAIR_BREAK_AFTER` | 2 | ③ v2 候选：跌破趋势线那根在连阴段内或其后 ≤2 根（抽样 ×0.8 / ×1.2 无变化） | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
+| `distribution` | `DIST_STAIR_BULL_N` | 3 | ③ v2 候选：「跟阳线比」取连阴段之前最近 3 根阳线（v0.651） | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
+| `distribution` | `DIST_STAIR_VS_BULL` | 0.9 | ③ v2 候选：连阴段均量 ≥ 那 3 根阳线均量 × 0.9（已标对的最低 0.98、错的 0.77 / 0.85） | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
+| `distribution` | `DIST_STAIR_PEAK_WIN` | 20 | ③ v2 候选：顶部须高于它前面 20 根收盘（图左边界上的下跌途中不算顶部） | active；R2 | 已标 · 候选（`stairstep_v2__mining_v1` 16/16） |
 | `distribution` | `DIST_TOP_WINDOW` | 10 | 待回测：顶部区间（绿肥红瘦/双头）窗口 | active；R2 | 未校准 |
 | `distribution` | `DIST_DOUBLE_TOP_TOL` | 3.0 | 待回测：双头两顶相近容差% | active；R2 | 未校准 |
 | `distribution` | `DIST_MIN_VOL_MA20_FRAC` | 0.05 | 待回测：vol_ma20 低于全序列均量×此比例时视为近零（派发检测器 available=False） | active；R2 | 未校准 |

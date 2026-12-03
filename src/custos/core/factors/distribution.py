@@ -54,6 +54,10 @@ DIST_STAIR_BREAK_VR = 1.2  # 待回测：放量跌破QSX的量比下限
 DIST_STAIR_LOOKBACK = 120  # 候选：在近 120 根（= 图集根数）里找顶部（最高收盘）
 DIST_STAIR_TOP_NEAR = 5  # 候选：连阴段第一根距顶部 ≤5 根（顶部那根本身是阴线也算）
 DIST_STAIR_BREAK_AFTER = 2  # 候选：跌破趋势线那根在连阴段内或其后 ≤2 根
+DIST_STAIR_BULL_N = (
+    3  # 候选：「跟阳线比」——取连阴段之前最近 3 根阳线（往回最多 40 根找）
+)
+DIST_STAIR_VS_BULL = 0.9  # 候选：连阴段均量 ≥ 那 3 根阳线均量 × 0.9（owner 2026-12-03 #14「量放的不大，跟阳线比」、#5「没有明显放量」；已标对的最低 0.98、错的 0.77 / 0.85）
 DIST_STAIR_PEAK_WIN = 20  # 候选：顶部须高于它前面 20 根的收盘（含图左边界之外）——图一开始就在跌的，左边界那根不是顶部
 DIST_TOP_WINDOW = 10  # 待回测：顶部区间（绿肥红瘦/双头）窗口
 DIST_DOUBLE_TOP_WIN = 60  # 待回测：双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗）
@@ -142,7 +146,8 @@ def check_stairstep_top(df) -> dict[str, Any]:
     1. **顶部**：近 DIST_STAIR_LOOKBACK 根里的最高收盘，且高于它前面 DIST_STAIR_PEAK_WIN 根的收盘（图左边界上的下跌途中不算）；
        顶部之后不足 DIST_STAIR_MIN_BARS 根 ⇒ 还没走出连阴，不算；
     2. **连续放量阴**：从顶部到其后 DIST_STAIR_TOP_NEAR 根内开始，连续 ≥ DIST_STAIR_MIN_BARS 根放量阴（讲义「新高后连续阶梯 / 平量放量阴线」）；
-    3. **跌破趋势线**：连阴段内或其后 DIST_STAIR_BREAK_AFTER 根内，收盘跌破 QSX 且量比 ≥ DIST_STAIR_BREAK_VR，或收盘跌破 DKS（平量也算）。
+    3. **跟阳线比**：连阴段均量 ≥ 段前最近 DIST_STAIR_BULL_N 根阳线均量 × DIST_STAIR_VS_BULL（v0.651，owner「跟阳线比」）；
+    4. **跌破趋势线**：连阴段内或其后 DIST_STAIR_BREAK_AFTER 根内，收盘跌破 QSX 且量比 ≥ DIST_STAIR_BREAK_VR，或收盘跌破 DKS（平量也算）。
     多段都满足时取离顶部最近的一段。🔄 对照现行 ③（``_leg_stairstep_vol_decline``）：只看最近 5 根、不找顶部、连阴不要求放量。"""
     close, _high, _low, vol = _ohlcv_arrays(df)
     open_ = df["open"].astype(float).to_numpy()
@@ -164,6 +169,15 @@ def check_stairstep_top(df) -> dict[str, Any]:
         cnt = e - s
         if cnt < DIST_STAIR_MIN_BARS:
             continue
+        bulls = [
+            k
+            for k in range(s - 1, max(0, s - 40), -1)
+            if candle_side(open_[k], close[k], close[k - 1], "top") > 0
+        ][: int(DIST_STAIR_BULL_N)]
+        bull_vol = float(vol[bulls].mean()) if bulls else 0.0
+        vs_bull = float(vol[s:e].mean()) / bull_vol if bull_vol else None
+        if vs_bull is None or vs_bull < DIST_STAIR_VS_BULL:
+            continue
         for t in range(s, min(n, e - 1 + int(DIST_STAIR_BREAK_AFTER) + 1)):
             vrt = _vol_ratio5(vol, t)
             below_q = (
@@ -179,6 +193,7 @@ def check_stairstep_top(df) -> dict[str, Any]:
                     "end": e - 1,
                     "break_i": t,
                     "consecutive_bears": cnt,
+                    "vol_vs_bull": round(vs_bull, 3),
                     "below": "qsx" if below_q else "dks",
                     "vol_ratio5": round(vrt, 3) if vrt is not None else None,
                     "bars_ago": n - 1 - t,
