@@ -335,6 +335,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
     ③ ⭐⭐ = 底部 L 当根和前后 1 根内的连续 3 根放量，⭐⭐⭐ = 底部 L 前后 5 根内的巨量，量能门槛同 v0.643；所有底部 L 里取最强（「放量越大越好」）；④ 底部 L 在年度区间下半部、L 前走势是下跌或下跌后的横盘。
     🔄 停用 v0.570~v0.646 的「近 20 根内找放量再回头找底部低点」（BV_WINDOW / BV_BASE_LOW_WIN / BV_PLATFORM_WIN / BV_MAX_ABOVE_LOW）。126 张一致 83 → 89（v2 19、v3 32 → 37、v4 7 → 9、v6 11 → 12、v8 14 → 12）。
     J<13 样本点命中升到 ⭐⭐ 9.3%、⭐⭐⭐ 16.1%（回看从 20 根放到 120 根）。mining_v9（未标）归档，复验改标 `base_volume__mining_v10`（16 张，种子 20261207，与已标无重复）。
+    **读回 mining_v10（owner 2026-12-03 labels22.csv）：16 / 16 全对**（⭐⭐ 成立 4 + 边界 4、⭐⭐⭐ 成立 4 + 边界 4）⇒ 底部放量 v0.647 定义校准通过。全部已标 142 张一致 105。
+    局限：v0.637 起图集只抽成立 + 参数边界，未抽「判不成立」的随机样本，漏判率没单独核过；J<13 命中 ⭐⭐ 9.3%、⭐⭐⭐ 16.1%。接 live（替换现行放量点火 +4 / 龙头量能 +6 / 底部巨量 +10 与资金意图对应三项）待 owner 定。
   - 横盘中的放量（v3 #2 / #3 / #4、v2 #44）：「横盘且离 250 日高点回撤 ≥20% 也算底部」⇒ 50 张，但与 owner 2026-11-24 改判的 v2 #21 / #23 / #24（横盘 / 上涨转横盘不成立）方向相反，暂不加，保持现行，待 owner 定横盘放量算不算底部。
   - MACD 底背离 v2 #1 300092：owner 确认看错，按对计，16/16（见上方 MACD 背离段）。
   - B1 点火：owner「就是底部放量，可以合并」，选退役——技术分 +8、资金意图 +3 归零，不再出入场理由「知行B1点火确认」；`b1_ignition_hit` 与落盘字段留给研究（R24 三窗 add-one margin 均为负）。由 B1 健康回调组合包（J 低 ∧ 回调缩量 ∧ QSX>DKS，+9）表达。
@@ -469,15 +471,15 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `volume_detectors` | `BOTTOM_VOL_RATIO` | 2.0 | 待回测参数：底部巨量（≥250日均量×2，CZ §14.6） | candidate | 未校准 |
 | `volume_detectors` | `BOTTOM_NO_NEW_LOW_DAYS` | 20 | 待回测参数：不再创新低观察窗口 | candidate | 未校准 |
 | `volume_detectors` | `CZ_MIN_BARS` | 250 | CZ 三低/底部巨量最少K线数（不足→available=false） | candidate | 未校准 |
-| `volume_detectors` | `BV_LOOKBACK` | 120 | 底部放量回看根数 = 校准图集显示根数，先在其中找最低收盘定底部（v0.647，owner「图片里有多少根就看多少根」；🔄 停用 BV_WINDOW 20 / BV_BASE_LOW_WIN / BV_PLATFORM_WIN / BV_MAX_ABOVE_LOW） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_SAME_BOTTOM` | 0.1 | 同一个底的平台底 L：价位 ≤ 最低收盘 × (1 + 此值)（v0.647，双底 / 底部横盘的几个 L 都算） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_SETTLE_BARS` | 1 | 最低点须不是当根（还在创新低不算，owner 2026-12-01） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_GIANT_L_GAP` | 5 | ⭐⭐⭐ 巨量与底部 L 相隔 ≤ 此根数（v0.647；v8 判对的 #10 巨量离 L 3 根） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_RUN_MEAN_RATIO` | 1.5 | ⭐⭐ 3 根均量 ≥ 前 20 日均量 × 此值（v0.643，owner v6「底部没有明显放量」） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_GIANT_RECENT_RATIO` | 2.0 | ⭐⭐⭐ 还须 ≥ 前 60 日均量 × 此值（v0.643，owner v6「不算是巨量」） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_MAX_POS_250` | 0.5 | 放量起点收盘在近 250 根收盘区间的位置上限（v0.643，owner v6「高位横盘」） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_L_GAP_MAX` | 1 | ⭐⭐ 那段放量与平台底 L 相隔 ≤ 此根数（v0.646，owner v8 #7「找 L 当根和附近两根有放量的情况」） | candidate | 候选（owner 2026-12-02） |
-| `volume_detectors` | `BV_SIDE_MIN_DROP` | 0.2 | 放量前走势没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥20% 才算「下跌后」的横盘（owner 2026-12-01；94 张上加不加相同，待复验） | candidate | 候选（owner 2026-12-01） |
+| `volume_detectors` | `BV_LOOKBACK` | 120 | 底部放量回看根数 = 校准图集显示根数，先在其中找最低收盘定底部（v0.647，owner「图片里有多少根就看多少根」；🔄 停用 BV_WINDOW 20 / BV_BASE_LOW_WIN / BV_PLATFORM_WIN / BV_MAX_ABOVE_LOW） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_SAME_BOTTOM` | 0.1 | 同一个底的平台底 L：价位 ≤ 最低收盘 × (1 + 此值)（v0.647，双底 / 底部横盘的几个 L 都算） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_SETTLE_BARS` | 1 | 最低点须不是当根（还在创新低不算，owner 2026-12-01） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_GIANT_L_GAP` | 5 | ⭐⭐⭐ 巨量与底部 L 相隔 ≤ 此根数（v0.647；v8 判对的 #10 巨量离 L 3 根） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_RUN_MEAN_RATIO` | 1.5 | ⭐⭐ 3 根均量 ≥ 前 20 日均量 × 此值（v0.643，owner v6「底部没有明显放量」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_GIANT_RECENT_RATIO` | 2.0 | ⭐⭐⭐ 还须 ≥ 前 60 日均量 × 此值（v0.643，owner v6「不算是巨量」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_MAX_POS_250` | 0.5 | 放量起点收盘在近 250 根收盘区间的位置上限（v0.643，owner v6「高位横盘」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_L_GAP_MAX` | 1 | ⭐⭐ 那段放量与平台底 L 相隔 ≤ 此根数（v0.646，owner v8 #7「找 L 当根和附近两根有放量的情况」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
+| `volume_detectors` | `BV_SIDE_MIN_DROP` | 0.2 | 放量前走势没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥20% 才算「下跌后」的横盘（owner 2026-12-01；94 张上加不加相同，待复验） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
 | `wave_type` | `WAVE_LOOKBACK` | 60 | 拉升波分析窗口（日） | active；R2 | 未校准 |
 | `wave_type` | `WAVE_MIN_BARS` | 40 | 拉升波分类最少K线数 | active；R2 | 未校准 |
 | `wave_type` | `WAVE_SPRINT_WINDOW` | 20 | 待回测参数：冲刺波涨停统计窗口（日） | active；R2 | 未校准 |
