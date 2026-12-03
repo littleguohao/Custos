@@ -98,14 +98,23 @@ def test_b1_rule_grid_v0529(patterns, qsx, capital, bucket, status):
 def test_b1_status_bear_and_veto_v0529():
     bear = sc.score_candidate(_mk(TECH_MID), SECTOR_STRONG, "空头")
     assert bear["b1_status"] == "待0AMV做多" and bear["bucket"] == "B"
+    # 冲刺波开关开时仍是风控否决（v0.649 起默认关 = 只提醒，见下）
+    on = {"sprint_wave": True}
     sprint = sc.score_candidate(
-        _mk(TECH_MID, wave={"wave_type": "sprint"}), SECTOR_STRONG, "做多"
+        _mk(TECH_MID, wave={"wave_type": "sprint"}), SECTOR_STRONG, "做多", cap_rules=on
     )
     assert sprint["b1_status"] == "受限" and sprint["bucket"] != "A"
     sprint_bear = sc.score_candidate(
-        _mk(TECH_MID, wave={"wave_type": "sprint"}), SECTOR_STRONG, "空头"
+        _mk(TECH_MID, wave={"wave_type": "sprint"}), SECTOR_STRONG, "空头", cap_rules=on
     )
     assert sprint_bear["b1_status"] == "受限"
+    # v0.649（owner 2026-12-03「受限改成提醒吧」）：默认不受限，同票同状态
+    plain = sc.score_candidate(_mk(TECH_MID), SECTOR_STRONG, "做多")
+    remind = sc.score_candidate(
+        _mk(TECH_MID, wave={"wave_type": "sprint"}), SECTOR_STRONG, "做多"
+    )
+    assert remind["b1_status"] == plain["b1_status"] != "受限"
+    assert "sprint_wave_detected_cap_disabled" in remind["risk_flags"]
 
 
 def test_sector_does_not_cap_bucket_only_sets_trade_style():

@@ -58,12 +58,13 @@ class TestScoreCandidateUnits:
         _f, bucket, _w, _d = self._apply({"stop_loss_ref": {"price": 9.0}}, amv="空头")
         assert bucket != "A", "0AMV 空头必须压低分层"
 
-    def test_sprint_wave_downgrades(self):
-        """冲刺波首个 B1 可靠性差（v0.10 的结论），要降级。"""
-        _f, bucket, wt, _d = self._apply(
+    def test_sprint_wave_reminder_only(self):
+        """🔄 v0.649（owner 2026-12-03）：冲刺波默认只提醒、不降级（v0.10 起的降级改由 cap_rules.sprint_wave 开关恢复）。"""
+        flags, bucket, wt, _d = self._apply(
             {"stop_loss_ref": {"price": 9.0}, "wave": {"wave_type": "sprint"}}
         )
-        assert wt == "sprint" and bucket != "A"
+        assert wt == "sprint" and bucket == "A"
+        assert "sprint_wave_detected_cap_disabled" in flags
 
     def test_downgrades_never_upgrade(self):
         """⚠️ 这一段**只降不升**：从 D 开始，任何判据都不该把它抬上去。"""

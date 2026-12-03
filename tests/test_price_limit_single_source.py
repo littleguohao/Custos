@@ -202,9 +202,9 @@ class TestLimitUpSingleRule:
         df = pd.DataFrame(
             {"open": c, "high": c, "low": c, "close": c, "volume": np.full(len(c), 1e6)}
         )
-        assert len(wt._limit_up_days(c, len(c), "600000")) == 2
-        assert len(wt._limit_up_days(c, len(c), "300750")) == 0  # 创业板 +10% 不是涨停
-        assert wt.detect_wave_type(df, "600000")["detail"]["limit_up_count_20d"] == 2
+        assert wt._limit_up_run(c, 39, 41, "600000") == 2  # v0.649 段内最长连板
+        assert wt._limit_up_run(c, 39, 41, "300750") == 0  # 创业板 +10% 不是涨停
+        assert wt.detect_wave_type(df, "600000")["detail"]["limit_up_run"] == 2
 
 
 class TestCandleSideSingleRule:

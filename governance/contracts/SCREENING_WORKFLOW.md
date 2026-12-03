@@ -149,7 +149,7 @@ owner 拍板：无在链消费方）。
 **仍保留的风控/回避硬否决**（与"板块弱"无关）：
 
 - 0AMV 空头 → 封顶 B 且 next_step=observe_price（状态显示「待0AMV做多」）。
-- **风控否决（状态 = 受限）**：冲刺波首个 B1 → 封顶 B；主力出货 high → D；MACD 三打白骨精 → 封顶 C。
+- **风控否决（状态 = 受限）**：主力出货 high → D；MACD 三打白骨精 → 封顶 C。🔄 冲刺波首个 B1 → 封顶 B：v0.649（owner 2026-12-03）改为只提醒（`cap_rules.sprint_wave` 关）。
 - **只标记、不否决**：一波流（v0.561 起 v4：连续 / ≤10 根 / ≥50%，风险标记 `one_wave`「一波流（提醒）」；v0.555~ 的 v3 口径 🔄 停用）；疑似一波流 / 非一波流撤销（owner 2026-11-17，`non_one_wave_revoked` 封顶关）；出货 watch（v0.530，技术分 −10 照旧）；MACD 顶背离（v0.61，技术分 −8）；MACD 过度伸展；
   量能撤退（v0.60 起封顶关闭，留 `main_force_retreat_cap_disabled`）；流动性偏低（`liquidity_floor` 默认关）。
 - 🔄 已删：「无止损位 → 封顶 B」（v0.528，live 止损固定买入价 −7%）；CZ 回避名单 → D（v0.80）。
@@ -189,7 +189,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 
 | 标签 | 出处 | 口径 | 阈值（待回测参数） |
 |---|---|---|---|
-| wave_type | B1 §四.0 | 近60日"有效启动低点→阶段高点"拉升段三分类；优先级 sprint > rally > buildup（特征冲突取保守） | buildup 段涨幅25%-50%+启动段放量长阳（≥5%且量≥前5日均×1.5）；rally 二次启动（前段摆动≥15%）+段涨幅35%-50%；sprint 近20日≥2次涨停(≥9.8%)+近10日涨幅≥25%+顶部量≥前5日均×1.5 |
+| wave_type | B1 §四.0 | 近60日"有效启动低点→阶段高点"拉升段三分类；优先级 sprint > rally > buildup（特征冲突取保守） | buildup 段涨幅25%-50%+启动段放量长阳（≥5%且量≥前5日均×1.5）；rally 二次启动（前段摆动≥15%）+段涨幅35%-50%；sprint（v0.649 v2）上涨段内 ≥2 连板（按代码前缀限幅）+段内最大 10 日涨幅≥25%+高点前后 2 根最大量≥段前 20 日均量×2+高点≥60 日线×1.3；🔄 原「近20日≥2次涨停+顶部量≥前5日均×1.5」 |
 | weekly_j / weekly_j_low | B1 §四.1 | 日线 resample(W-FRI) 成周线后算 KDJ J；J<13 为周线 B1 候选（主线口径） | J<13 |
 | non_one_wave | B1 §四 | (a)上涨段单日量/段均量<2；(b)上涨段起点之后无顶部 / 次高点放量阴线（v0.592 唯一判定 `distribution.top_bear_bars`，不要求跌幅；🔄 原「跌幅>3%且量>前5日均×1.5」）；(c)回调段均量/上涨段均量<0.7。三全=confirmed；(b)反向或回调放量破位=revoked；其余 insufficient | 2.0 / top_bear_bars / 0.7 |
 | repair_signals | B1 §四.2 | j_turn_up（今J>昨J且昨J<20）、volume_shrink_stop_fall（量比≤0.7且涨跌±2%内）、rs_turn_strong（5日相对强度由负转正） | 20 / 0.7 / ±2% |
@@ -230,7 +230,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
   底部放量 base_volume ⭐⭐ +6 / ⭐⭐⭐ +10（v0.648，owner 2026-12-03；🔄 取代 leader_volume +6、bottom_volume +10、ignition +4，三项归零）、repair_signals 每项 +4（上限 +8）、non_one_wave=confirmed +5；
   five_day_entry 0（v0.529 退出打分，owner：五日战法属持股规则）。
 - 降档/否决（cap 只降不升）：
-  - wave_type=sprint → 最高 B（B1 §四.0：冲刺波后首个 B1 禁买），
+  - wave_type=sprint → 最高 B（B1 §四.0：冲刺波后首个 B1 禁买；🔄 v0.649 起默认只提醒，`cap_rules.sprint_wave` 开才封顶），
     next_step 不得 buy_review；
   - volume_sustain=retreat → 🔄 v0.60 起封顶关闭（`volume_retreat: false`），只留痕；
   - non_one_wave=revoked → 最高 C（B1 §四：撤销条件）。

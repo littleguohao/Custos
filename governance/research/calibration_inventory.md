@@ -343,6 +343,9 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   - B1 点火：owner「就是底部放量，可以合并」，选退役——技术分 +8、资金意图 +3 归零，不再出入场理由「知行B1点火确认」；`b1_ignition_hit` 与落盘字段留给研究（R24 三窗 add-one margin 均为负）。由 B1 健康回调组合包（J 低 ∧ 回调缩量 ∧ QSX>DKS，+9）表达。
   - 资金意图、RD、完美 B1 贴合：退出人工校准，`calib_probe` 删三个模块，图集 `capital_intent__mining_v1`、`label_rd__mining_v2`、`perfect_b1_fit__mining_v2` 未标即移入 `_archive_retired/`。
   - R52（TODO #129）：owner 定等全部校准完再跑。
+- **冲刺波 v2（owner 2026-12-03，`wave_sprint__mining_v2` labels23.csv 16 张）**：对 12 / 错 4，错的都在边界类——漏判 #9 000599（高点量 / 前 5 日 1.48，前 5 日已放量被摊薄；比段前均量 54 倍）、#10 300622（今天往前 20 根数涨停只数到 1 个，段内 6 涨停、5 连板）、#11 002167（「从平台低点涨幅过大切 MACD 顶背离」，高点 / 60 日线 1.65）；误判 #16 000620（「这个感觉不错」，顶部量只有段前均量 1.8 倍、高点 / 60 日线 1.25）。
+  v2（按讲义「连续涨停 + 高斜率加速 + 顶部放量 + 远离中长期成本区」）：段内 ≥2 连板 ∧ 段内最大 10 日涨幅 ≥25% ∧ 高点前后 2 根内最大量 ≥ 段前 20 日均量 ×2 ∧ 高点 ≥ 60 日线 ×1.3；16/16（旧 12/16；60 日线 1.2 / 顶部量 1.5 同为 16/16）。J<13 抽样（400 只、5.7 万根）命中 1.4% → 2.5%（估）。
+  🔄 **上 live（v0.649，owner 2026-12-03「不用再抽了」「受限改成提醒吧」「可以上 live」）**：定义 v2 直接上 live，不出复验图集；1800 冲刺波由「受限」改「提醒」（`cap_rules.sprint_wave` 关，风险列「冲刺波（提醒）」，开关保留）。wave_type v6；图集归档 `_archive_labeled/`。
 
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
@@ -483,10 +486,13 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `volume_detectors` | `BV_SIDE_MIN_DROP` | 0.2 | 放量前走势没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥20% 才算「下跌后」的横盘（owner 2026-12-01；94 张上加不加相同，待复验） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
 | `wave_type` | `WAVE_LOOKBACK` | 60 | 拉升波分析窗口（日） | active；R2 | 未校准 |
 | `wave_type` | `WAVE_MIN_BARS` | 40 | 拉升波分类最少K线数 | active；R2 | 未校准 |
-| `wave_type` | `WAVE_SPRINT_WINDOW` | 20 | 待回测参数：冲刺波涨停统计窗口（日） | active；R2 | 未校准 |
-| `wave_type` | `WAVE_SPRINT_MIN_LIMIT_UPS` | 2 | 待回测参数：冲刺波涨停次数下限 | active；R2 | 未校准 |
-| `wave_type` | `WAVE_ACCEL_10D_GAIN` | 25.0 | - | active；R2 | 未校准 |
-| `wave_type` | `WAVE_TOP_VOL_RATIO` | 1.5 | 待回测参数：顶部放量（高点日量/前5日均量） | active；R2 | 未校准 |
+| `wave_type` | `WAVE_SPRINT_MIN_LIMIT_RUN` | 2 | 冲刺波：上涨段内最长连板根数下限（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_ACCEL_10D_GAIN` | 25.0 | 冲刺波：段内最大 10 日涨幅%下限 | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_TOP_VOL_NEAR` | 2 | 冲刺波：顶部放量看高点前后各 2 根（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_TOP_VOL_PRE_WIN` | 20 | 冲刺波：顶部放量基准 = 上涨段起点前 20 根均量（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_TOP_VOL_PRE_RATIO` | 2.0 | 冲刺波：顶部最大量 ≥ 段前均量 × 2（1.5 同为 16/16，3 错 1） | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_SPRINT_MA_WIN` | 60 | 冲刺波：远离成本区用 60 日收盘均线（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
+| `wave_type` | `WAVE_SPRINT_MA_RATIO` | 1.3 | 冲刺波：高点 ≥ 60 日线 × 1.3（1.2 同为 16/16，1.4 错 2） | active；R2 | 已标 · live（v0.649，只提醒） |
 | `wave_type` | `WAVE_BUILDUP_GAIN` | (25.0, 50.0) | 建仓波段涨幅%（B1 §四.0 口径） | active；R2 | 未校准 |
 | `wave_type` | `WAVE_RALLY_GAIN` | (35.0, 50.0) | 拉升波段涨幅%（B1 §四.0 口径） | active；R2 | 未校准 |
 | `wave_type` | `WAVE_START_CANDLE_PCT` | 5.0 | 待回测参数：启动段长阳单日涨幅% | active；R2 | 未校准 |

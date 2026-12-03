@@ -183,7 +183,8 @@ def resolve_tech_weights(overrides: Optional[dict]) -> dict:
 # 回测校准前后对比）。可经 SCREEN_FORMULA_REGISTRY.json 的 "scoring".cap_rules
 # 覆盖，见 governance/contracts/SCREENING_WORKFLOW.md「可配置项」。
 DEFAULT_CAP_RULES = {
-    "sprint_wave": True,  # 冲刺波后首个 B1 禁买 → 封顶 B（检测阈值待回测）
+    # v0.649（owner 2026-12-03「受限改成提醒吧」）：冲刺波只提醒、不受限 ⇒ 封顶关；检出留 sprint_wave_detected_cap_disabled（风险列「冲刺波（提醒）」）
+    "sprint_wave": False,  # 开 = 冲刺波后首个 B1 封顶 B（B1 §四.0 原规则）
     # v0.60（2026-08-14，owner）：量能撤退封顶去掉——与「缩量回调是 B1 健康形态」
     # 语义冲突（同一缩量事实一边加分一边封顶）。检出仍记录（cap_disabled 证据 flag）。
     "volume_retreat": False,  # 量能持续性=主力撤退 → 原封顶 C（CZ §14.6）
@@ -654,7 +655,7 @@ def _cap_stop_loss_and_bear(
 
 
 def _cap_wave_rules(risk_flags: list, bucket: str, cand: dict, rules: dict):
-    """波浪/量能/一波流三条：冲刺波首个 B1 → 封顶 B；量能撤退、非一波流撤销开关开时封顶 C（两者默认关 = 只标记）。"""
+    """波浪/量能/一波流三条：冲刺波开关开时封顶 B、非一波流撤销开关开时封顶 C；v0.649 起两者默认关 = 只提醒。"""
     wave_type = (cand.get("wave") or {}).get("wave_type")
     if wave_type == "sprint":
         # B1 §四.0：冲刺波后首个 B1 禁止买入 → 最高 B
@@ -990,7 +991,7 @@ def _b1_status(
 ) -> str:
     """v0.529（owner 2026-11-16）：可买 = 0AMV 做多 ∧ J<13 ∧ QSX>DKX ∧ 无风控否决；
     观察价位 = 同上但 QSX≤DKX；待0AMV做多 = 0AMV 非做多、其余都满足；受限 = B1 点但被风控否决。
-    风控否决 = 做多口径下从 A 起算被任何封顶规则压下（冲刺波 / 出货 high / MACD 三打白骨精；疑似一波流、顶背离、出货 watch 只留痕不否决）。"""
+    风控否决 = 做多口径下从 A 起算被任何封顶规则压下（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、顶背离、出货 watch 只留痕不否决）。"""
     if not b1_point:
         return "-"
     _f, capped, _w, _d = apply_risk_downgrades(
@@ -1014,7 +1015,7 @@ def _sector_score_parts(
 
 
 def _next_step(bucket: str, amv_state: str, wave_type: Any, rules: dict) -> str:
-    """bucket → next_step；空头与冲刺波首个 B1（双保险）一律 observe_price。"""
+    """bucket → next_step；空头与冲刺波首个 B1（双保险，cap_rules.sprint_wave 开时；v0.649 起默认关）一律 observe_price。"""
     step = NEXT_STEP[bucket]
     if amv_state == "空头":
         step = "observe_price"

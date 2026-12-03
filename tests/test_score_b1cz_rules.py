@@ -36,8 +36,12 @@ SECTOR_STRONG = {"state": "主升", "score": 80, "sector": "半导体/芯片/存
 
 
 def test_sprint_wave_caps_at_b_and_no_buy_plan():
+    """开关打开时仍按 B1 §四.0 封顶 B（v0.649 起默认关，开关保留）。"""
     scored = sc.score_candidate(
-        _cand(wave={"wave_type": "sprint", "available": True}), SECTOR_STRONG, "做多"
+        _cand(wave={"wave_type": "sprint", "available": True}),
+        SECTOR_STRONG,
+        "做多",
+        cap_rules={"sprint_wave": True},
     )
     assert scored["bucket"] == "B"
     assert scored["next_step"] != "buy_review"
@@ -280,13 +284,27 @@ def test_v064_healthy_pullback_pack_bonus():
 # ---------- P1: 待回测封顶规则可配置化（默认全开＝历史行为） ----------
 
 
-def test_cap_rules_default_still_fire():
-    # 不传 cap_rules → 默认全开，sprint 仍封顶 B（回归保护）
-    scored = sc.score_candidate(
-        _cand(wave={"wave_type": "sprint", "available": True}), SECTOR_STRONG, "做多"
+def test_sprint_wave_default_reminder_only_v0649():
+    """owner 2026-12-03「受限改成提醒吧」：不传 cap_rules → 冲刺波只提醒，不受限、不改可买。"""
+    assert sc.DEFAULT_CAP_RULES["sprint_wave"] is False
+    import json
+
+    from custos.core.paths import CONTRACTS_DIR
+
+    reg = json.loads(
+        (CONTRACTS_DIR / "SCREEN_FORMULA_REGISTRY.json").read_text(encoding="utf-8")
     )
-    assert scored["bucket"] == "B"
-    assert "sprint_wave_first_b1_forbidden" in scored["risk_flags"]
+    assert reg["scoring"]["cap_rules"]["sprint_wave"] is False
+    cand = _cand(
+        wave={"wave_type": "sprint", "available": True}, weekly_j_low=True, adx=61.0
+    )
+    scored = sc.score_candidate(cand, SECTOR_STRONG, "做多")
+    assert scored["bucket"] == "A" and scored["next_step"] == "buy_review"
+    assert "sprint_wave_detected_cap_disabled" in scored["risk_flags"]
+    assert "sprint_wave_first_b1_forbidden" not in scored["risk_flags"]
+    from custos.pipeline.screening import candidate_table as ct
+
+    assert ct.RISK_ZH["sprint_wave_detected_cap_disabled"] == "冲刺波（提醒）"
 
 
 def test_cap_rule_disabled_sprint_keeps_a():

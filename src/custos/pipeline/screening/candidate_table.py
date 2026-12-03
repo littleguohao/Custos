@@ -337,7 +337,7 @@ RISK_ZH: dict[str, str] = {
     "non_one_wave_revoked_cap_disabled": "疑似一波流 / 出货（提醒）",
     "one_wave": "一波流（提醒）",
     "sprint_wave_first_b1_forbidden": "冲刺波首个 B1（否决）",
-    "sprint_wave_detected_cap_disabled": "冲刺波（已检出，封顶关闭）",
+    "sprint_wave_detected_cap_disabled": "冲刺波（提醒）",  # v0.649 owner 2026-12-03：受限改提醒
     "main_force_retreat": "量能退潮",
     "main_force_retreat_cap_disabled": "量能退潮（仅标记）",
     "low_liquidity": "流动性偏低",

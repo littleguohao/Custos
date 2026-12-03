@@ -77,13 +77,74 @@ def test_wave_rally(fixed_rally):
 
 
 def test_wave_sprint(fixed_rally):
-    # 近20日2次涨停(+10%)、近10日涨幅>25%、顶部放量3x → 冲刺波（优先级最高）
-    closes = [10.0] * 40 + [11.0, 11.0, 12.1, 12.5, 13.5, 14.5, 15.5]
-    vols = [1000.0] * 46 + [3000.0]
-    r = ec.detect_wave_type(make_df(closes, vols=vols))
+    # v0.649 冲刺波 v2：段内 2 连板（11→12.1→13.31）、段内 10 日涨幅 ≥25%、高点量 / 段前 20 日均量 = 3、高点 ≥ 60 日线 ×1.3
+    closes = [10.0] * 60 + [
+        10.2,
+        10.4,
+        10.6,
+        10.8,
+        11.0,
+        12.1,
+        13.31,
+        13.8,
+        14.3,
+        14.8,
+        15.5,
+    ]
+    lows = [c * 0.995 for c in closes]
+    lows[59] = 9.8  # 启动低点
+    vols = [1000.0] * 70 + [3000.0]
+    r = ec.detect_wave_type(make_df(closes, vols=vols, lows=lows))
     assert r["wave_type"] == "sprint"
-    assert r["detail"]["limit_up_count_20d"] >= 2
-    assert r["detail"]["top_vol_ratio"] >= 1.5
+    d = r["detail"]
+    assert (
+        d["limit_up_run"] == 2
+        and d["top_vol_ratio"] == 3.0
+        and d["high_ma60_ratio"] >= 1.3
+    )
+
+
+def test_wave_sprint_v2_each_condition_required(fixed_rally):
+    """v0.649（owner 2026-12-03）：四条缺一不可——涨停不连续、顶部不放量、离 60 日线不够远都不算冲刺波。"""
+    closes = [10.0] * 60 + [
+        10.2,
+        10.4,
+        10.6,
+        10.8,
+        11.0,
+        12.1,
+        13.31,
+        13.8,
+        14.3,
+        14.8,
+        15.5,
+    ]
+    lows = [c * 0.995 for c in closes]
+    lows[59] = 9.8  # 启动低点
+    vols = [1000.0] * 70 + [3000.0]
+    assert (
+        ec.detect_wave_type(make_df(closes, vols=vols, lows=lows))["wave_type"]
+        == "sprint"
+    )
+    # 两个涨停中间隔一根（不连续）
+    gap = closes[:65] + [12.1, 12.1, 13.31, 13.8, 14.3, 14.8, 15.5]
+    gl = [c * 0.995 for c in gap]
+    gl[59] = 9.8
+    assert (
+        ec.detect_wave_type(make_df(gap, vols=[1000.0] * 71 + [3000.0], lows=gl))[
+            "detail"
+        ]["limit_up_run"]
+        == 1
+    )
+    # 顶部量只有段前均量 1.9 倍
+    r = ec.detect_wave_type(make_df(closes, vols=[1000.0] * 70 + [1900.0], lows=lows))
+    assert r["wave_type"] != "sprint" and r["detail"]["top_vol_ratio"] == 1.9
+    # 段前已是高位（60 日线高）：高点 / 60 日线 < 1.3
+    hi = [14.0] * 59 + closes[59:]
+    hl = [c * 0.995 for c in hi]
+    hl[59] = 9.8
+    r = ec.detect_wave_type(make_df(hi, vols=vols, lows=hl))
+    assert r["wave_type"] != "sprint" and r["detail"]["high_ma60_ratio"] < 1.3
 
 
 def test_wave_unknown_on_flat():
@@ -379,11 +440,26 @@ def test_bottom_volume_miss_when_today_makes_new_20d_low():
 
 
 def test_wave_sprint_survives_pullback_after_top(fixed_rally):
-    # #2：冲刺到顶后回调约 8%（B1 回调时点），段内加速口径仍判 sprint
-    closes = [10.0] * 40 + [11.0, 11.0, 12.1, 12.5, 13.5, 14.5, 15.5]
+    # #2：冲刺到顶后回调约 8%（B1 回调时点），段内加速口径仍判 sprint（v0.649 夹具改为 v2 口径）
+    closes = [10.0] * 60 + [
+        10.2,
+        10.4,
+        10.6,
+        10.8,
+        11.0,
+        12.1,
+        13.31,
+        13.8,
+        14.3,
+        14.8,
+        15.5,
+    ]
+    lows = [c * 0.995 for c in closes]
+    lows[59] = 9.8  # 启动低点
     closes += [15.0, 14.5, 14.26]  # 顶部后回调 ~8%
-    vols = [1000.0] * 46 + [3000.0, 800.0, 700.0, 600.0]
-    r = ec.detect_wave_type(make_df(closes, vols=vols))
+    lows += [c * 0.995 for c in (15.0, 14.5, 14.26)]
+    vols = [1000.0] * 70 + [3000.0, 800.0, 700.0, 600.0]
+    r = ec.detect_wave_type(make_df(closes, vols=vols, lows=lows))
     assert r["wave_type"] == "sprint"
     assert r["detail"]["accel_10d_gain_pct"] >= 25
 
@@ -401,7 +477,9 @@ def test_limit_up_mask_ignores_zero_close_bars(fixed_rally):
     # #11a：close=0 脏数据 bar 不产生假性涨停（11/0=inf 不得计入）
     closes = [10.0] * 40 + [0.0, 11.0, 11.0, 12.1, 12.5, 13.5, 14.5, 15.5]
     r = ec.detect_wave_type(make_df(closes))
-    assert r["detail"]["limit_up_count_20d"] == 1  # 仅 12.1/11.0=+10% 一次
+    assert (
+        r["detail"]["limit_up_run"] == 1
+    )  # 仅 12.1/11.0=+10% 一次（v0.649 字段改为段内最长连板）
 
 
 def test_distribution_unavailable_when_vol_ma20_near_zero():

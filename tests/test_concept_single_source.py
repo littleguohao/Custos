@@ -254,11 +254,14 @@ ALLOWED = {
         "core/factors/wave_type.py",
         "_find_rally_segment",
     ): "委托 rally_segment（保留旧 tuple 返回形状）",
-    ("core/factors/wave_type.py", "_limit_up_days"): "逐根调 is_limit_up 计数",
+    (
+        "core/factors/wave_type.py",
+        "_limit_up_run",
+    ): "冲刺波段内最长连板：逐根调 is_limit_up",
     (
         "core/factors/wave_type.py",
         "_top_vol_ratio",
-    ): "冲刺波：高点日量比（不分阴阳），不是顶部放量阴线",
+    ): "冲刺波：高点前后最大量 / 段前均量（不分阴阳），不是顶部放量阴线",
     (
         "core/factors/wave_type.py",
         "_second_start_swing",

@@ -644,7 +644,7 @@ class TestFreeParamsAdmission:
     def test_demo_declarations(self):
         """示范声明钉住（v0.214）：active 多参数由回填的 research_ref 满足规则。"""
         reg = factors.registry()
-        assert reg["wave_type"]["meta"]["free_params"] == 9
+        assert reg["wave_type"]["meta"]["free_params"] == 11  # v0.649 冲刺波 v2
         assert reg["distribution"]["meta"]["free_params"] == 17
         assert reg["macd_technics"]["meta"]["free_params"] == 4
         # macd_technics 是 candidate：声明即合法，active 规则不适用
@@ -761,7 +761,7 @@ class TestCharacterizationSnapshot:
         "sector_mainstream": "2f6b4e2841cc",
         "sector_phase": "3fb204571d9e",
         "volume_detectors": "e9f3e2f1192b",  # v0.648 detect 门面加 base_volume（owner 2026-12-03 底部放量上 live）
-        "wave_type": "c700313d395f",  # v0.597 二次启动窗口边界修复（owner review 2026-11-25）
+        "wave_type": "c9fbb295a2a7",  # v0.649 冲刺波 v2（owner 2026-12-03 mining_v2 标注；detail 改字段）
         "weekly_j": "4e64459f31a6",
     }
 

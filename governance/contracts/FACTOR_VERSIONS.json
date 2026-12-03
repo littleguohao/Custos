@@ -1005,8 +1005,8 @@
       ]
     },
     "wave_type": {
-      "version": 5,
-      "source_digest": "c0ce83d0df9b1934f0f0",
+      "version": 6,
+      "source_digest": "6ec4faf2bd2712e848ab",
       "history": [
         {
           "version": 1,
@@ -1042,6 +1042,11 @@
           "version": 5,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
+        },
+        {
+          "version": 6,
+          "date": "2026-12-03",
+          "change": "v0.649 冲刺波 v2（owner 2026-12-03 mining_v2 标注 16/16）：段内连板、顶部量比段前均量、远离 60 日线"
         }
       ]
     },

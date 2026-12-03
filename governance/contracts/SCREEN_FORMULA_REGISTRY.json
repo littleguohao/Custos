@@ -62,7 +62,7 @@
       "_note": "v0.84（2026-08-20，Phase D 因子化）权重外置：技术分八段分值（score_candidates.DEFAULT_TECH_WEIGHTS）与资金意图证据分值/分级阈值（core/factors/capital_intent.DEFAULT_EVIDENCE_WEIGHTS，ci_* 前缀）的覆盖层。默认值==现值 ⇒ 缺省行为逐字节不变；未知键忽略、默认表兜底（仿 cap_rules）。改分值=改分层，必须先回测。"
     },
     "cap_rules": {
-      "sprint_wave": true,
+      "sprint_wave": false,
       "volume_retreat": false,
       "non_one_wave_revoked": false,
       "distribution_cap": true,
