@@ -50,6 +50,11 @@ DIST_RECENT = 5  # 待回测：出货形态观察最近N根
 DIST_HUGE_VOL_WIN = 20  # 待回测：天量对比窗口（日）
 DIST_STAIR_MIN_BARS = 3  # 待回测：阶梯放量阴线最少连续根数
 DIST_STAIR_BREAK_VR = 1.2  # 待回测：放量跌破QSX的量比下限
+# ③ v2 候选（owner 2026-12-03「stairstep__mining_v2 的识别都有问题，需要 120 根 K 线都看，找到顶部附近有特征的才行」）；未接 live
+DIST_STAIR_LOOKBACK = 120  # 候选：在近 120 根（= 图集根数）里找顶部（最高收盘）
+DIST_STAIR_TOP_NEAR = 5  # 候选：连阴段第一根距顶部 ≤5 根（顶部那根本身是阴线也算）
+DIST_STAIR_BREAK_AFTER = 2  # 候选：跌破趋势线那根在连阴段内或其后 ≤2 根
+DIST_STAIR_PEAK_WIN = 20  # 候选：顶部须高于它前面 20 根的收盘（含图左边界之外）——图一开始就在跌的，左边界那根不是顶部
 DIST_TOP_WINDOW = 10  # 待回测：顶部区间（绿肥红瘦/双头）窗口
 DIST_DOUBLE_TOP_WIN = 60  # 待回测：双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗）
 DIST_DOUBLE_TOP_TOL = 3.0  # 待回测：双头两顶相近容差%
@@ -121,6 +126,64 @@ def _leg_stairstep_vol_decline(close, open_, vol, qsx, dks, n: int) -> dict[str,
             }
             break
     return {"hit": hit is not None, "detail": hit}
+
+
+def _stair_vol_bear(close, open_, vol, k: int) -> bool:
+    """③ 的「放量阴」：顶部口径阴线，且量比前一根大（阶梯放大）或 ≥ 前 5 日均量（平量放量）——同 ③ 旧口径的 of_which_vol_up。"""
+    if k < 1 or candle_side(open_[k], close[k], close[k - 1], "top") >= 0:
+        return False
+    vrk = _vol_ratio5(vol, k)
+    return bool(vol[k] >= vol[k - 1] or (vrk is not None and vrk >= 1.0))
+
+
+def check_stairstep_top(df) -> dict[str, Any]:
+    """出货 ③ 阶梯放量 **v2 候选**（未接 live；owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的」）。
+
+    1. **顶部**：近 DIST_STAIR_LOOKBACK 根里的最高收盘，且高于它前面 DIST_STAIR_PEAK_WIN 根的收盘（图左边界上的下跌途中不算）；
+       顶部之后不足 DIST_STAIR_MIN_BARS 根 ⇒ 还没走出连阴，不算；
+    2. **连续放量阴**：从顶部到其后 DIST_STAIR_TOP_NEAR 根内开始，连续 ≥ DIST_STAIR_MIN_BARS 根放量阴（讲义「新高后连续阶梯 / 平量放量阴线」）；
+    3. **跌破趋势线**：连阴段内或其后 DIST_STAIR_BREAK_AFTER 根内，收盘跌破 QSX 且量比 ≥ DIST_STAIR_BREAK_VR，或收盘跌破 DKS（平量也算）。
+    多段都满足时取离顶部最近的一段。🔄 对照现行 ③（``_leg_stairstep_vol_decline``）：只看最近 5 根、不找顶部、连阴不要求放量。"""
+    close, _high, _low, vol = _ohlcv_arrays(df)
+    open_ = df["open"].astype(float).to_numpy()
+    n = len(df)
+    off: dict[str, Any] = {"hit": False, "available": n >= 30}
+    if n < 30:
+        return off
+    a0 = max(1, n - DIST_STAIR_LOOKBACK)
+    top_i = a0 + int(close[a0:].argmax())
+    pre = close[max(0, top_i - int(DIST_STAIR_PEAK_WIN)) : top_i]
+    if n - 1 - top_i < DIST_STAIR_MIN_BARS or (len(pre) and pre.max() >= close[top_i]):
+        return {**off, "top_i": top_i}
+    qsx = qsx_series(df["close"]).to_numpy()
+    dks = dks_series(df["close"]).to_numpy()
+    for s in range(top_i, min(n, top_i + int(DIST_STAIR_TOP_NEAR) + 1)):
+        e = s
+        while e < n and _stair_vol_bear(close, open_, vol, e):
+            e += 1
+        cnt = e - s
+        if cnt < DIST_STAIR_MIN_BARS:
+            continue
+        for t in range(s, min(n, e - 1 + int(DIST_STAIR_BREAK_AFTER) + 1)):
+            vrt = _vol_ratio5(vol, t)
+            below_q = (
+                close[t] < qsx[t] and vrt is not None and vrt >= DIST_STAIR_BREAK_VR
+            )
+            below_d = bool(dks[t] == dks[t] and close[t] < dks[t])
+            if below_q or below_d:
+                return {
+                    "hit": True,
+                    "available": True,
+                    "top_i": top_i,
+                    "start": s,
+                    "end": e - 1,
+                    "break_i": t,
+                    "consecutive_bears": cnt,
+                    "below": "qsx" if below_q else "dks",
+                    "vol_ratio5": round(vrt, 3) if vrt is not None else None,
+                    "bars_ago": n - 1 - t,
+                }
+    return {**off, "top_i": top_i}
 
 
 def _leg_double_top_vol_bear(

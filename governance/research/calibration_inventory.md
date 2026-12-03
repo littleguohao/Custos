@@ -346,6 +346,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 - **冲刺波 v2（owner 2026-12-03，`wave_sprint__mining_v2` labels23.csv 16 张）**：对 12 / 错 4，错的都在边界类——漏判 #9 000599（高点量 / 前 5 日 1.48，前 5 日已放量被摊薄；比段前均量 54 倍）、#10 300622（今天往前 20 根数涨停只数到 1 个，段内 6 涨停、5 连板）、#11 002167（「从平台低点涨幅过大切 MACD 顶背离」，高点 / 60 日线 1.65）；误判 #16 000620（「这个感觉不错」，顶部量只有段前均量 1.8 倍、高点 / 60 日线 1.25）。
   v2（按讲义「连续涨停 + 高斜率加速 + 顶部放量 + 远离中长期成本区」）：段内 ≥2 连板 ∧ 段内最大 10 日涨幅 ≥25% ∧ 高点前后 2 根内最大量 ≥ 段前 20 日均量 ×2 ∧ 高点 ≥ 60 日线 ×1.3；16/16（旧 12/16；60 日线 1.2 / 顶部量 1.5 同为 16/16）。J<13 抽样（400 只、5.7 万根）命中 1.4% → 2.5%（估）。
   🔄 **上 live（v0.649，owner 2026-12-03「不用再抽了」「受限改成提醒吧」「可以上 live」）**：定义 v2 直接上 live，不出复验图集；1800 冲刺波由「受限」改「提醒」（`cap_rules.sprint_wave` 关，风险列「冲刺波（提醒）」，开关保留）。wave_type v6；图集归档 `_archive_labeled/`。
+- **出货 ③ 阶梯放量 v2 候选（owner 2026-12-03「stairstep__mining_v2 的识别都有问题，需要 120 根 K 线都看，找到顶部附近有特征的才行」）**：现行 ③ 只看最近 5 根、不找顶部、连阴不要求放量，J<13 抽样（400 只、5.7 万根）命中 53.6%。
+  候选 `distribution.check_stairstep_top`（未接 live）：① 近 120 根最高收盘为顶部，且高于它前面 20 根收盘；② 顶部到其后 5 根内开始，连续 ≥3 根放量阴（比前一根量大或 ≥ 前 5 日均量；阴阳按顶部口径）；③ 连阴段内或其后 2 根内收盘放量跌破 QSX（量比 ≥1.2）或跌破 DKS。J<13 抽样命中 3.3%，跌破那根距今中位 58 根。`stairstep__mining_v2`（未逐张填）移入 `_archive_retired/`；复验图集 `stairstep_v2__mining_v1`（16 张：成立 8 + 边界 8，种子 20261210），图上标顶部、逐根放量阴与跌破那根。
 
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
@@ -435,6 +437,10 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST_HUGE_VOL_WIN` | 20 | 待回测：天量对比窗口（日） | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_MIN_BARS` | 3 | 待回测：阶梯放量阴线最少连续根数 | active；R2 | 未校准 |
 | `distribution` | `DIST_STAIR_BREAK_VR` | 1.2 | 待回测：放量跌破QSX的量比下限 | active；R2 | 未校准 |
+| `distribution` | `DIST_STAIR_LOOKBACK` | 120 | ③ v2 候选：在近 120 根（= 图集根数）里找顶部（最高收盘） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
+| `distribution` | `DIST_STAIR_TOP_NEAR` | 5 | ③ v2 候选：连阴段第一根距顶部 ≤5 根 | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
+| `distribution` | `DIST_STAIR_BREAK_AFTER` | 2 | ③ v2 候选：跌破趋势线那根在连阴段内或其后 ≤2 根（抽样 ×0.8 / ×1.2 无变化） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
+| `distribution` | `DIST_STAIR_PEAK_WIN` | 20 | ③ v2 候选：顶部须高于它前面 20 根收盘（图左边界上的下跌途中不算顶部） | active；R2 | 候选（owner 2026-12-03，`stairstep_v2__mining_v1`） |
 | `distribution` | `DIST_TOP_WINDOW` | 10 | 待回测：顶部区间（绿肥红瘦/双头）窗口 | active；R2 | 未校准 |
 | `distribution` | `DIST_DOUBLE_TOP_TOL` | 3.0 | 待回测：双头两顶相近容差% | active；R2 | 未校准 |
 | `distribution` | `DIST_MIN_VOL_MA20_FRAC` | 0.05 | 待回测：vol_ma20 低于全序列均量×此比例时视为近零（派发检测器 available=False） | active；R2 | 未校准 |

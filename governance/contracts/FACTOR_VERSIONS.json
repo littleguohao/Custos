@@ -263,7 +263,7 @@
     },
     "distribution": {
       "version": 6,
-      "source_digest": "3bd70768c4fc2d9cb186",
+      "source_digest": "525e4af90621f4b2c434",
       "history": [
         {
           "version": 1,
@@ -339,6 +339,11 @@
           "version": 6,
           "date": "2026-11-30",
           "refactor": "v0.626 删无引用代码（输出逐位不变）"
+        },
+        {
+          "version": 6,
+          "date": "2026-12-03",
+          "refactor": "v0.650 新增出货 ③ v2 候选 check_stairstep_top（未接 live，detect 输出不变）"
         }
       ]
     },

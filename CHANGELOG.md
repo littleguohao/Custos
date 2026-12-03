@@ -667,6 +667,7 @@
 | 2026-12-02 | v0.647 | 底部放量候选重写（owner「图片里有多少根就看多少根，先找到最低点才知道底部在哪」）：在近 120 根里找最低收盘定底部（当根是最低不算），底部 L = 价位 ≤ 最低 × 1.1 的平台底；⭐⭐ 在底部 L 当根前后 1 根内、⭐⭐⭐ 前后 5 根内，取最强。🔄 停用「近 20 根内找放量」。已标 126 张 83 → 89；J<13 命中 ⭐⭐ 9.3%、⭐⭐⭐ 16.1%。复验图集 mining_v10。未接 live，volume_detectors v9 | owner 2026-12-02 | TODO #123 |
 | 2026-12-03 | v0.648 | 底部放量上 live（owner「按你的意思替换」）：技术分 ⭐⭐ +6 / ⭐⭐⭐ +10（默认表与 registry 同改），龙头量能 6、底部巨量 10、放量点火 4 归零；入场理由与候选表触发列改显示「底部放量⭐⭐ / ⭐⭐⭐」。检测器保留给资金意图、门内提醒与研究；V0 研究腿 31 → 33。定义校准 mining_v10 16/16。volume_detectors v10 | owner 2026-12-03 | test_scoring_weights / TODO #123 |
 | 2026-12-03 | v0.649 | 冲刺波 v2 上 live、受限改提醒（owner「不用再抽了」「受限改成提醒吧」「可以上 live」）：上涨段内 ≥2 连板、段内最大 10 日涨幅 ≥25%、高点前后 2 根最大量 ≥ 段前 20 日均量 ×2、高点 ≥ 60 日线 ×1.3（mining_v2 16/16，旧 12/16）；cap_rules.sprint_wave 关，风险列「冲刺波（提醒）」。detail 改字段 limit_up_run / high_ma60_ratio。wave_type v6 | owner 2026-12-03 | test_enrich_b1cz / TODO #123 |
+| 2026-12-03 | v0.650 | 出货 ③ 阶梯放量 v2 候选（owner「120 根都看，找到顶部附近有特征的」）：check_stairstep_top 先找近 120 根顶部，再看顶部后 5 根内开始的 ≥3 根放量阴与放量跌破 QSX / DKS；J<13 抽样命中 53.6% → 3.3%。未接 live；calib_probe 加 stairstep_v2 模块，复验图集 stairstep_v2__mining_v1 | owner 2026-12-03 | test_distribution_stairstep_v2 |
 
 ## 写入规范（2026-08-29 v0.144 起）
 
