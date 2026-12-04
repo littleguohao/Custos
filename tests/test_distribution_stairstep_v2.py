@@ -1,4 +1,4 @@
-"""出货 ③ 阶梯放量 v2 候选钉测（owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的才行」；未接 live）。"""
+"""出货 ③ 阶梯放量 v2 钉测（owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的才行」；v0.652 上 live，owner 2026-12-04「可以换了」）。"""
 
 import numpy as np
 import pandas as pd
@@ -69,12 +69,16 @@ def test_top_must_be_a_real_peak_not_left_edge():
     assert r["hit"] is False
 
 
-def test_live_stairstep_unchanged():
-    """候选不进 live：detect_distribution 的 ③ 仍是旧口径字段。"""
-    sig = dsm.detect_distribution(_rise_then_stair())["signals"][
-        "stairstep_vol_decline"
-    ]
-    assert set(sig) == {"hit", "detail"}
+def test_live_stairstep_is_v2_v0652():
+    """detect_distribution 的 ③ 就是 check_stairstep_top（唯一实现）；旧实现已删。"""
+    df = _rise_then_stair()
+    st = dsm.check_stairstep_top(df)
+    sig = dsm.detect_distribution(df)["signals"]["stairstep_vol_decline"]
+    assert sig["hit"] is st["hit"] is True
+    n = len(df)
+    assert sig["detail"]["bars_ago"] == st["bars_ago"]
+    assert sig["detail"]["top_bars_ago"] == n - 1 - st["top_i"]
+    assert not hasattr(dsm, "_leg_stairstep_vol_decline")
 
 
 def _stair_after_strong_bulls(bear_vols):

@@ -8,7 +8,7 @@
 2026-08-13（25chuhuo 讲义覆盖度缺口，owner 批准）补全三项：
 ①/② 次日确认豁免层（`confirm_distribution`：pending/confirmed/revoked，
 不换庄假出货不计真派发；不改既有命中语义）、③ 阶梯跌破补全（平量阴计数 +
-DKS 黄线跌破）、顶部大风车（`detect_top_windmill`，高位+长上影/宽幅+次日
+DKS 黄线跌破；🔄 v0.652 起 ③ 改为 ``check_stairstep_top``）、顶部大风车（`detect_top_windmill`，高位+长上影/宽幅+次日
 不反包确认，自带 T+1 状态机）。
 """
 
@@ -38,7 +38,7 @@ FACTOR: dict[str, Any] = {
     "status": "active",
     "evidence": "governance/research/R2_selection_price_volume.md",
     "research_ref": ["R2"],  # TODO #73 谱系回填（与 evidence 同源）
-    "free_params": 17,  # TODO #74：DIST_* 全部 17 个阈值/窗口均为待回测可调参数
+    "free_params": 23,  # TODO #74：DIST_* 阈值/窗口（v0.652 ③ v2 新增 6 个：LOOKBACK / TOP_NEAR / BREAK_AFTER / BULL_N / VS_BULL / PEAK_WIN）
     # ——active 多参数 ⇒ 须 research_ref（上方 #73 回填的 R2 满足规则）
     "note": "主力出货五方式（顶部派发形态），用于清仓与选股规避；2026-08-13 补全：次日确认豁免层（confirm_distribution）+ ③平量阴/DKS 跌破 + 顶部大风车（25chuhuo 覆盖度缺口）",
     "min_bars": 1,
@@ -46,19 +46,17 @@ FACTOR: dict[str, Any] = {
     "stage": "release",
 }
 
-DIST_RECENT = 5  # 待回测：出货形态观察最近N根
+DIST_RECENT = 5  # 待回测：顶部大风车观察最近N根（🔄 v0.652 起 ③ 不再用）
 DIST_HUGE_VOL_WIN = 20  # 待回测：天量对比窗口（日）
 DIST_STAIR_MIN_BARS = 3  # 待回测：阶梯放量阴线最少连续根数
 DIST_STAIR_BREAK_VR = 1.2  # 待回测：放量跌破QSX的量比下限
-# ③ v2 候选（owner 2026-12-03「stairstep__mining_v2 的识别都有问题，需要 120 根 K 线都看，找到顶部附近有特征的才行」）；未接 live
-DIST_STAIR_LOOKBACK = 120  # 候选：在近 120 根（= 图集根数）里找顶部（最高收盘）
-DIST_STAIR_TOP_NEAR = 5  # 候选：连阴段第一根距顶部 ≤5 根（顶部那根本身是阴线也算）
-DIST_STAIR_BREAK_AFTER = 2  # 候选：跌破趋势线那根在连阴段内或其后 ≤2 根
-DIST_STAIR_BULL_N = (
-    3  # 候选：「跟阳线比」——取连阴段之前最近 3 根阳线（往回最多 40 根找）
-)
-DIST_STAIR_VS_BULL = 0.9  # 候选：连阴段均量 ≥ 那 3 根阳线均量 × 0.9（owner 2026-12-03 #14「量放的不大，跟阳线比」、#5「没有明显放量」；已标对的最低 0.98、错的 0.77 / 0.85）
-DIST_STAIR_PEAK_WIN = 20  # 候选：顶部须高于它前面 20 根的收盘（含图左边界之外）——图一开始就在跌的，左边界那根不是顶部
+# ③ v2（owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的才行」；两份图集 30 张有对错全对，v0.652 上 live）
+DIST_STAIR_LOOKBACK = 120  # 在近 120 根（= 图集根数）里找顶部（最高收盘）
+DIST_STAIR_TOP_NEAR = 5  # 连阴段第一根距顶部 ≤5 根（顶部那根本身是阴线也算）
+DIST_STAIR_BREAK_AFTER = 2  # 跌破趋势线那根在连阴段内或其后 ≤2 根
+DIST_STAIR_BULL_N = 3  # 「跟阳线比」——取连阴段之前最近 3 根阳线（往回最多 40 根找）
+DIST_STAIR_VS_BULL = 0.9  # 连阴段均量 ≥ 那 3 根阳线均量 × 0.9（owner 2026-12-03 #14「量放的不大，跟阳线比」、#5「没有明显放量」；已标对的最低 0.98、错的 0.77 / 0.85）
+DIST_STAIR_PEAK_WIN = 20  # 顶部须高于它前面 20 根的收盘（含图左边界之外）——图一开始就在跌的，左边界那根不是顶部
 DIST_TOP_WINDOW = 10  # 待回测：顶部区间（绿肥红瘦/双头）窗口
 DIST_DOUBLE_TOP_WIN = 60  # 待回测：双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗）
 DIST_DOUBLE_TOP_TOL = 3.0  # 待回测：双头两顶相近容差%
@@ -94,46 +92,8 @@ def _vol_ratio5(vol, t: int) -> float | None:
     return vol_ratio(vol, t)
 
 
-def _leg_stairstep_vol_decline(close, open_, vol, qsx, dks, n: int) -> dict[str, Any]:
-    """③ 阶梯放量跌破趋势线：近DIST_RECENT根内收盘放量跌破 QSX（白线）**或跌破
-    DKS（黄线，平量也判）**，且此前连续≥3根阴线。
-    2026-08-13 补全（25chuhuo 讲师口径）：「平量阴线也算」⇒ 连续阴计数不再
-    要求量能递增（放量/平量分拆计数供回测消融）；「跌破黄线（DKS）也要判」
-    ⇒ 新增 DKS 跌破路径（DKS 是更慢的中期趋势线，跌破它量未必放大）。"""
-    hit = None
-    for t in range(n - DIST_RECENT, n):
-        if t < DIST_STAIR_MIN_BARS + 6:
-            continue
-        vrt = _vol_ratio5(vol, t)
-        broke_qsx = close[t] < qsx[t] and vrt is not None and vrt >= DIST_STAIR_BREAK_VR
-        broke_dks = bool(dks[t] == dks[t] and close[t] < dks[t])  # 黄线跌破（平量也判）
-        # 连续阴线计数（平量阴也算），并拆放量/平量供回测消融
-        cnt = 0
-        cnt_vol_up = 0
-        for k in range(t, max(0, t - 8), -1):
-            if (
-                candle_side(open_[k], close[k], close[k - 1], "top") < 0
-            ):  # v0.593 阴阳唯一判定（顶部区间）
-                cnt += 1
-                vrk = _vol_ratio5(vol, k)
-                if vol[k] >= vol[k - 1] or (vrk is not None and vrk >= 1.0):
-                    cnt_vol_up += 1
-            else:
-                break
-        if (broke_qsx or broke_dks) and cnt >= DIST_STAIR_MIN_BARS:
-            hit = {
-                "bars_ago": n - 1 - t,
-                "consecutive_bears": cnt,
-                "of_which_vol_up": cnt_vol_up,
-                "vol_ratio5": round(vrt, 3) if vrt is not None else None,
-                "below": "qsx" if broke_qsx else "dks",
-            }
-            break
-    return {"hit": hit is not None, "detail": hit}
-
-
 def _stair_vol_bear(close, open_, vol, k: int) -> bool:
-    """③ 的「放量阴」：顶部口径阴线，且量比前一根大（阶梯放大）或 ≥ 前 5 日均量（平量放量）——同 ③ 旧口径的 of_which_vol_up。"""
+    """③ 的「放量阴」：顶部口径阴线，且量比前一根大（阶梯放大）或 ≥ 前 5 日均量（平量放量）。"""
     if k < 1 or candle_side(open_[k], close[k], close[k - 1], "top") >= 0:
         return False
     vrk = _vol_ratio5(vol, k)
@@ -141,14 +101,15 @@ def _stair_vol_bear(close, open_, vol, k: int) -> bool:
 
 
 def check_stairstep_top(df) -> dict[str, Any]:
-    """出货 ③ 阶梯放量 **v2 候选**（未接 live；owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的」）。
+    """出货 ③ 阶梯放量 v2（v0.652 起 live 唯一实现，``detect_distribution`` 的 ③ 调它；owner 2026-12-03「120 根 K 线都看，找到顶部附近有特征的」）。
 
     1. **顶部**：近 DIST_STAIR_LOOKBACK 根里的最高收盘，且高于它前面 DIST_STAIR_PEAK_WIN 根的收盘（图左边界上的下跌途中不算）；
        顶部之后不足 DIST_STAIR_MIN_BARS 根 ⇒ 还没走出连阴，不算；
     2. **连续放量阴**：从顶部到其后 DIST_STAIR_TOP_NEAR 根内开始，连续 ≥ DIST_STAIR_MIN_BARS 根放量阴（讲义「新高后连续阶梯 / 平量放量阴线」）；
     3. **跟阳线比**：连阴段均量 ≥ 段前最近 DIST_STAIR_BULL_N 根阳线均量 × DIST_STAIR_VS_BULL（v0.651，owner「跟阳线比」）；
     4. **跌破趋势线**：连阴段内或其后 DIST_STAIR_BREAK_AFTER 根内，收盘跌破 QSX 且量比 ≥ DIST_STAIR_BREAK_VR，或收盘跌破 DKS（平量也算）。
-    多段都满足时取离顶部最近的一段。🔄 对照现行 ③（``_leg_stairstep_vol_decline``）：只看最近 5 根、不找顶部、连阴不要求放量。"""
+    多段都满足时取离顶部最近的一段。
+    🔄 v0.652 删旧 ③ ``_leg_stairstep_vol_decline``（最近 5 根跌破 + 往前连阴、不找顶部、连阴不要求放量；J<13 抽样命中 53.6%，owner「识别都有问题」）。"""
     close, _high, _low, vol = _ohlcv_arrays(df)
     open_ = df["open"].astype(float).to_numpy()
     n = len(df)
@@ -199,6 +160,24 @@ def check_stairstep_top(df) -> dict[str, Any]:
                     "bars_ago": n - 1 - t,
                 }
     return {**off, "top_i": top_i}
+
+
+def _stair_signal(st: dict[str, Any], n: int) -> dict[str, Any]:
+    """③ 落盘形状（键 ``hit`` / ``detail``，同其他各项）；位置一律换成距今根数。"""
+    if not st.get("hit"):
+        return {"hit": False, "detail": None}
+    return {
+        "hit": True,
+        "detail": {
+            "bars_ago": st["bars_ago"],
+            "top_bars_ago": n - 1 - st["top_i"],
+            "start_bars_ago": n - 1 - st["start"],
+            "consecutive_bears": st["consecutive_bears"],
+            "vol_vs_bull": st["vol_vs_bull"],
+            "vol_ratio5": st["vol_ratio5"],
+            "below": st["below"],
+        },
+    }
 
 
 def _leg_double_top_vol_bear(
@@ -411,7 +390,7 @@ def check_top_bear_volume(df) -> dict[str, Any]:
 def detect_distribution(df, code: str = "") -> dict[str, Any]:
     """主力出货五方式（顶部派发，B1 §七.3）：负向因子，用于选股规避/降档。
 
-    ① 顶部放量阴线、② 次高点放量阴线（v0.578 起 v2，见 check_top_bear_volume）、③ 阶梯放量跌破QSX、④ 双头双巨阴、
+    ① 顶部放量阴线、② 次高点放量阴线（v0.578 起 v2，见 check_top_bear_volume）、③ 阶梯放量（v0.652 起 check_stairstep_top）、④ 双头双巨阴、
     ⑤ 顶部绿肥红瘦。命中≥1→watch；命中①/②或≥2→high。阈值均为待回测参数。
     """
     close, high, _low, vol = _ohlcv_arrays(df)
@@ -440,10 +419,6 @@ def detect_distribution(df, code: str = "") -> dict[str, Any]:
             "risk_level": "none",
             "reason": f"vol_ma20 近零（{vol_ma20:.1f} < 全序列均量 {series_vol_mean:.1f}×{DIST_MIN_VOL_MA20_FRAC}）",
         }
-    qsx = qsx_series(
-        df["close"]
-    ).to_numpy()  # 2026-08-09 起走 indicators 唯一实现（原内联 EMA×2 同式）
-    dks = dks_series(df["close"]).to_numpy()  # 黄线（③ 的 DKS 跌破补判，2026-08-13）
 
     # 逐腿检测（腿①-⑤为纯函数，同模块上方；⑥ 大风车走 detect_top_windmill 接线）。
     # 各腿 hit/detail 键值与原内联实现逐字一致。
@@ -456,9 +431,8 @@ def detect_distribution(df, code: str = "") -> dict[str, Any]:
     for key, kind in (("top_huge_vol_bear", "顶部"), ("subhigh_vol_bear", "次高点")):
         on = bool(tb.get("hit") and last and last["kind"] == kind)
         sig[key] = {"hit": on, "detail": dict(last) if on and last else None}
-    sig["stairstep_vol_decline"] = _leg_stairstep_vol_decline(
-        close, open_, vol, qsx, dks, n
-    )
+    # v0.652（owner 2026-12-04「可以换了」）：③ 改用 v2——先找近 120 根顶部，再看顶部附近连续放量阴（跟阳线比）与跌破 QSX / DKS
+    sig["stairstep_vol_decline"] = _stair_signal(check_stairstep_top(df), n)
     sig["double_top_vol_bear"] = _leg_double_top_vol_bear(
         close, high, open_, vol, n, df
     )

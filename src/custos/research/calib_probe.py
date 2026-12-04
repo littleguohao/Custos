@@ -196,16 +196,7 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
-    "stairstep": {  # 出货 ③ 阶梯放量跌破趋势线（owner 2026-11-26 要校准；live 单项 = 出货观察 −10）
-        "defmod": "custos.core.factors.distribution",
-        "eval": "stairstep",
-        "chart_panes": ["vol", "zx"],  # 主图叠加 QSX（蓝）/ DKS（橙），跌破看得见
-        "fields": ["stairstep.hit"],
-        "params": ["DIST_RECENT", "DIST_STAIR_MIN_BARS", "DIST_STAIR_BREAK_VR"],
-        # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
-        "sample_classes": ["hit", "boundary"],
-    },
-    "stairstep_v2": {  # 出货 ③ v2 候选（owner 2026-12-03「120 根都看，找到顶部附近有特征的」）；未接 live
+    "stairstep_v2": {  # 出货 ③ v2（owner 2026-12-03「120 根都看，找到顶部附近有特征的」）；v0.652 上 live。🔄 旧 ③ 模块 stairstep 随旧实现删除（两份图集未标）
         "defmod": "custos.core.factors.distribution",
         "eval": "stairstep_v2",
         "chart_panes": ["vol", "zx"],
@@ -506,16 +497,6 @@ def evaluate(
             )
             for f in fields
         }
-    if spec is not None and spec["eval"] == "stairstep":
-        from custos.core.factors import distribution as dsm  # noqa: PLC0415
-
-        with patched(defmod, overrides):
-            r = dsm.detect_distribution(df.reset_index(drop=True), code)
-        an = {
-            "stairstep": (r.get("signals") or {}).get("stairstep_vol_decline")
-            or {"hit": None}
-        }
-        return {f: field_value(an, f) for f in fields}
     if spec is not None and spec["eval"] == "stairstep_v2":
         from custos.core.factors import distribution as dsm  # noqa: PLC0415
 
@@ -1362,8 +1343,7 @@ FIELD_DEF: dict[str, str] = {
     "dist_more.double_top": "出货 ④ 双头双巨阴：近 60 根里最近的平台顶与它之前最高的平台顶相差 ≤3%，两个顶所在红柱段到其后 2 根内都出现放量阴（量 ≥ 前 5 日均量 1.5 倍）。图上标两个顶",
     "dist_more.green_heavy": "出货 ⑤ 顶部绿肥红瘦：最近 10 根在近 60 根高点 98% 以内（顶部），且阴线实体均值 > 阳线实体均值、阴线均量 > 阳线均量。图上标顶部 10 根与读数",
     "dist_more.windmill": "出货 ⑥ 顶部大风车：高位（≥ 近 60 根最高 93%）出现长上影（上影 ≥ 实体）或宽幅震荡（振幅 ≥7%）的天量 K（量 ≥ 前 20 日中位数 1.5 倍），次日没有反包（收盘没收复实体上沿）。图上标那根 K",
-    "stairstep.hit": "出货 ③ 阶梯放量跌破趋势线：最近 5 根里有一根收盘跌破 QSX（蓝线）且量 ≥ 前 5 日均量 1.2 倍，或收盘跌破 DKS（橙线，平量也算），并且这一根往前连着 ≥3 根阴线（含这根）。图上紫线标连阴段与跌破的那根",
-    "stairstep_v2.hit": "出货 ③ 阶梯放量 v2（候选）：先在图上 120 根里找最高收盘当顶部；从顶部到其后 5 根内开始，连续 ≥3 根放量阴线（比前一根量大，或 ≥ 前 5 日均量）；连阴段内或其后 2 根内收盘跌破 QSX（蓝线，量 ≥ 前 5 日均量 1.2 倍）或 DKS（橙线，平量也算）。图上标顶部、逐根标放量阴和跌破那根。请判：顶部附近是不是阶梯放量下跌",
+    "stairstep_v2.hit": "出货 ③ 阶梯放量（v0.652 起 live）：先在图上 120 根里找最高收盘当顶部；从顶部到其后 5 根内开始，连续 ≥3 根放量阴线（比前一根量大，或 ≥ 前 5 日均量）；连阴段内或其后 2 根内收盘跌破 QSX（蓝线，量 ≥ 前 5 日均量 1.2 倍）或 DKS（橙线，平量也算）。图上标顶部、逐根标放量阴和跌破那根。请判：顶部附近是不是阶梯放量下跌",
     "pullback_v2.hit": "回调缩量企稳 v2：近 30 根高点之后回调 ≥3%，回调段的量一路缩（后 1/3 均量 ≤ 前 1/3 的 0.75），当根不放量（阴线 < 前 5 日均量 0.9、阳线 < 1.5），当根实体 < 4%。只判回调的量和当根 K 线；「收盘守住 DKS 或前一回踩低点」是数值判断，由钉测管，不用看。图上标高点与前一低点",
     "base_volume.l2": "底部放量 ⭐⭐（连续放量）：先在图里（近 120 根）找最低收盘定底部（最低点是当根 = 还在创新低，不算）；"
     "底部 L = 价位不高于最低收盘 10% 的平台底。底部 L 当根和前后 1 根内有连续 3 根放量（都 ≥ 前 20 根地量 1.7 倍、均量 ≥ 前 20 日均量 1.5 倍），"
@@ -2592,40 +2572,8 @@ def dist_more_marks(df: Any, field: str, code: str = "") -> list[dict[str, Any]]
     return [_mk(ds, h[t], t, t, f"大风车（{det.get('status')}）")]
 
 
-def stairstep_marks(df: Any) -> list[dict[str, Any]]:
-    """阶梯放量：连阴段起点 → 跌破那根，价位 = 跌破那根的趋势线（QSX 或 DKS）。"""
-    from custos.core.factors import distribution as dsm  # noqa: PLC0415
-    from custos.core.indicators import dks_series, qsx_series  # noqa: PLC0415
-
-    d0 = df.reset_index(drop=True)
-    det = (
-        (dsm.detect_distribution(d0).get("signals") or {}).get("stairstep_vol_decline")
-        or {}
-    ).get("detail")
-    if not det:
-        return []
-    ds = [str(x)[:10] for x in df["date"]]
-    t = len(d0) - 1 - int(det["bars_ago"])
-    a = t - int(det["consecutive_bears"]) + 1
-    line = (qsx_series if det["below"] == "qsx" else dks_series)(d0["close"]).to_numpy()
-    nm = "QSX" if det["below"] == "qsx" else "DKS"
-    vr = det.get("vol_ratio5")
-    return [
-        {
-            "kind": "M",
-            "price": round(float(line[t]), 2),
-            "date": ds[t],
-            "start": ds[max(a, 0)],
-            "end": ds[t],
-            "label": f"连阴{det['consecutive_bears']}根·跌破{nm}"
-            + (f"（量比{vr}）" if vr else ""),
-            "ongoing": False,
-        }
-    ]
-
-
 def stairstep_v2_marks(df: Any) -> list[dict[str, Any]]:
-    """出货 ③ v2 候选：顶部（最高收盘）一条线 + 逐根标放量阴（1/n）+ 跌破那根写跌破了哪条线。"""
+    """出货 ③ v2：顶部（最高收盘）一条线 + 逐根标放量阴（1/n）+ 跌破那根写跌破了哪条线。"""
     from custos.core.factors import distribution as dsm  # noqa: PLC0415
 
     d0 = df.reset_index(drop=True)
@@ -2848,13 +2796,9 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                                             pullback_v2_marks(fr[1])
                                             if rep["module"] == "pullback_v2"
                                             else (
-                                                stairstep_marks(fr[1])
-                                                if rep["module"] == "stairstep"
-                                                else (
-                                                    stairstep_v2_marks(fr[1])
-                                                    if rep["module"] == "stairstep_v2"
-                                                    else []
-                                                )
+                                                stairstep_v2_marks(fr[1])
+                                                if rep["module"] == "stairstep_v2"
+                                                else []
                                             )
                                         )
                                     )

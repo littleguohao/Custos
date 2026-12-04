@@ -262,8 +262,8 @@
       ]
     },
     "distribution": {
-      "version": 6,
-      "source_digest": "8972bd45528060fa6521",
+      "version": 7,
+      "source_digest": "7986bce82b802a2b39b0",
       "history": [
         {
           "version": 1,
@@ -349,6 +349,16 @@
           "version": 6,
           "date": "2026-12-03",
           "refactor": "v0.651 出货 ③ v2 候选加「跟阳线比」（未接 live，detect 输出不变）"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-04",
+          "change": "v0.652 出货 ③ 改用 v2 check_stairstep_top（owner 2026-12-04「可以换了」；两份图集 30/30）"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-04",
+          "refactor": "v0.652 free_params 元数据同步"
         }
       ]
     },

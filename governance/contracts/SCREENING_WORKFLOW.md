@@ -257,7 +257,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 
 - **知行指标**（`technical_monitor.zhixing_state`）：`QSX=EMA(EMA(C,10),10)`（白线/快）、`DKS=(MA14+MA28+MA57+MA114)/4`（黄线/慢）；多头 `QSX>DKS`，金叉=上穿当日；需 ≥114 根，否则 available=false。
 - **正向因子**（`enrich`，进 `technical_score` 加分）：知行多头 `qsx_gt_dks`(+6)、放量点火 `ignition`（🔄 v0.648 归零，并入底部放量；仍作门内提醒判据）、回调缩量企稳 `pullback_shrink`(+3)、复合 `b1_ignition`（=（J<13 或 反转K）+ 缩量企稳 +（近N日金叉 或 点火）；🔄 v0.636 owner 2026-12-01 退役，8→0，由 B1 健康回调组合包表达，只留给研究）、沿短线上行 `ride_above_fast`。
-- **负向因子**（`enrich.detect_distribution`，出货五方式）：① 顶部天量大阴、② 次高点巨量长阴、③ 阶梯放量跌破 QSX（白线用 QSX）、④ 双头双巨阴、⑤ 顶部绿肥红瘦；命中 ①/② 或 ≥2 项 → `risk_level=high`，否则 `watch`。
+- **负向因子**（`enrich.detect_distribution`，出货五方式）：① 顶部天量大阴、② 次高点巨量长阴、③ 阶梯放量（v0.652 起 v2：近 120 根顶部附近连续 ≥3 根放量 / 平量阴、段均量 ≥ 段前 3 根阳线 ×0.9、放量跌破 QSX 或跌破 DKS；🔄 原「最近 5 根跌破 + 往前连阴」停用）、④ 双头双巨阴、⑤ 顶部绿肥红瘦；命中 ①/② 或 ≥2 项 → `risk_level=high`，否则 `watch`。
 - **打分接入**：`score_candidates` 新增 `distribution_cap`（registry `scoring.cap_rules`，默认开）——high→封 D；watch 只标记、不封顶（v0.530，技术分 −10 照旧）；关闭则仅记 `distribution_detected_cap_disabled`、不降档。
 - **落盘**：候选带 `zhixing/ignition/pullback_shrink/ride_above_fast/b1_ignition/distribution`，`entry_reason` 追加"知行多头/出货信号:*"（🔄 v0.636 起不再出「知行B1点火确认」）。
 

@@ -782,9 +782,11 @@ def test_macd_gallery_hides_j_pane():
 
 
 def test_stairstep_module_and_zx_overlay_v0601():
-    """owner 2026-11-26：阶梯放量 ③ 校准图集；主图叠加 QSX / DKS（chart_panes 含 zx 才画）。"""
-    assert cp.MODULES["stairstep"]["fields"] == ["stairstep.hit"]
-    assert "zx" in cp.MODULES["stairstep"]["chart_panes"]
+    """owner 2026-11-26：阶梯放量 ③ 校准图集；主图叠加 QSX / DKS（chart_panes 含 zx 才画）。
+    🔄 v0.652：旧 ③ 模块 stairstep 删除，只留 stairstep_v2（= live 定义）。"""
+    assert "stairstep" not in cp.MODULES
+    assert cp.MODULES["stairstep_v2"]["fields"] == ["stairstep_v2.hit"]
+    assert "zx" in cp.MODULES["stairstep_v2"]["chart_panes"]
     pay = cp.chart_payload(_df(1), "t")
     assert len(pay["qsx"]) == len(pay["close"]) == len(pay["dks"])
     assert "PN.includes('zx')" in cp._KC_RENDER
@@ -870,7 +872,7 @@ def test_pattern_galleries_hit_and_boundary_only_v0607():
     """owner 2026-11-27「标记尽量少」：形态类图集只抽成立 + 参数边界两类。"""
     for m in (
         "wave_sprint",
-        "stairstep",
+        "stairstep_v2",  # v0.652 旧 stairstep 删除
         "dist_more",
         "red_green_v2",
         "hourglass_b1",

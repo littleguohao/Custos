@@ -355,38 +355,47 @@ class TestNextDayConfirmExemption:
 
 
 class TestStairstepCompleted:
-    """③ 补全：平量阴也计数 + DKS（黄线）跌破也判。"""
+    """③ 阶梯放量（v0.652 起 v2，owner 2026-12-04「可以换了」）：先找近 120 根顶部，顶部附近连续 ≥3 根放量 / 平量阴
+    （跟阳线比），并跌破 QSX（放量）或 DKS（平量也判）。🔄 v0.652 前：最近 5 根跌破 + 往前连阴，不找顶部。"""
 
-    def test_flat_volume_bears_count(self):
-        """连续阴里的**平量阴**（量不增、量比<1）不再中断计数（讲师：平量阴线也算）。"""
-        # 长期走平（趋势线≈12）后 3 根平量/缩量阴 + 1 根放量跌破
-        closes = [12.0] * 120 + [11.95, 11.9, 11.85, 11.7]
-        opens = [12.0] * 120 + [12.0, 11.95, 11.9, 11.85]
-        vols = [1000.0] * 120 + [1000.0, 900.0, 850.0, 1500.0]
+    @staticmethod
+    def _top_then_bears(bear_vols, drop=0.05):
+        closes = [10 + 0.02 * i for i in range(200)]  # 200 根慢涨到顶部（DKS 有值）
+        opens = [c - 0.01 for c in closes]
+        vols = [1000.0] * 200
+        for v in bear_vols:
+            opens.append(closes[-1])
+            closes.append(closes[-1] * (1 - drop))
+            vols.append(v)
+        closes += [closes[-1]] * 5
+        opens += [closes[-1]] * 5
+        vols += [600.0] * 5
+        return make_df(closes, vols=vols, opens=opens)
+
+    def test_flat_volume_bears_count_and_dks_break(self):
+        """平量阴也算（讲师：平量阴线也算）；量比 < 1.2 时走 DKS 跌破路径。"""
+        r = ec.detect_distribution(self._top_then_bears([1000.0] * 3), code="600000")
+        d = r["signals"]["stairstep_vol_decline"]
+        assert d["hit"] is True, d
+        assert d["detail"]["consecutive_bears"] == 3 and d["detail"]["below"] == "dks"
+        assert d["detail"]["start_bars_ago"] == d["detail"]["top_bars_ago"] - 1
+
+    def test_volume_qsx_break(self):
         r = ec.detect_distribution(
-            make_df(closes, vols=vols, opens=opens), code="600000"
+            self._top_then_bears([1500.0, 1600.0, 1700.0]), code="600000"
         )
         d = r["signals"]["stairstep_vol_decline"]
-        assert d["hit"] is True, f"平量阴应计数：{d}"
-        # 第 3 根是明显缩量阴（850 < 900 且量比<1）——旧口径在此中断计数且只认
-        # QSX 放量跌破 ⇒ 整例不命中；新口径（平量阴也算 + DKS 跌破也判）命中，
-        # 命中点在 DKS 跌破发生的 t=122（量足跌破在 123，循环取首个命中）
-        assert d["detail"]["consecutive_bears"] >= 3
-        assert d["detail"]["of_which_vol_up"] < d["detail"]["consecutive_bears"]
+        assert d["hit"] is True and d["detail"]["below"] == "qsx"
+        assert d["detail"]["vol_ratio5"] >= 1.2
 
-    def test_dks_break_counts(self):
-        """跌破黄线（DKS）也判——平量跌破（量比<1.2）走 DKS 路径。"""
-        # 长期走平（DKS≈12）后连续小阴缓跌，量比 1.0 <1.2（QSX 放量路径不命中），
-        # DKS 跌破路径（平量也判）应命中
+    def test_no_top_not_stairstep_v0652(self):
+        """🔄 旧口径命中的「长期走平后连阴跌破」：120 根里没有顶部 ⇒ v2 不算 ③。"""
         closes = [12.0] * 120 + [11.9, 11.8, 11.7, 11.5]
         opens = [12.0] * 120 + [11.95, 11.9, 11.8, 11.7]
-        vols = [1000.0] * 124
         r = ec.detect_distribution(
-            make_df(closes, vols=vols, opens=opens), code="600000"
+            make_df(closes, vols=[1000.0] * 124, opens=opens), code="600000"
         )
-        d = r["signals"]["stairstep_vol_decline"]
-        assert d["hit"] is True, f"DKS 平量跌破应命中：{d}"
-        assert d["detail"]["below"] == "dks"
+        assert r["signals"]["stairstep_vol_decline"]["hit"] is False
 
 
 class TestTopWindmill:
