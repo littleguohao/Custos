@@ -304,8 +304,9 @@ def technical_score(
     出货形态分数层减分（watch −10 / high −20；**封顶规则不动**，见
     apply_risk_downgrades）。
 
-    其余 B1/CZ 对齐加分（阈值见 enrich_candidates 顶部"待回测参数"）：
-    five_day_entry +8、leader_volume +6、repair_signals 每项 +3（上限 +6）、
+    其余 B1/CZ 对齐加分的现值（阈值见 enrich_candidates 顶部"待回测参数"）：
+    five_day_entry 0（v0.529）、leader_volume / bottom_volume 0（v0.648）、
+    base_volume ⭐⭐ +6 / ⭐⭐⭐ +10、repair_signals 每项 +4（上限 +8）、
     non_one_wave=confirmed +5。返回 (score, level, factor_contrib)（factor_contrib
     落盘可复盘）。仍是未校准启发式——排序无 alpha（R2），分值只管分层与展示序。
 

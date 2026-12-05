@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""量能检测器族（volume_detectors）—— 量能持续性 / 龙头量能 / 底部巨量。
+"""量能检测器族（volume_detectors）—— 量能持续性 / 龙头量能 / 底部巨量 / 底部放量。
 
 2026-08-20（v0.86，因子化批 B）从
 `pipeline/screening/enrich_candidates.py` 迁入（check_volume_sustain 及 _vs_* 族 +
@@ -16,11 +16,11 @@ monkeypatch 通道不变）。
 
 ## status 定档理由（candidate）
 
-- `live_use=scorer` / `stage=release` 是**事实**：bottom_volume 喂技术分
-  「bottom_volume +10」腿、leader_volume 喂「leader_volume +6」腿，两者另作
-  capital_intent 资金意图证据（ci_leader_volume/ci_bottom_volume）；
-  volume_sustain 的 mainline_confirmed 作 ci_volume_sustain_mainline 证据、
-  retreat 喂 cap 判定（量能撤退封顶）。
+- `live_use=scorer` / `stage=release` 是**事实**：base_volume 喂技术分
+  「base_volume_l2 +6 / base_volume_l3 +10」腿；leader_volume / bottom_volume
+  自 v0.648 起技术分归零，只留 capital_intent 资金意图证据与研究；
+  volume_sustain 的 mainline_confirmed 作 ci_volume_sustain_mainline 证据，
+  retreat 仅留痕、不封顶。
 - `NOT_FOR_LIVE={needs_work, untested}` 由
   `tests/test_factor_registry.py::test_needs_work_cannot_be_gate_or_scorer`
   机械禁止与 scorer 共存 ⇒ 合规候选只剩 active / candidate。
@@ -40,15 +40,15 @@ from custos.core.factors._util import ohlcv_arrays as _ohlcv_arrays  # noqa: E40
 
 FACTOR: dict[str, Any] = {
     "id": "volume_detectors",
-    "name": "量能检测器族（check_volume_sustain / check_leader_volume / check_bottom_volume）",
+    "name": "量能检测器族（check_volume_sustain / check_leader_volume / check_bottom_volume / check_base_volume）",
     "kind": "pattern",
     # 见模块 docstring「status 定档理由」：scorer ⇒ 不能是 needs_work/untested；
     # 无回测证据 ⇒ 不能标 active；取 candidate 并挂回测 TODO。
     "status": "candidate",
     "evidence": "",
-    "note": "v0.86 自 enrich_candidates 迁入（零行为变化）；喂技术分 bottom_volume +10 / "
-    "leader_volume +6 打分腿 + capital_intent 资金意图证据（ci_leader/ci_bottom/"
-    "ci_volume_sustain_mainline）；volume_sustain 的 retreat 另喂封顶 cap，参数待回测校准",
+    "note": "v0.648 起 base_volume 喂技术分（⭐⭐ +6 / ⭐⭐⭐ +10）；"
+    "leader_volume / bottom_volume 技术分归零，只留资金意图证据与研究；"
+    "volume_sustain 的 retreat 仅留痕、不封顶，参数待回测校准",
     "min_bars": 250,
     "live_use": "scorer",
     "stage": "release",

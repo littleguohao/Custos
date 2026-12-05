@@ -670,6 +670,7 @@
 | 2026-12-03 | v0.650 | 出货 ③ 阶梯放量 v2 候选（owner「120 根都看，找到顶部附近有特征的」）：check_stairstep_top 先找近 120 根顶部，再看顶部后 5 根内开始的 ≥3 根放量阴与放量跌破 QSX / DKS；J<13 抽样命中 53.6% → 3.3%。未接 live；calib_probe 加 stairstep_v2 模块，复验图集 stairstep_v2__mining_v1 | owner 2026-12-03 | test_distribution_stairstep_v2 |
 | 2026-12-03 | v0.651 | 出货 ③ v2 候选加「跟阳线比」（owner 标 stairstep_v2__mining_v1：对 14 / 错 2，#14「量放的不大，跟阳线比」）：连阴段均量 ≥ 段前最近 3 根阳线均量 × 0.9；16/16，J<13 抽样命中 3.3% → 2.5%。仍未接 live；复验图集 stairstep_v2__mining_v2 | owner 2026-12-03 | test_distribution_stairstep_v2 |
 | 2026-12-04 | v0.652 | 出货 ③ v2 上 live（owner「可以换了」）：detect_distribution 的 ③ 改调 check_stairstep_top——近 120 根顶部附近连续 ≥3 根放量 / 平量阴、跟阳线比 ×0.9、放量跌破 QSX 或跌破 DKS；旧实现与 calib 模块 stairstep 删除。扣分与否决规则不变。J<13 抽样出货观察 56.2% → 15.2%、出货高 7.1% → 2.4%（估）。distribution v7 | owner 2026-12-04 | test_distribution_stairstep_v2 / TODO #123 |
+| 2026-12-04 | v0.653 | review 修复（owner「先把3 4改了」）：0905 / 1700 美股重要动态窗口统一左闭右开，08:50 仅归当日 1700、17:00 仅归下一交易日 0905，消除整点双收；候选表 / 注册表 / 量能因子说明同步冲刺波只提醒、旧量腿技术分归零，判定阈值不变 | owner 2026-12-04 | test_us_market_news 窗口端点 |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

@@ -583,7 +583,8 @@ def build_us_market_report(
             continue
         title = str(row.get("title") or "").strip()
         local = _local_time(row.get("published_at"))
-        if local is None or not (start <= local <= end):
+        # 所有时点统一左闭右开：08:50 只归当日 1700，17:00 只归下一交易日 0905。
+        if local is None or not (start <= local < end):
             continue
         hit = classify(title)
         if hit is None:

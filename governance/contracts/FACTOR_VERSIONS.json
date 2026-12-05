@@ -950,7 +950,7 @@
     },
     "volume_detectors": {
       "version": 10,
-      "source_digest": "5e6b7cb73d6dac9c5e98",
+      "source_digest": "3100866a54382347078b",
       "history": [
         {
           "version": 1,
@@ -1021,6 +1021,11 @@
           "version": 10,
           "date": "2026-12-03",
           "change": "v0.648 detect 门面加 base_volume，底部放量上 live 取代龙头量能 / 底部巨量 / 放量点火技术分（owner 2026-12-03）"
+        },
+        {
+          "version": 10,
+          "date": "2026-12-04",
+          "refactor": "v0.653 同步现行技术分与封顶说明，判定逻辑不变"
         }
       ]
     },

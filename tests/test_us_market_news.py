@@ -95,6 +95,23 @@ def test_0905_window_utc_and_order():
     assert report["window_end"] == "2026-12-01T08:50:00+08:00"
 
 
+def test_window_boundaries_are_half_open_and_do_not_overlap(monkeypatch):
+    """08:50 只归当日 1700；17:00 只归下一交易日 0905，端点不重复也不遗漏。"""
+    monkeypatch.setattr(
+        umn,
+        "previous_confirmed_trading_day",
+        lambda day: {"2026-12-01": "2026-11-30", "2026-12-02": "2026-12-01"}[day],
+    )
+    at_0850 = [_row("英伟达盘前涨超3%", "2026-12-01T08:50:00+08:00")]
+    assert umn.build_us_market_report(DAY, "0905", rows=at_0850)["items"] == []
+    assert len(umn.build_us_market_report(DAY, "1700", rows=at_0850)["items"]) == 1
+
+    at_1700 = [_row("英伟达发布新一代GPU", "2026-12-01T17:00:00+08:00")]
+    assert umn.build_us_market_report(DAY, "1700", rows=at_1700)["items"] == []
+    next_0905 = umn.build_us_market_report("2026-12-02", "0905", rows=at_1700)
+    assert len(next_0905["items"]) == 1
+
+
 def test_fed_yields_to_ai_items_when_full():
     rows = [_row("美联储12月加息25个基点的概率为94.1%", "2026-12-01T01:00:00+00:00")]
     rows += [
