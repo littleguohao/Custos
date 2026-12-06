@@ -73,6 +73,63 @@ def test_included(title, category):
     assert hit is not None and hit["category"] == category, (title, hit)
 
 
+def test_openai_earnings_miss_from_summary_binds_openai_not_chip_stock():
+    """owner 2026-12-06：标题只写半导体重挫时，也从摘要提取 OpenAI 业绩风险。"""
+    title = "美股半导体板块集体重挫 SOX指数跌7% 英伟达、AMD、博通、英特尔跌幅均超过8%"
+    summary = "财联社12月4日电，OpenAI的营收未达第四财季所设目标，全球AI股票应声下跌。"
+    hit = umn.classify(title, summary)
+    assert hit is not None
+    assert hit["entity"] == "OpenAI" and hit["kind"] == umn.EARNINGS_MISS_KIND
+    assert hit["score"] == umn.EARNINGS_MISS_SCORE
+
+    lines: list[str] = []
+    row = _row(title, "2026-12-01T10:00:00+08:00")
+    row["summary"] = summary
+    report = umn.build_us_market_report(DAY, "1700", rows=[row])
+    umn.render_us_market_news(lines, DAY, session="1700", report=report)
+    assert "OpenAI 营收／利润不达预期｜美股半导体板块集体重挫" in "\n".join(lines)
+
+
+def test_earnings_miss_title_binds_cause_not_stock_mover():
+    """甲骨文因 OpenAI 营收失速下跌：事件主体是 OpenAI，不是先出现的甲骨文。"""
+    hit = umn.classify("甲骨文股价跌5.8% 因OpenAI据报未达第四季度内部营收目标")
+    assert hit is not None and hit["entity"] == "OpenAI"
+    assert hit["kind"] == umn.EARNINGS_MISS_KIND
+    assert umn.classify("OpenAI营收超预期")["kind"] != umn.EARNINGS_MISS_KIND
+    assert umn.classify("OpenAI概念股走弱", "OpenAI营收未达内部目标") is None
+
+
+def test_earnings_risk_dedupes_across_times_and_survives_ai_plus_floor():
+    """同一业绩风险跨时点只留一条；AI+ 保底替换普通条目，不替换业绩风险。"""
+    rows = [
+        _row("美股收盘：三大指数集体收跌，存储股大跌", "2026-12-01T09:00:00+08:00"),
+        _row(
+            "甲骨文盘前下跌，此前有报道称OpenAI第四季度营收未达内部目标",
+            "2026-12-01T10:00:00+08:00",
+        ),
+        _row("费城半导体指数跌6.6%", "2026-12-01T10:30:00+08:00"),
+        _row("OpenAI要求员工上市前要将营收作为核心目标", "2026-12-01T11:00:00+08:00"),
+        _row("英伟达可能推迟提交季度财报", "2026-12-01T11:30:00+08:00"),
+        _row("特斯拉Robotaxi在奥斯汀扩大运营", "2026-12-01T12:00:00+08:00"),
+    ]
+    later = _row(
+        "美股半导体板块集体重挫，英伟达跌超8%",
+        "2026-12-01T13:00:00+08:00",
+        "jin10_flash",
+    )
+    later["summary"] = (
+        "截至11月底OpenAI年化营收指标为500亿美元，较第四季度内部预期低了近20%。"
+    )
+    rows.append(later)
+
+    report = umn.build_us_market_report(DAY, "1700", rows=rows)
+    risks = [x for x in report["items"] if x["kind"] == umn.EARNINGS_MISS_KIND]
+    assert len(risks) == 1 and risks[0]["entity"] == "OpenAI"
+    assert risks[0]["source_count"] == 2
+    assert any(x["category"] == "AI+" for x in report["items"])
+    assert len(report["items"]) == 5
+
+
 def test_bonus_only_counts_price_moves():
     """排序加分只认涨跌幅，不把加息概率之类的百分数当涨跌幅。"""
     assert umn._move_bonus("美联储12月加息25个基点的概率为94.1%") == 0.0

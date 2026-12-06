@@ -9,9 +9,11 @@ v0.641（owner 2026-12-02「美股主要关注 AI 相关的产业和 AI+ 相关�
 - **AI+**：机器人、自动驾驶、AI 软件与应用，以及 AI 赋能的传统行业（v0.642，owner 2026-12-02）：
   医疗医药、生物、科学研究（物理 / 化学 / 材料 / 气象 / 核聚变）、能源与制造、金融、消费与传媒等。
   须标题同时有 AI 词与行业词，且有美国语境（美国 / 美企 / FDA 或名单里的美国公司）；
-  AI 产业与 AI+ 有候选时各至少保留 1 条；
+  AI 产业与 AI+ 有候选时各至少保留 1 条；核心 AI 公司业绩风险优先，不被保底替换；
 - 背景各最多 1 条：标题带 AI / 芯片 / 科技股字样的「美股收盘」综述、美联储利率与通胀动态；
   超过 5 条时先让出美联储，不挤占 AI 条目。纯指数涨跌（纳指 / 标普 / 道指）不再单列，0905 第 3 节已有指数行情。
+- **核心 AI 公司业绩风险**（v0.654）：标题或摘要出现营收 / 利润未达预期或目标时，绑定真实事件公司，
+  与股价异动分开去重；同一事件跨时点合并，标题前显示事件标签，AI+ 保底只替换普通条目。
 
 🔄 v0.640 的「科技巨头」按公司名后 20 字内出现单字「涨 / 跌」判定，郑商所苹果期货、A 股苹果 / 特斯拉概念股、
 台股台积电、iPhone 涨价都会被选中；v0.641 起排除期货 / 概念股 / 产业链 / A 股港股台股等，股价异动须有美股语境。
@@ -230,9 +232,18 @@ FED_TERMS = re.compile(
     r"加息|降息|利率|通胀|CPI|PCE|非农|就业|缩表|货币政策|点阵图|议息"
 )
 
+#: 核心 AI 公司业绩风险：标题没有公司名时，也从摘要提取这一特定事件；不做泛化摘要分类。
+EARNINGS_MISS_KIND = "业绩风险"
+EARNINGS_MISS_SCORE = 95.0
+EARNINGS_METRIC = re.compile(r"营收|收入|利润|盈利|净利润|收益|EBITDA", re.IGNORECASE)
+EARNINGS_MISS = re.compile(
+    r"未达|不及|低于|逊于|弱于|差于|落后|低(?=了|约|近|超|逾|\d)"
+)
+EARNINGS_TARGET = re.compile(r"预期|目标|指引")
 
-def _entities(title: str) -> list[tuple[str, str]]:
-    """标题里出现的 (分组, 规范名)，按出现位置排序；分组 ∈ chain / platform / plus / trad。"""
+
+def _entity_mentions(text: str) -> list[tuple[int, str, str]]:
+    """文本里出现的 (位置, 分组, 规范名)；供普通分类与公司级事件切片共用。"""
     hits = []
     trad = {a: n for a, (n, _d) in TRADITIONAL.items()}
     for table, group in (
@@ -242,15 +253,43 @@ def _entities(title: str) -> list[tuple[str, str]]:
         (trad, "trad"),
     ):
         for alias, name in table.items():
-            m = re.search(
+            for m in re.finditer(
                 r"(?<![A-Za-z])" + re.escape(alias) + r"(?![A-Za-z])"
                 if alias.isascii()
                 else re.escape(alias),
-                title,
-            )
-            if m:
+                text,
+            ):
                 hits.append((m.start(), group, name))
-    return [(g, n) for _, g, n in sorted(hits)]
+    return sorted(hits)
+
+
+def _entities(title: str) -> list[tuple[str, str]]:
+    """标题里出现的 (分组, 规范名)，按出现位置排序；分组 ∈ chain / platform / plus / trad。"""
+    return [(g, n) for _, g, n in _entity_mentions(title)]
+
+
+def _core_ai_earnings_miss(title: str, summary: str) -> str | None:
+    """识别核心 AI 公司营收／利润不达预期，返回规范公司名。
+
+    只在这一个特定事件上使用摘要。每个公司名只检查到下一个公司名之前的文本，
+    避免「甲骨文因 OpenAI 营收失速下跌」误归甲骨文，也避免汇编摘要跨事件串扰。
+    """
+    for sentence in re.split(r"[。；！？\n]+", f"{title}。{summary}"):
+        mentions = [
+            (pos, name)
+            for pos, _group, name in _entity_mentions(sentence)
+            if name in BELLWETHERS
+        ]
+        for i, (pos, name) in enumerate(mentions):
+            end = mentions[i + 1][0] if i + 1 < len(mentions) else len(sentence)
+            chunk = sentence[pos:end]
+            if (
+                EARNINGS_METRIC.search(chunk)
+                and EARNINGS_MISS.search(chunk)
+                and EARNINGS_TARGET.search(chunk)
+            ):
+                return name
+    return None
 
 
 def _entity(title: str) -> tuple[str, str] | None:
@@ -297,11 +336,23 @@ def _event(title: str) -> tuple[str, float]:
     return "其他", 0.0
 
 
-def classify(title: str) -> dict[str, Any] | None:
-    """单条标题 → {category, entity, kind, score}；不属于本节 ⇒ None。纯函数，便于逐条审计。"""
+def classify(title: str, summary: str = "") -> dict[str, Any] | None:
+    """标题 + 特定业绩风险摘要 → {category, entity, kind, score}；不属于本节 ⇒ None。"""
     title = title.strip()
     if not title:
         return None
+    if "美股收盘" not in title and EXCLUDE.search(title):
+        return None
+    earnings_miss = _core_ai_earnings_miss(title, summary)
+    if earnings_miss:
+        return {
+            "category": "AI 产业",
+            "domain": "",
+            "entity": earnings_miss,
+            "kind": EARNINGS_MISS_KIND,
+            "score": EARNINGS_MISS_SCORE,
+            "event_label": f"{earnings_miss} 营收／利润不达预期",
+        }
     if "美股收盘" in title:  # 综述常带「中概股」等字样，先于排除词判
         if not AI_TERMS.search(title) and _entity(title) is None:
             return None  # 无 AI 信息的收盘综述：0905 第 3 节已有指数行情
@@ -312,8 +363,6 @@ def classify(title: str) -> dict[str, Any] | None:
             "kind": "收盘",
             "score": 100.0,
         }
-    if EXCLUDE.search(title):
-        return None
     if "费城半导体" in title and MOVE.search(title):
         return {
             "category": "AI 产业",
@@ -449,6 +498,7 @@ def _window(day: str, session: str) -> tuple[datetime | None, datetime | None]:
 
 def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """跨源去重：规范化标题相同，或同一公司（事件）同类消息相隔 ≤DEDUPE_MINUTES 分钟 ⇒ 一条。
+    核心 AI 公司业绩风险不受 30 分钟限制，避免同一营收失速事件因报道时间不同重复占位。
     展示优先财联社那条（有文章链接），其次分高、较早；排序分取组内最高。来源合并计数。"""
     clusters: list[dict[str, Any]] = []
     for c in sorted(cands, key=lambda x: x["_local"]):
@@ -459,7 +509,10 @@ def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 c["entity"]
                 and c["entity"] == cl["entity"]
                 and c["kind"] == cl["kind"]
-                and c["_local"] - cl["_last"] <= timedelta(minutes=DEDUPE_MINUTES)
+                and (
+                    c["kind"] == EARNINGS_MISS_KIND
+                    or c["_local"] - cl["_last"] <= timedelta(minutes=DEDUPE_MINUTES)
+                )
             )
             if same_title or same_event:
                 hit = cl
@@ -506,7 +559,8 @@ def _dedupe(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _select(items: list[dict[str, Any]], max_items: int) -> list[dict[str, Any]]:
     """美股收盘 ≤1（首位）→ AI 产业 / AI+ 按分数 → 美联储 ≤1（末位，名额不够时先让出）。
 
-    v0.642：AI 产业与 AI+ 有候选时各至少保留 1 条（AI 产业分数普遍高，不保底的话 AI+ 常被挤掉）。"""
+    v0.642：AI 产业与 AI+ 有候选时各至少保留 1 条（AI 产业分数普遍高，不保底的话 AI+ 常被挤掉）。
+    v0.654：保底只替换普通条目，不替换核心 AI 公司业绩风险。"""
 
     def rank(x: dict[str, Any]) -> tuple:
         return (x["importance_score"], x["published_at"])
@@ -532,8 +586,15 @@ def _select(items: list[dict[str, Any]], max_items: int) -> list[dict[str, Any]]
             if best is None:
                 continue
             drop = next(
-                x for x in reversed(chosen) if x["category"] != cat
-            )  # 另一类分最低的
+                (
+                    x
+                    for x in reversed(chosen)
+                    if x["category"] != cat and x["kind"] != EARNINGS_MISS_KIND
+                ),
+                None,
+            )  # 另一类分最低的普通条目；核心 AI 业绩风险不被保底替换
+            if drop is None:
+                continue
             chosen.remove(drop)
             chosen.append(best)
     chosen.sort(key=rank, reverse=True)
@@ -586,7 +647,7 @@ def build_us_market_report(
         # 所有时点统一左闭右开：08:50 只归当日 1700，17:00 只归下一交易日 0905。
         if local is None or not (start <= local < end):
             continue
-        hit = classify(title)
+        hit = classify(title, str(row.get("summary") or ""))
         if hit is None:
             continue
         cands.append(
@@ -598,6 +659,7 @@ def build_us_market_report(
                 "domain": hit["domain"],
                 "entity": hit["entity"],
                 "kind": hit["kind"],
+                "event_label": hit.get("event_label", ""),
                 "importance_score": hit["score"],
                 "_local": local,
                 "_norm": _norm_title(title),
@@ -691,6 +753,9 @@ def render_us_market_news(
         local = _local_time(row.get("published_at"))
         time_text = local.strftime("%m-%d %H:%M") if local else "待确认"
         title = str(row.get("title") or "待确认").replace("|", "／")
+        event_label = str(row.get("event_label") or "").replace("|", "／")
+        if event_label and event_label not in title:
+            title = f"{event_label}｜{title}"
         impact = str(row.get("impact") or "待确认").replace("|", "／")
         source = "、".join(row.get("source_names") or [])
         lines.append(
