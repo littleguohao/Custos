@@ -684,6 +684,7 @@
 | 2026-12-07 | v0.664 | 修复信号退出人工校准（owner「纯数值就不用了」）：J 拐头、缩量止跌、5 日相对强度由负转正三条都是数值比较，补边界钉测 test_repair_signals_numeric；live 判定与分值不变 | owner 2026-12-07 | test_repair_signals_numeric |
 | 2026-12-07 | v0.665 | 去掉「疑似一波流 / 出货（提醒）」（owner「可以」）：J<13 抽样非一波流撤销 43.7%，其中 30.1% 与顶部放量阴线提醒重复、只有 7.7% 同时是一波流 v4；一波流只看 v4，出货只看 ①②。撤销仍挡掉「非一波流确认 +5」，开关 non_one_wave_revoked 打开仍可封顶 | owner 2026-12-07 | test_score_b1cz_rules |
 | 2026-12-07 | v0.666 | 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner「这里的量比指的是通达信中的量比值」「可以」；TODO #130 闭环）：选股链与持仓链同口径，持仓 P3 文案同步；极致缩量 +15 不变。J<13 两轮有对错 37 张新 35 / 旧 19；J<13 抽样反转 K 5.2% → 34.2%（估）。研究侧 reversal_k_gate 仍钉旧口径 | owner 2026-12-07 | test_reversal_k_vol_ratio_v0666 |
+| 2026-12-07 | v0.667 | 1700 台账未知改硬门控（owner「改成拒绝生成1700报告」）：无当日成交且无当日无交易确认时 final_close_review 写盘前 SystemExit、run_1700 失败，不生成 / 不刷新 Markdown 或 JSON；真实成交或当日确认放行。🔄 v0.662 待确认降级报告停用，execution_review 缺口留痕保留 | owner 2026-12-07 | test_final_close_review_render 硬门控 |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

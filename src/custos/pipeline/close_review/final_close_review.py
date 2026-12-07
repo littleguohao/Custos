@@ -1170,6 +1170,17 @@ def _trade_status_text(
     return "无交易动作（已确认）"
 
 
+def _check_trade_ledger_gate(
+    today: list, execution: dict, no_trades_confirmed: bool = False
+) -> None:
+    """台账未获取且当日无交易也未确认 ⇒ 硬失败，拒绝生成 1700 报告。"""
+    if _trade_data_unknown(today, execution, no_trades_confirmed):
+        raise SystemExit(
+            "trade ledger unavailable/unconfirmed; refusing to generate 1700 report "
+            "(need same-day trades or no-trades confirmation)"
+        )
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
@@ -1184,6 +1195,7 @@ def main():
     positions = load(positions_file(DATA / "trades"), [])
     trades = load(DATA / "trades" / "trades_stock.json", [])
     today = [x for x in trades if str(x.get("成交日期", "")).startswith(day)]
+    _check_trade_ledger_gate(today, execution, args.no_trades_confirmed)
     trade_data_unknown = _trade_data_unknown(today, execution, args.no_trades_confirmed)
     trade_status_text = _trade_status_text(today, execution, args.no_trades_confirmed)
     amv = market.get("amv_0", {})

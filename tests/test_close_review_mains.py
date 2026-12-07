@@ -53,7 +53,13 @@ MANDATORY = {
     "holdings/2026-08-07_holding_technical_summary.json": [],
     "sectors/2026-08-07_sector_technical_summary.json": [],
     "market/2026-08-07_holding_quotes.json": {"date": DAY, "quotes": []},
-    "review_steps/2026-08-07_execution_review.json": {"date": DAY, "rows": []},
+    "review_steps/2026-08-07_execution_review.json": {
+        "date": DAY,
+        "status": "complete",
+        "recorded_trade_count": 0,
+        "no_trades_confirmed": True,
+        "rows": [],
+    },
     "review_steps/2026-08-07_review_enrichment.json": {
         "date": DAY,
         "theme_lifecycles": [],

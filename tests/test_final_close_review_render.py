@@ -704,6 +704,32 @@ class TestHabitCheck:
         )
         assert fcr._trade_status_text([{}, {}], {}) == "2笔"
 
+    def test_trade_ledger_gate_rejects_unknown_and_allows_known_states(self):
+        with pytest.raises(SystemExit, match="refusing to generate 1700 report"):
+            fcr._check_trade_ledger_gate([], {"no_trades_confirmed": False})
+        fcr._check_trade_ledger_gate([{}], {})
+        fcr._check_trade_ledger_gate([], {"no_trades_confirmed": True})
+        fcr._check_trade_ledger_gate([], {}, no_trades_confirmed=True)
+
+    def test_main_refuses_before_report_generation_when_ledger_unknown(
+        self, monkeypatch
+    ):
+        """主入口硬失败：不得落到后面的 Markdown / JSON 写盘。"""
+        execution = {"status": "degraded", "no_trades_confirmed": False}
+        monkeypatch.setattr(fcr, "_input_paths", lambda day: {})
+        monkeypatch.setattr(fcr, "_check_mandatory", lambda paths: None)
+        monkeypatch.setattr(
+            fcr,
+            "_load_inputs",
+            lambda paths: ({}, {}, {}, [], [], {}, {}, execution, {}),
+        )
+        monkeypatch.setattr(fcr, "load", lambda path, default: [])
+        monkeypatch.setattr(
+            "sys.argv", ["final_close_review.py", "--date", "2026-12-07"]
+        )
+        with pytest.raises(SystemExit, match="refusing to generate 1700 report"):
+            fcr.main()
+
 
 class TestSectorBoard:
     """§4 v0.136：板块题材涨跌幅榜（客观事实展示，非主线判定）。"""
