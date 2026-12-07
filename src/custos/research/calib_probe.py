@@ -2592,7 +2592,7 @@ def red_green_v2_marks(df: Any) -> list[dict[str, Any]]:
     cl = d0["close"].astype(float).to_numpy()
     lo, n = int(d["bottom_i"]), len(d0)
     name = {"red_fat": "红肥绿瘦", "big_bear": "巨量阴", "neutral": "中性"}.get(
-        r.get("status"), "中性"
+        str(r.get("status")), "中性"
     )
     out = [
         _mk(
