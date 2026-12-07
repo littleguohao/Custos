@@ -11,7 +11,9 @@ from custos.core.factors import b1_structure as bs
 
 def test_j_turn_up_boundaries():
     f = bs._repair_j_turn_up
-    assert f({"available": True, "j": 25.0, "j_prev": 19.9})[0] is True  # 昨日 19.9 < 20，今日上拐
+    assert (
+        f({"available": True, "j": 25.0, "j_prev": 19.9})[0] is True
+    )  # 昨日 19.9 < 20，今日上拐
     assert (
         f({"available": True, "j": 25.0, "j_prev": 20.0})[0] is False
     )  # 昨日 J 须 < 20
