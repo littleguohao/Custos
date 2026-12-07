@@ -1,4 +1,4 @@
-"""出货 ⑤ / ⑥ v2 候选钉测（owner 2026-12-07；未接 live）。
+"""出货 ⑤ / ⑥ v2 钉测（owner 2026-12-07；v0.658 上 live，owner「换上」）。
 
 ⑤「主要看交易量，阴线长度不重要」：顶部 10 根阴量 > 阳量，且 ≥ 之前 10 根阳线均量。
 ⑥「上下影都长」「天量跟近 60 根最大量比」：v0.657 起上下影各 ≥ 前收 2%、量 ≥ 前 60 根最大量 0.9，次日不反包才确认。"""
@@ -51,14 +51,14 @@ def _green(bear_vol, bull_vol=900.0, prev_bull_vol=1000.0):
 
 
 def test_green_heavy_v2_volume_only():
-    r = dsm.check_green_heavy_v2(_green(bear_vol=1200.0))
+    r = dsm.check_top_green_heavy(_green(bear_vol=1200.0))
     assert r["hit"] and r["near_top"]
     assert r["bear_vs_bull"] > 1 and r["bear_vs_prev_bull"] == 1.2
 
 
 def test_green_heavy_v2_needs_more_than_prior_bulls():
     """#9「前面的阳量远大于阴」：阴量 > 顶部阳量，但只有之前阳线的 0.95 ⇒ 不算。"""
-    r = dsm.check_green_heavy_v2(_green(bear_vol=950.0, bull_vol=600.0))
+    r = dsm.check_top_green_heavy(_green(bear_vol=950.0, bull_vol=600.0))
     assert r["hit"] is False and r["bear_vs_prev_bull"] == 0.95
 
 
@@ -88,28 +88,45 @@ def _windmill(upper_pct=3.0, lower_pct=3.0, vol_mult=1.2, next_close=None):
     return _df(o, h, lo, c, v)
 
 
+def _wm_confirmed(df) -> bool:
+    return dsm.detect_distribution(df)["signals"]["top_windmill"]["hit"]
+
+
 def test_windmill_v2_both_shadows_and_huge_volume():
-    r = dsm.check_windmill_v2(_windmill())
-    assert r["hit"] and r["status"] == "confirmed" and r["bars_ago"] == 1
-    assert r["vol_vs_max60"] == 1.2 and r["upper_pct"] >= 2 and r["lower_pct"] >= 2
+    r = dsm.detect_top_windmill(_windmill())
+    d = r["detail"]
+    assert r["hit"] and r["status"] == "confirmed" and d["bars_ago"] == 1
+    assert d["vol_vs_max60"] == 1.2 and d["upper_pct"] >= 2 and d["lower_pct"] >= 2
+    assert _wm_confirmed(_windmill())
 
 
 def test_windmill_v2_rejects_short_shadow_low_volume_and_recovered():
     """v0.657：影线按前收算（#15「没有下影线」1.5%、#16「上影线不够」0.5%）；量 ≥ 60 根最大量 0.9（#16 0.81）。"""
-    assert dsm.check_windmill_v2(_windmill(lower_pct=1.5))["hit"] is False
-    assert dsm.check_windmill_v2(_windmill(upper_pct=0.5))["hit"] is False
-    assert dsm.check_windmill_v2(_windmill(vol_mult=0.85))["hit"] is False
+    assert dsm.detect_top_windmill(_windmill(lower_pct=1.5))["hit"] is False
+    assert dsm.detect_top_windmill(_windmill(upper_pct=0.5))["hit"] is False
+    assert dsm.detect_top_windmill(_windmill(vol_mult=0.85))["hit"] is False
     df = _windmill()
     recovered = _windmill(next_close=float(df["close"].iloc[-2]) + 0.05)
-    r = dsm.check_windmill_v2(recovered)
-    assert r["hit"] is False and r["status"] == "revoked"  # 次日反包豁免
+    r = dsm.detect_top_windmill(recovered)
+    assert r["status"] == "revoked" and not _wm_confirmed(recovered)  # 次日反包豁免
 
 
-def test_live_distribution_unchanged_by_candidates():
-    """候选不进 live：detect_distribution 的 ⑤ / ⑥ 仍是现行口径。"""
-    sig = dsm.detect_distribution(_windmill())["signals"]
-    assert set(sig["top_green_heavy_red_light"]["detail"] or {}) <= {
-        "bear_body_mean_pct",
-        "bull_body_mean_pct",
+def test_live_distribution_uses_v2_v0658():
+    """detect_distribution 的 ⑤ / ⑥ 就是新判法（唯一实现）；旧实现已删。"""
+    g = _green(bear_vol=1200.0)
+    sig = dsm.detect_distribution(g)["signals"]["top_green_heavy_red_light"]
+    r = dsm.check_top_green_heavy(g)
+    assert sig["hit"] is r["hit"] is True
+    assert sig["detail"] == {
+        "bear_vs_bull": r["bear_vs_bull"],
+        "bear_vs_prev_bull": r["bear_vs_prev_bull"],
     }
-    assert "vol_vs_max60" not in (sig["top_windmill"].get("detail") or {})
+    for name in (
+        "_leg_top_green_heavy_red_light",
+        "check_green_heavy_v2",
+        "check_windmill_v2",
+        "DIST_WINDMILL_SHADOW_BODY",
+        "DIST_WINDMILL_RANGE_PCT",
+        "DIST_WINDMILL_VOL_RATIO",
+    ):
+        assert not hasattr(dsm, name), name

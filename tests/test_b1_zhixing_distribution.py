@@ -123,13 +123,24 @@ def test_distribution_top_huge_vol_bear():
     assert r["available"]
     assert r["signals"]["top_huge_vol_bear"]["hit"] is True
     assert r["severe"] is True and r["top_bear"]["hit"] is True  # v0.578：①② 只提醒
-    assert r["risk_level"] == "none"  # 不抬风险等级（owner 2026-11-24）
+    _assert_level_from_3_to_6(r)  # ①② 不抬风险等级（owner 2026-11-24）
+
+
+def _assert_level_from_3_to_6(r):
+    """风险等级只按 ③~⑥ 计（①② 只提醒）。v0.658 起 ⑤ 只看量，顶部单根放量大阴本身也会让 ⑤ 命中。"""
+    others = [
+        k for k in r["hits"] if k not in ("top_huge_vol_bear", "subhigh_vol_bear")
+    ]
+    want = "high" if len(others) >= 2 else ("watch" if others else "none")
+    assert r["risk_level"] == want
 
 
 def test_distribution_green_heavy_red_light():
-    base = [13.0] * 20
-    closes, opens, vols = list(base), list(base), [1000.0] * 20
-    price = 13.0
+    """v0.658 ⑤ 只看量：顶部 10 根阴量 > 阳量，且 ≥ 之前 10 根阳线均量（夹具补足 60 根、前段为量 1000 的阳线）。"""
+    closes = [10.0 * (1.006**i) for i in range(50)]
+    opens = [c / 1.006 for c in closes]
+    vols = [1000.0] * 50
+    price = closes[-1]
     for _ in range(5):
         opens.append(price)
         closes.append(price * 0.97)
@@ -351,7 +362,7 @@ class TestNextDayConfirmExemption:
         r = ec.detect_distribution(df, code="600000")
         assert r["signals"]["top_huge_vol_bear"]["hit"] is True  # 豁免不影响命中
         assert r["severe"] is True and r["top_bear"]["hit"] is True  # v0.578：①② 只提醒
-        assert r["risk_level"] == "none"  # 不抬风险等级（owner 2026-11-24）
+        _assert_level_from_3_to_6(r)  # ①② 不抬风险等级（owner 2026-11-24）
 
 
 class TestStairstepCompleted:
@@ -399,14 +410,15 @@ class TestStairstepCompleted:
 
 
 class TestTopWindmill:
-    """顶部大风车：高位 + 长上影/宽幅震荡 K + 天量 + 次日不反包确认。
+    """顶部大风车：高位 + 上下影都长 + 天量 + 次日不反包确认。
 
-    v0.62：高位阈值 0.98->0.93（次高位计入）+ 新增天量腿（量 ≥ 前20中位量×1.5）。
+    v0.62：高位阈值 0.98->0.93（次高位计入）+ 新增天量腿。
+    v0.658（owner 2026-12-07）：上影、下影各 ≥ 前收 2% 且 ≥ 实体 0.5 倍；天量 = 量 ≥ 前 60 根最大量 0.9 倍。
     """
 
     def _windmill_df(self, next_close=None, vol_spike=3000.0):
-        # 60 根上行到 16，最后一根大风车 K：开 16.3 收 16.2（实体 0.1）高 16.8（上影 0.6）
-        # v0.62：大风车 K 放量（默认 3000 vs 常态 1000 = 3×中位量）--天量腿
+        # 60 根上行到 16，最后一根大风车 K：开 16.3 收 16.2（实体 0.1）高 16.8（上影 0.5）低 15.7（下影 0.5）
+        # 大风车 K 放量（默认 3000 vs 前 60 根最大 1000 = 3 倍）--天量腿
         closes = [10.0 + i * 0.1 for i in range(60)]
         opens = list(closes)
         highs = [c * 1.01 for c in closes]
@@ -415,7 +427,7 @@ class TestTopWindmill:
         closes.append(16.2)
         opens.append(16.3)
         highs.append(16.8)
-        lows.append(16.1)
+        lows.append(15.7)  # v0.658：下影也要 ≥ 前收 2%
         vols.append(vol_spike)
         if next_close is not None:
             closes.append(next_close)
@@ -451,7 +463,7 @@ class TestTopWindmill:
         closes.append(14.2)
         opens.append(14.3)
         highs.append(14.8)
-        lows.append(14.1)
+        lows.append(13.7)
         vols.append(3000.0)
         r = _f_distribution.detect_top_windmill(
             make_df(closes, vols=vols, opens=opens, highs=highs, lows=lows),
@@ -463,7 +475,7 @@ class TestTopWindmill:
         """v0.62（owner 定向）：次高位大风车计入--北方铜业 2026-08-10 复刻。
 
         60 根上行到 16.0 顶，回调 4 根到 ~15.1（94.4% 高位比），大风车 K
-        上影 1.5×实体 + 天量 2×，次日不反包 -> confirmed。
+        上下影各约 2.5% + 天量 2.5×，次日不反包 -> confirmed。
         （v0.58 口径 0.98 会把 94.4% 的次高位全部漏掉。）
         """
         closes = [10.0 + i * 0.1 for i in range(60)]  # 到 15.9
@@ -472,11 +484,11 @@ class TestTopWindmill:
         highs = [c * 1.01 for c in closes]
         lows = [c * 0.99 for c in closes]
         vols = [1000.0] * len(closes)
-        # 大风车 K：开 15.10 收 15.08（实体 0.02）高 15.15（上影 0.05=2.5×实体）
+        # 大风车 K：开 15.10 收 15.08（实体 0.02）高 15.50（上影 0.40）低 14.70（下影 0.38）——v0.658 上下影各 ≥ 前收 2%
         closes.append(15.08)
         opens.append(15.10)
-        highs.append(15.15)
-        lows.append(15.00)
+        highs.append(15.50)
+        lows.append(14.70)
         vols.append(2500.0)
         # 次日不反包（收 < 15.10 实体上沿）
         closes.append(14.80)
@@ -491,9 +503,9 @@ class TestTopWindmill:
         assert r["hit"] is True and r["status"] == "confirmed"
 
     def test_no_volume_spike_no_hit_v062(self):
-        """v0.62 天量腿：形态与位置都满足但量能常态（1×中位量）⇒ 不命中。"""
+        """天量腿：形态与位置都满足但量只有前 60 根最大量 0.85 倍（v0.658 门槛 0.9）⇒ 不命中。"""
         r = _f_distribution.detect_top_windmill(
-            self._windmill_df(next_close=15.8, vol_spike=1000.0), code="600000"
+            self._windmill_df(next_close=15.8, vol_spike=850.0), code="600000"
         )
         assert r["hit"] is False
 
@@ -510,9 +522,10 @@ class TestTopWindmill:
         r = ec.detect_distribution(self._windmill_df(next_close=15.8), code="600000")
         assert r["signals"]["top_windmill"]["hit"] is True
         assert "top_windmill" in r["hits"]
-        # v0.578：该大风车 K 同时是顶部放量阴线（①v2，阴量 > 前 3 根阳线且放量）⇒ high；单独大风车仍是 watch 级
+        # v0.578：该大风车 K 同时是顶部放量阴线（①v2，阴量 > 前 3 根阳线且放量），①② 不抬等级；
+        # v0.658 ⑤ 只看量，顶部这根 3 倍量阴线也让 ⑤ 命中 ⇒ ⑤ + ⑥ 两项 = high
         assert r["signals"]["top_huge_vol_bear"]["hit"] is True
-        assert r["risk_level"] == "watch"  # v0.578：①② 不抬等级，大风车单项仍 watch
+        _assert_level_from_3_to_6(r)
 
     def test_detect_distribution_pending_windmill_not_counted_v062(self):
         """pending（信号 K 为最后一根，T+1 未收盘）不计 hit--T+1 纪律。"""

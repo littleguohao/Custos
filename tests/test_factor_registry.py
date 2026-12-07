@@ -645,7 +645,9 @@ class TestFreeParamsAdmission:
         """示范声明钉住（v0.214）：active 多参数由回填的 research_ref 满足规则。"""
         reg = factors.registry()
         assert reg["wave_type"]["meta"]["free_params"] == 11  # v0.649 冲刺波 v2
-        assert reg["distribution"]["meta"]["free_params"] == 23  # v0.652 ③ v2
+        assert (
+            reg["distribution"]["meta"]["free_params"] == 25
+        )  # v0.652 ③ v2；v0.658 ⑤⑥ v2
         assert reg["macd_technics"]["meta"]["free_params"] == 4
         # macd_technics 是 candidate：声明即合法，active 规则不适用
         assert reg["macd_technics"]["meta"]["status"] == "candidate"

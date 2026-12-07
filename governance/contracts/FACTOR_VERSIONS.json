@@ -262,8 +262,8 @@
       ]
     },
     "distribution": {
-      "version": 7,
-      "source_digest": "4981ece10ad71d9779cb",
+      "version": 8,
+      "source_digest": "7494c9312571540f94bb",
       "history": [
         {
           "version": 1,
@@ -369,6 +369,11 @@
           "version": 7,
           "date": "2026-12-07",
           "refactor": "v0.657 ⑥ v2 候选影线按前收、量 0.9（未接 live，detect 输出不变）"
+        },
+        {
+          "version": 8,
+          "date": "2026-12-07",
+          "change": "v0.658 出货 ⑤ 只看量、⑥ 上下影都长 + 60 根天量上 live（owner 2026-12-07「换上」）"
         }
       ]
     },
