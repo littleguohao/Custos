@@ -172,7 +172,8 @@ def test_v058_new_score_items():
             "volume_yy": {"available": True, "bull_vol": 120.0, "bear_vol": 100.0},
         }
     )
-    assert s == 7 and c["volume_yy_bull"] == 7
+    # 🔄 v0.661（owner 2026-12-07「换」）：阴阳量 +7 / −5 归零，由红肥绿瘦 v2 +7 取代
+    assert s == 0 and c["volume_yy_bull"] == 0
     s, _, c = sc.technical_score(
         {
             "code": "600000",
@@ -180,7 +181,15 @@ def test_v058_new_score_items():
             "volume_yy": {"available": True, "bull_vol": 90.0, "bear_vol": 100.0},
         }
     )
-    assert s == 19 and c["volume_yy_bear"] == -5  # 24 − 5（v0.63：j_low 24）
+    assert s == 24 and c["volume_yy_bear"] == 0  # v0.661：−5 → 0
+    s, _, c = sc.technical_score(
+        {"code": "600000", "red_green": {"available": True, "status": "red_fat"}}
+    )
+    assert s == 7 and c["red_green"] == 7
+    s, _, c = sc.technical_score(
+        {"code": "600000", "red_green": {"available": True, "status": "big_bear"}}
+    )
+    assert s == 0 and "red_green" not in c  # 巨量阴不扣分（owner 2026-12-07）
     s, _, c = sc.technical_score(
         {
             "code": "600000",
@@ -225,7 +234,9 @@ def test_v058_new_score_items():
             "volume_yy": {"available": True, "bull_vol": 1.0, "bear_vol": 2.0},
         }
     )
-    assert s == 0 and c["distribution_high"] == -20 and c["volume_yy_bear"] == -5
+    assert (
+        s == 0 and c["distribution_high"] == -20 and c["volume_yy_bear"] == 0
+    )  # v0.661 阴阳量归零
 
 
 def test_v060_macd_score_items():

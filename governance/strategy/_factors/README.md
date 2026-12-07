@@ -36,8 +36,8 @@
 | `wave_type` | 前置拉升波分类 | gate | 冲刺波 v2（v0.649 定义校准 16/16）只提醒；`cap_rules.sprint_wave` 开时封顶 B（🔄 原「冲刺波首个 B1 禁止买入」） |
 
 配套（非因子注册但影响结果）：技术分组合器与分层矩阵在 `pipeline/screening/score_candidates.py`
-（scorer 的家）；组合奖 `b1_healthy_pullback_pack` +9；趋势腿 adx>60 +5；阴阳量 volume_yy +7/−5
-（检测器在 `bottom_patterns.bull_bear_volume`）；cap 编排 `apply_risk_downgrades`（出货 high / 三打白骨精 + 0AMV 空头→B；冲刺波 v0.649 起只提醒；
+（scorer 的家）；组合奖 `b1_healthy_pullback_pack` +9；趋势腿 adx>60 +5；红肥绿瘦 v2 `red_green` +7（v0.661，`bottom_patterns.detect_red_green`；🔄 阴阳量 volume_yy +7/−5 归零，
+`bull_bear_volume` 只落盘）；cap 编排 `apply_risk_downgrades`（出货 high / 三打白骨精 + 0AMV 空头→B；冲刺波 v0.649 起只提醒；
 🔄 无止损位→B v0.528 删）。分层与状态见 `SCREENING_WORKFLOW.md` [3]（v0.529 B1 规则）。
 
 ### B. live 证据层因子（落盘展示，不进分不进分层）
@@ -46,7 +46,7 @@
 |---|---|---|
 | `fundamentals` | 基本面（CZ 三条件代理 + 品质档） | 四面共振基本面腿、🐂 展示 |
 | `qsx_resonance` | QSX / DKX 共振 v2（六要素 + 跌破未收复排除态） | R23：计数零筛选价值、排除态是全部边际；`signal_labels` 观察标签 |
-| `bottom_patterns` | W 底 / 红肥绿瘦 | ⚠️ 同模块 `bull_bear_volume` 实为打分腿（见 A 配套） |
+| `bottom_patterns` | W 底 / 红肥绿瘦 | 🔄 v0.661 起 scorer：红肥绿瘦 v2（`detect_red_green`）喂技术分 +7；W 底、旧红肥绿瘦只落盘 |
 | `rsi_state` | RSI 状态（H3） | 研究打分参考 |
 | `main_rally_factor` | 主升始发点（H4） | 原文两处矛盾，双口径由回测判定 |
 | `b1_dual_factor` | B1 双轴（长期结构 × 短期回调） | 需 ≥120 根（DKS=MA114） |

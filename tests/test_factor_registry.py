@@ -222,8 +222,7 @@ class TestNotForLive:
             # v0.50（#37 阶段 A）定案，见各自模块 FACTOR 注释
             "s_shape",
             # v0.626：− sector_phase（v0.529 起 live 不再加载，转 debug/none）
-            # v0.56：底部形态（W底/红肥绿瘦，25chuhuo 底部镜像）——证据层
-            "bottom_patterns",
+            # 🔄 v0.661：− bottom_patterns（红肥绿瘦 v2 进技术分 +7，改 scorer）
             # v0.84：基本面因子化（evidence_only，不进分，行为不变）
             "fundamentals",
             # v0.217（TODO #67 B0）：登记补齐（原注册表外模块，signal_labels
@@ -728,7 +727,7 @@ class TestCharacterizationSnapshot:
         "b1_structure": "e70470b7beba",  # v0.626 删 one_wave_v3 输出  # v0.604 走势 120 根全部平台点切两段、N 取最近两组（owner 2026-11-26）
         "b2_surge_factor": "9f3b7bcdc8e1",
         "baseline": "2bd7dd114d5c",
-        "bottom_patterns": "df803a82fd38",  # v0.594 价格高低点改平台点、背离统一 v2（owner 2026-11-25）
+        "bottom_patterns": "32f595465a4a",  # v0.661 detect 门面加 red_green（红肥绿瘦 v2 上 live，owner 2026-12-07）
         "capital_intent": "b60916945ed9",  # v0.227 更新（ctx 双形态入口接管）
         "distribution": "5955dcaa8706",  # v0.594 价格高低点改平台点、背离统一 v2（owner 2026-11-25）
         "entry_patterns": "bb7bfe3d1b65",  # v0.227 更新（ctx 打包门面接管）

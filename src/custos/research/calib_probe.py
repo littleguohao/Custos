@@ -539,7 +539,7 @@ def evaluate(
         from custos.core.factors import bottom_patterns as bp  # noqa: PLC0415
 
         with patched(defmod, overrides):
-            an = {"red_green_v2": bp.detect_red_green_v2(df.reset_index(drop=True))}
+            an = {"red_green_v2": bp.detect_red_green(df.reset_index(drop=True))}
         return {f: field_value(an, f) for f in fields}
     with patched(defmod, overrides):
         cand = ec.compute_metrics(df, index_asof, code=code, df_long=df_long)
@@ -2584,7 +2584,7 @@ def red_green_v2_marks(df: Any) -> list[dict[str, Any]]:
     from custos.core.factors import bottom_patterns as bpm  # noqa: PLC0415
 
     d0 = df.reset_index(drop=True)
-    r = bpm.detect_red_green_v2(d0)
+    r = bpm.detect_red_green(d0)
     d = r.get("detail") or {}
     if d.get("bottom_i") is None:
         return []

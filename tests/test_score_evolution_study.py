@@ -945,16 +945,17 @@ class TestV0LatticeUnits:
             for key in ses._v0_leg_weight_keys(leg):
                 assert ov1[key] == DEFAULT_TECH_WEIGHTS[key]
         # 34 键 = 32 直映腿（v0.578 +distribution_top_bear、v0.648 +base_volume_l2 / l3） + repair_signals 双键
-        assert len(ov1) == 34
+        assert len(ov1) == 35  # v0.661 +red_green
 
     def test_mult_overrides_negative_leg_sign_preserved(self):
         """负腿倍率缩放罚分幅度、永不变号；0 = 罚分移除。"""
-        legs = ["macd_top_divergence", "volume_yy_bear", "distribution_watch"]
+        # v0.661：volume_yy_bear 归零，负腿样例改用 distribution_top_bear（−15）
+        legs = ["macd_top_divergence", "distribution_top_bear", "distribution_watch"]
         ov = ses._v0_mult_overrides([2.0, 3.0, 0.0], legs)
         assert ov["macd_top_divergence"] == -16.0  # -8 × 2
-        assert ov["volume_yy_bear"] == -15.0  # -5 × 3
+        assert ov["distribution_top_bear"] == -45.0  # -15 × 3
         assert ov["distribution_watch"] == 0.0
-        assert ov["macd_top_divergence"] < 0 and ov["volume_yy_bear"] < 0
+        assert ov["macd_top_divergence"] < 0 and ov["distribution_top_bear"] < 0
 
     def test_mult_overrides_dim_mismatch_rejected(self):
         with pytest.raises(ValueError):
@@ -1046,7 +1047,7 @@ class TestV0LatticeEndToEnd:
         assert "倍率" in cfg["multiplier_space"]
         assert rep["legs"] == V0L_LEGS  # 腿轴 = 权威清单
         lat = rep["lattice"]
-        assert lat["kind"] == "v0_multiplier" and lat["n_legs"] == 33
+        assert lat["kind"] == "v0_multiplier" and lat["n_legs"] == 34
         assert lat["n_combos"] == 64
         assert lat["default_weights_snapshot"] == DEFAULT_TECH_WEIGHTS
         assert lat["leg_weight_keys"]["repair_signals"] == [
@@ -1158,7 +1159,7 @@ class TestV0LatticeEndToEnd:
         assert sens["flips"] == 0
         assert rep["criteria_readings"]["R34-C3"]["flips"] == 0
         for arm in sens["arms"]:
-            assert len(arm["weights"]) == 33
+            assert len(arm["weights"]) == 34  # v0.661 +red_green
             assert all(w >= 0 for w in arm["weights"])  # 倍率非负
             assert arm["weights"] != rep["top_genome"]["weights"]  # 确实扰动
             assert arm["flip"] is False
@@ -1364,7 +1365,7 @@ class TestV0LatticeAddon:
         # C2 机械读数 = top margin − 基准 margin（在场可判）
         assert rep["criteria_readings"]["R34-C2"]["delta_mining"] is not None
         # 灵敏度扰动 31 维（30 倍率 + λ——λ 也是基因组参数同受扰）
-        assert len(rep["sensitivity"]["arms"][0]["weights"]) == 34
+        assert len(rep["sensitivity"]["arms"][0]["weights"]) == 35  # v0.661 +red_green
         # 每加腿最佳档行 = λ=24
         per = rep["arms"]["addon_per_expr"]
         assert per[0]["expr"] == ADDON_EXPR

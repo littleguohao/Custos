@@ -31,13 +31,15 @@ FACTOR: dict[str, Any] = {
     "id": "bottom_patterns",
     "name": "底部识别形态（W 底 / 红肥绿瘦）",
     "kind": "pattern",
-    "status": "untested",  # 新实现未回测（25chuhuo 讲义口径 + 合成用例）
+    # v0.661：红肥绿瘦 v2 进技术分（+7）⇒ live_use=scorer；scorer 不能是 untested/needs_work，定义校准已过（两轮 27/29）、无回测证据 ⇒ candidate
+    "status": "candidate",
     "evidence": "governance/research/R2_selection_price_volume.md",
     "research_ref": ["R2"],  # TODO #73 谱系回填（与 evidence 同源）
     "note": "W 底（双底+底部放量+MACD 底背离合成）与红肥绿瘦（数量+面积两维）——25chuhuo 讲义底部侧，distribution 的底部镜像；证据层。⚠️ 2026-08-20 审计补记：同模块 `bull_bear_volume` 的产出 volume_yy 是技术分打分腿（阳量>阴量 +7 / 阴量>阳量 −5，v0.58/v0.61 owner 定向），live_use=evidence_only 仅覆盖 W 底/红肥绿瘦两检测器——注册表粒度是模块级，打分腿的准确状态见 #62 因子化缺口",
     "min_bars": 60,
-    "live_use": "evidence_only",  # 证据层（阶段 A/B 定案口径）：W 底/红肥绿瘦只落盘展示；⚠️ volume_yy 例外（打分腿，见 note）
-    "stage": "release",  # enrich 引用（证据字段 + volume_yy 打分腿）
+    # 🔄 v0.661 前 evidence_only（W 底 / 旧红肥绿瘦只展示，volume_yy 例外打分）；v0.661 起 detect_red_green 喂技术分 red_green +7
+    "live_use": "scorer",
+    "stage": "release",  # enrich 引用（red_green 打分腿 + W 底 / 旧红肥绿瘦证据字段 + volume_yy 落盘，权重 0）
 }
 
 # ---- W 底（待回测参数；镜像出货侧同义常量的取值口径）----
@@ -316,7 +318,7 @@ def bull_bear_volume(df, window: int = 10) -> dict[str, Any]:
         return {"available": False, "error": f"{type(exc).__name__}:{str(exc)[:80]}"}
 
 
-# ---- 红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并；未接 live）----
+# ---- 红肥绿瘦 v2（阴阳量 + 红肥绿瘦合并；v0.661 上 live，技术分 red_green +7，取代阴阳量 +7 / −5）----
 # v0.660（owner 2026-12-07，`red_green_v2__mining_v2` labels30.csv）：「你还是看 120 根吧，30 根不够」「有远超阳线的巨量阴线」
 # 「阳线多于阴线、阳量大于阴量」。🔄 停用 v0.5xx 草案的近 30 根窗口、剔除爆量根（RG2_WINDOW / RG2_BURST）、比实体、顶部绿肥红瘦（RG2_TOP_NEAR_PCT）。
 RG2_STAGE_LOOKBACK = 120  # 在近 120 根（= 图集根数）里找底部（最高收盘回撤、最低收盘）
@@ -326,8 +328,8 @@ RG2_GOOD_MAX_BEAR = 0.75  # 红肥绿瘦：底部之后最大阴量 ≤ 最大�
 RG2_BAD_MAX_BEAR = 1.0  # 巨量阴（不扣分，只否掉红肥绿瘦）：底部之后最大阴量 ≥ 最大阳量 × 1.0（owner「远超阳线的巨量阴线」#9 1.55、#12 1.76；「阴线量大于阳线」1.00、「阴量很大」1.25）
 
 
-def detect_red_green_v2(df, code: str = "") -> dict[str, Any]:
-    """红肥绿瘦 v2（候选，v0.660 重写）：先在近 RG2_STAGE_LOOKBACK 根里找最低收盘当底部，再看底部之后到当根这一段。
+def detect_red_green(df, code: str = "") -> dict[str, Any]:
+    """红肥绿瘦 v2（v0.661 起 live，技术分 red_green +7；v0.660 重写）：先在近 RG2_STAGE_LOOKBACK 根里找最低收盘当底部，再看底部之后到当根这一段。
 
     - 阴阳按实体：收 < 开 即阴（含「假阴真阳」，owner 2026-12-07 把 #9 05-15、#12 06-20 这种收 < 开但涨的放量 K 叫「巨量阴线」）；
     - **红肥绿瘦**（好）：阳线根数 > 阴线根数 ∧ 阳线总量 > 阴线总量 × RG2_VOL_K ∧ 最大阴量 ≤ 最大阳量 × RG2_GOOD_MAX_BEAR
@@ -408,11 +410,12 @@ def detect_red_green_v2(df, code: str = "") -> dict[str, Any]:
 def detect(df: pd.DataFrame, code: str = "") -> dict[str, Any]:
     """规范入口（v0.218…B2，TODO #67）：两项底部形态检测的打包门面。
 
-    返回 {"w_bottom": …, "red_fat_green_thin": …} —— 就是原来两次单独调用的
-    返回值打包（同函数同输入，逐位一致；live 消费方 enrich_candidates 改为
-    一次 detect 读两个字段）。
+    返回 {"w_bottom": …, "red_fat_green_thin": …, "red_green": …}。
+    v0.661（owner 2026-12-07「换」）：加 ``red_green``（红肥绿瘦 v2，技术分 +7 的唯一输入）；
+    ``red_fat_green_thin`` 是旧红肥绿瘦（近 10 根底部区，只落盘、不再展示）。
     """
     return {
         "w_bottom": detect_w_bottom(df, code),
         "red_fat_green_thin": detect_red_fat_green_thin(df, code),
+        "red_green": detect_red_green(df, code),
     }

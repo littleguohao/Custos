@@ -213,11 +213,12 @@ class TestRedFatGreenThin:
 
 
 class TestRegistryAndWiring:
-    def test_factor_registered_evidence_only(self):
+    def test_factor_registered_scorer_v0661(self):
+        """🔄 v0.661：红肥绿瘦 v2 进技术分 ⇒ scorer + candidate（v0.661 前 evidence_only）。"""
         from custos.core import factors
 
         e = factors.registry()["bottom_patterns"]
-        assert e["meta"]["live_use"] == "evidence_only"
+        assert e["meta"]["live_use"] == "scorer" and e["meta"]["status"] == "candidate"
         assert e["meta"]["stage"] == "release"
 
     def test_enrich_passthrough_to_score(self):

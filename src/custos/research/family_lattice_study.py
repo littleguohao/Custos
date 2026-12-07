@@ -60,6 +60,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "base_volume_l2",  # v0.648 底部放量 ⭐⭐ / ⭐⭐⭐（取代 leader / bottom / ignition 的技术分）
         "base_volume_l3",
         "volume_yy_bull",
+        "red_green",  # v0.661 红肥绿瘦 v2（取代 volume_yy_bull / bear 的技术分）
     ),
     "F3_trend": (
         "bbi_above",

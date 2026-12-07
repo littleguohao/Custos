@@ -210,8 +210,8 @@
       ]
     },
     "bottom_patterns": {
-      "version": 4,
-      "source_digest": "350fe35063dd96e0c142",
+      "version": 5,
+      "source_digest": "1c1c117bf97d0aa23992",
       "history": [
         {
           "version": 1,
@@ -242,6 +242,11 @@
           "version": 4,
           "date": "2026-12-07",
           "change": "v0.660 红肥绿瘦 v2 候选重写：120 根找底部、底部之后按实体比阴阳（未接 live）"
+        },
+        {
+          "version": 5,
+          "date": "2026-12-07",
+          "change": "v0.661 红肥绿瘦 v2 上 live：detect 门面加 red_green，技术分 +7（owner 2026-12-07「换」）"
         }
       ]
     },

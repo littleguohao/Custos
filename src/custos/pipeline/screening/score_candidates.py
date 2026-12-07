@@ -156,9 +156,12 @@ DEFAULT_TECH_WEIGHTS: dict[str, Any] = {
     # 趋势（周日共振 / ADX）
     "weekly_j_low": 5,
     "adx_gt_60": 5,
-    # 近 10 日阴阳量
-    "volume_yy_bull": 7,  # v0.61：5→7
-    "volume_yy_bear": -5,
+    # 近 10 日阴阳量：🔄 v0.661（owner 2026-12-07「换」）归零，由红肥绿瘦 v2 取代（J<13 抽样 +7 占 30%、−5 占 70%）
+    "volume_yy_bull": 0,  # v0.61：5→7；v0.661：7→0
+    "volume_yy_bear": 0,  # v0.661：−5→0
+    # 红肥绿瘦 v2（bottom_patterns.detect_red_green）：120 根找底部、底部之后阳根 > 阴根、阳量 > 阴量、无放量阴、回撤 ≥30%；
+    # 巨量阴不扣分（owner 2026-12-07：卖压交给顶部放量阴线 −15）
+    "red_green": 7,
     # 出货形态分数层减分（封顶规则不动）
     "distribution_watch": -10,
     "distribution_high": -20,
@@ -300,7 +303,7 @@ def technical_score(
     J<13 常伴短暂破 BBI，+25 惩罚的正是 B1 形态）；底部巨量 6→10（缩量维持 15，
     owner 复核后不改）；删 j_mid 死分支（主池恒 J<13，13≤J<50 永远走不到）。新增：周线 J<13（周日
     共振）+5、ADX>60 +5、知行位置三态（多头 QSX>DKS +6 不变；骑线 C≥QSX +4；
-    回踩区 QSX>C≥DKS +2）、近 10 日阳量>阴量 +5 / 阴量>阳量 **−5**（首个负分项）、
+    回踩区 QSX>C≥DKS +2）、近 10 日阳量>阴量 +5 / 阴量>阳量 **−5**（首个负分项；🔄 v0.661 归零，由红肥绿瘦 v2 +7 取代）、
     出货形态分数层减分（watch −10 / high −20；**封顶规则不动**，见
     apply_risk_downgrades）。
 
@@ -509,6 +512,7 @@ def _trend_score(cand: dict, w: dict) -> tuple[int, dict]:
 
 def _volume_yy_score(cand: dict, w: dict) -> tuple[int, dict]:
     """v0.58（owner ④）：近 10 日阳量>阴量 +7（v0.61 从 5 上调）/ 阴量>阳量 −5。
+    🔄 v0.661 两项权重归零；同一段加红肥绿瘦 v2（red_green.status == red_fat ⇒ +7）。
 
     2026-08-16 review 修复：按总量比较，平局（阳量=阴量）不加不减——
     此前用 bull_gt_bear 单布尔，平局被当空方 −5。
@@ -530,6 +534,9 @@ def _volume_yy_score(cand: dict, w: dict) -> tuple[int, dict]:
         elif vy.get("bull_gt_bear"):  # 旧形状（无总量键）兜底
             score += w["volume_yy_bull"]
             contrib["volume_yy_bull"] = w["volume_yy_bull"]
+    if (cand.get("red_green") or {}).get("status") == "red_fat":
+        score += w["red_green"]
+        contrib["red_green"] = w["red_green"]
     return score, contrib
 
 
@@ -1054,6 +1061,7 @@ def _signal_evidence_passthrough(cand: dict) -> dict:
     return {
         # v0.58 阴阳量（近 10 日阳量/阴量对比）——技术分加减分输入，落盘供复盘
         "volume_yy": cand.get("volume_yy") or {},
+        "red_green": cand.get("red_green") or {},  # v0.661 红肥绿瘦 v2
         # 知行量价 + 出货识别（good_b1 / 出货五方式）
         "zhixing": cand.get("zhixing") or {},
         "ignition": cand.get("ignition") or {},

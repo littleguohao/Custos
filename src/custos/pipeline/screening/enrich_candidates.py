@@ -660,6 +660,7 @@ def _evidence_states(df, code: str, df_long, base: dict[str, Any]) -> dict[str, 
     _bp = bottom_patterns_mod.detect(df, code)  # v0.218…B2：规范入口打包
     w_bottom = _bp["w_bottom"]
     red_fat_green_thin = _bp["red_fat_green_thin"]
+    red_green = _bp["red_green"]  # v0.661 红肥绿瘦 v2：技术分 +7
     # 指标去重：日线 KDJ 与 MACD 各只算一次，再喂给下游检测器（审计：kdj×4/macd×3）。
     macd_technics = check_macd_technics(df, df_long=df_long)
 
@@ -706,6 +707,7 @@ def _evidence_states(df, code: str, df_long, base: dict[str, Any]) -> dict[str, 
         "distribution_confirm": distribution_confirm,
         "w_bottom": w_bottom,
         "red_fat_green_thin": red_fat_green_thin,
+        "red_green": red_green,
         "macd_technics": macd_technics,
         "weekly": _wk,
         "signals": signals,
@@ -784,6 +786,8 @@ def _assemble_metrics(
         # v0.56 底部侧证据列（25chuhuo）：W 底 / 红肥绿瘦——只落盘展示，不进分层
         "w_bottom": ev["w_bottom"],
         "red_fat_green_thin": ev["red_fat_green_thin"],
+        # v0.661（owner 2026-12-07「换」）：红肥绿瘦 v2（120 根找底部、底部之后阴阳量）——技术分 red_green +7
+        "red_green": ev["red_green"],
         "macd_technics": macd_technics,
         "perfect_b1_fit": perfect_b1_fit_mod.detect(
             df,
@@ -814,8 +818,8 @@ def _assemble_metrics(
         # 证据层观察一季）。adx 数值一并落盘供展示。
         "adx": ev["adx_last"],
         "adx25": ev["adx25"],
-        # v0.58（2026-08-14，owner）：近 10 日阳量/阴量总量对比——技术分的
-        # 加/减分项（阳量>阴量 +5 / 阴量>阳量 −5）。中性窗口，不带底部位置语义。
+        # v0.58（2026-08-14，owner）：近 10 日阳量/阴量总量对比。🔄 v0.661 起技术分权重归零（由红肥绿瘦 v2 取代），
+        # 只落盘供研究 / 复盘。
         "volume_yy": bull_bear_volume(df),
         "liquidity": _b1s["liquidity"],
         # v0.59（owner ⑧）：公司地位证据（东财 F10 简介关键词，evidence_only 透传）

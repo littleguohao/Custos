@@ -227,7 +227,7 @@ next_step（由封顶后的 bucket 定）：A→buy_review（v0.50：原 generat
 ### 打分与分层整合（score_candidates.py）
 
 - 加分（计入技术分，factor_contrib 逐项落盘；**现值以 registry `scoring.weights` 为准**）：
-  底部放量 base_volume ⭐⭐ +6 / ⭐⭐⭐ +10（v0.648，owner 2026-12-03；🔄 取代 leader_volume +6、bottom_volume +10、ignition +4，三项归零）、repair_signals 每项 +4（上限 +8）、non_one_wave=confirmed +5；
+  红肥绿瘦 v2 red_green +7（v0.661，owner 2026-12-07；120 根找底部、底部之后阳根 > 阴根、阳量 > 阴量、最大阴量 ≤ 最大阳量 0.75、回撤 ≥30%；🔄 取代阴阳量 volume_yy +7 / −5，两项归零；巨量阴不扣分）、底部放量 base_volume ⭐⭐ +6 / ⭐⭐⭐ +10（v0.648，owner 2026-12-03；🔄 取代 leader_volume +6、bottom_volume +10、ignition +4，三项归零）、repair_signals 每项 +4（上限 +8）、non_one_wave=confirmed +5；
   five_day_entry 0（v0.529 退出打分，owner：五日战法属持股规则）。
 - 降档/否决（cap 只降不升）：
   - wave_type=sprint → 最高 B（B1 §四.0：冲刺波后首个 B1 禁买；🔄 v0.649 起默认只提醒，`cap_rules.sprint_wave` 开才封顶），
