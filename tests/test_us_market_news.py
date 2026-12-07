@@ -99,6 +99,38 @@ def test_earnings_miss_title_binds_cause_not_stock_mover():
     assert umn.classify("OpenAI概念股走弱", "OpenAI营收未达内部目标") is None
 
 
+def test_earnings_miss_not_triggered_by_yield_beat_or_relief_v0655():
+    """review 2026-12-07：美债收益率、超出预期、「低于预期的担忧缓解」都不是业绩风险；美股收盘综述不读摘要。"""
+    risk = umn.EARNINGS_MISS_KIND
+    close = umn.classify(
+        "美股收盘：三大指数集体收涨，英伟达涨超2%",
+        "英伟达涨超2%，10年期美债收益率低于预期回落至4.1%。",
+    )
+    assert close is not None and close["kind"] == "收盘"
+    close2 = umn.classify(
+        "美股收盘：纳指涨0.8%，科技股普涨", "OpenAI营收未达内部目标，甲骨文跌5%。"
+    )
+    assert close2 is not None and close2["kind"] == "收盘"
+    for title, summary in (
+        ("英伟达盘前涨超3%", "英伟达收入超出预期，此前市场担忧其指引低于华尔街目标。"),
+        ("微软盘前涨1%", "微软云业务收入增速低于市场预期的担忧缓解。"),
+        ("英伟达盘前涨超3%", "英伟达涨超3%，10年期美债收益率低于预期。"),
+    ):
+        hit = umn.classify(title, summary)
+        assert hit is None or hit["kind"] != risk, (title, summary, hit)
+    # 真的不及预期仍要识别：同句、或营收在前一句
+    assert (
+        umn.classify("微软盘后跌4%", "微软成本高于预期，利润低于预期。")["kind"] == risk
+    )
+    assert (
+        umn.classify(
+            "英伟达跌超8%",
+            "截至11月底OpenAI年化营收指标为500亿美元，较第四季度内部预期低了近20%。",
+        )["entity"]
+        == "OpenAI"
+    )
+
+
 def test_earnings_risk_dedupes_across_times_and_survives_ai_plus_floor():
     """同一业绩风险跨时点只留一条；AI+ 保底替换普通条目，不替换业绩风险。"""
     rows = [

@@ -14,6 +14,8 @@ v0.641（owner 2026-12-02「美股主要关注 AI 相关的产业和 AI+ 相关�
   超过 5 条时先让出美联储，不挤占 AI 条目。纯指数涨跌（纳指 / 标普 / 道指）不再单列，0905 第 3 节已有指数行情。
 - **核心 AI 公司业绩风险**（v0.654）：标题或摘要出现营收 / 利润未达预期或目标时，绑定真实事件公司，
   与股价异动分开去重；同一事件跨时点合并，标题前显示事件标签，AI+ 保底只替换普通条目。
+  v0.655：按短句判——「低于 / 未达…」与「预期 / 目标」在同一短句，营收 / 利润在同句或前一句；
+  「收益率」不算业绩，句里有超预期 / 好于预期 / 担忧缓解不算；「美股收盘」综述不读摘要。
 
 🔄 v0.640 的「科技巨头」按公司名后 20 字内出现单字「涨 / 跌」判定，郑商所苹果期货、A 股苹果 / 特斯拉概念股、
 台股台积电、iPhone 涨价都会被选中；v0.641 起排除期货 / 概念股 / 产业链 / A 股港股台股等，股价异动须有美股语境。
@@ -235,11 +237,18 @@ FED_TERMS = re.compile(
 #: 核心 AI 公司业绩风险：标题没有公司名时，也从摘要提取这一特定事件；不做泛化摘要分类。
 EARNINGS_MISS_KIND = "业绩风险"
 EARNINGS_MISS_SCORE = 95.0
-EARNINGS_METRIC = re.compile(r"营收|收入|利润|盈利|净利润|收益|EBITDA", re.IGNORECASE)
+EARNINGS_METRIC = re.compile(
+    r"营收|收入|利润|盈利|净利润|收益(?!率)|EBITDA", re.IGNORECASE
+)  # v0.655：收益率（美债 / 回报）不是业绩
 EARNINGS_MISS = re.compile(
     r"未达|不及|低于|逊于|弱于|差于|落后|低(?=了|约|近|超|逾|\d)"
 )
 EARNINGS_TARGET = re.compile(r"预期|目标|指引")
+#: v0.655：反方向说法——业绩好于预期，或「低于预期的担忧」已缓解
+EARNINGS_BEAT = re.compile(
+    r"超出|超过|好于|高于|优于|超预期|(?:担忧|忧虑|顾虑)(?:缓解|消退|减轻|打消)"
+)
+_CLAUSE_SPLIT = re.compile(r"[，,：:]")
 
 
 def _entity_mentions(text: str) -> list[tuple[int, str, str]]:
@@ -273,6 +282,9 @@ def _core_ai_earnings_miss(title: str, summary: str) -> str | None:
 
     只在这一个特定事件上使用摘要。每个公司名只检查到下一个公司名之前的文本，
     避免「甲骨文因 OpenAI 营收失速下跌」误归甲骨文，也避免汇编摘要跨事件串扰。
+    v0.655 按短句判（逗号 / 冒号切开）：「低于 / 未达…」与「预期 / 目标」须在同一短句，营收 / 利润在该句或前一句
+    （「年化营收 500 亿，较内部预期低了近 20%」）；该句有超预期 / 担忧缓解不算，前一句有超预期就不借它的营收。
+    🔄 v0.654 三类词在整段里各自出现即算：「美债收益率低于预期」「收入超出预期，此前担忧指引低于目标」「低于预期的担忧缓解」都被判成业绩风险。
     """
     for sentence in re.split(r"[。；！？\n]+", f"{title}。{summary}"):
         mentions = [
@@ -282,13 +294,19 @@ def _core_ai_earnings_miss(title: str, summary: str) -> str | None:
         ]
         for i, (pos, name) in enumerate(mentions):
             end = mentions[i + 1][0] if i + 1 < len(mentions) else len(sentence)
-            chunk = sentence[pos:end]
-            if (
-                EARNINGS_METRIC.search(chunk)
-                and EARNINGS_MISS.search(chunk)
-                and EARNINGS_TARGET.search(chunk)
-            ):
-                return name
+            clauses = _CLAUSE_SPLIT.split(sentence[pos:end])
+            for k, clause in enumerate(clauses):
+                if not (
+                    EARNINGS_MISS.search(clause) and EARNINGS_TARGET.search(clause)
+                ):
+                    continue
+                if EARNINGS_BEAT.search(clause):
+                    continue
+                prev = clauses[k - 1] if k else ""
+                if EARNINGS_METRIC.search(clause) or (
+                    EARNINGS_METRIC.search(prev) and not EARNINGS_BEAT.search(prev)
+                ):
+                    return name
     return None
 
 
@@ -343,7 +361,10 @@ def classify(title: str, summary: str = "") -> dict[str, Any] | None:
         return None
     if "美股收盘" not in title and EXCLUDE.search(title):
         return None
-    earnings_miss = _core_ai_earnings_miss(title, summary)
+    # v0.655：「美股收盘」综述照收盘处理，不读摘要找业绩风险（汇编摘要里的美债收益率等会被误判）
+    earnings_miss = (
+        None if "美股收盘" in title else _core_ai_earnings_miss(title, summary)
+    )
     if earnings_miss:
         return {
             "category": "AI 产业",
