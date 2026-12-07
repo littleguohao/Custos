@@ -209,7 +209,7 @@ MODULES: dict[str, dict[str, Any]] = {
         ],
         "sample_classes": ["hit", "boundary"],
     },
-    "pullback_v2": {  # 回调缩量企稳 v2 候选（owner 2026-11-25）
+    "pullback_v2": {  # 回调缩量企稳 v2（owner 2026-11-25；v0.659 上 live，= live check_pullback_shrink；留给已标图集重跑）
         "defmod": "custos.core.factors.ignition",
         "eval": "pullback_v2",
         "chart_panes": ["vol"],
@@ -510,7 +510,7 @@ def evaluate(
         d0 = df.reset_index(drop=True)
         with patched(defmod, overrides):
             an = {
-                "pullback_v2": igm.check_pullback_shrink_v2(
+                "pullback_v2": igm.check_pullback_shrink(
                     d0, float(dks_series(d0["close"]).iloc[-1])
                 )
             }
@@ -1377,7 +1377,7 @@ FIELD_DEF: dict[str, str] = {
     "three_lows.hit": "三低形态是否成立",
     "bottom_volume.hit": "底部巨量（CZ §14.6）：从高点回撤 ≥40%，当日量 ≥250 日均量的 2 倍，且最低价未跌破此前 20 日最低",
     "ignition.hit": "放量点火：前段缩量之后，出现放量收阳的启动 K 线",
-    "pullback_shrink.hit": "回调缩量企稳：自窗口高点回撤，回调段缩量，收盘守住多空线",
+    "pullback_shrink.hit": "回调缩量企稳（v0.659 起 v2）：回撤 ≥3%，回调段末 1/3 均量 ≤ 初 1/3 的 0.75，当根不放量、实体 < 4%，收盘守住 DKS 或前一低点",
     "macd_technics.zone": "MACD 区间：0 = 双线在水下（DIF / DEA 不全在 0 轴上方）；1 = 水上且红柱放长（本根 ≥ 上根）；2 = 水上但红柱缩短；3 = 水上但柱体已转绿或为 0",
     "macd_technics.bottom_divergence.hit": "MACD 底背离：价格创新低而 MACD 没有创新低",
     "macd_technics.top_divergence.hit": "MACD 顶背离：价格创新高而 MACD 没有创新高",
@@ -2610,7 +2610,7 @@ def pullback_v2_marks(df: Any) -> list[dict[str, Any]]:
     from custos.core.indicators import dks_series  # noqa: PLC0415
 
     d0 = df.reset_index(drop=True)
-    r = igm.check_pullback_shrink_v2(d0, float(dks_series(d0["close"]).iloc[-1]))
+    r = igm.check_pullback_shrink(d0, float(dks_series(d0["close"]).iloc[-1]))
     det = r.get("detail") or {}
     if "high_i" not in det:
         return []

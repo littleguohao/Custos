@@ -35,8 +35,10 @@ FIT_J_DEEP = 0.0  # J<0 → 2 分
 FIT_J_MID = 7.0  # J<7 → 1.5 分；J<13 → 1 分
 FIT_NEAR_LINE_PCT = 3.0  # 收盘距 QSX 或 DKS ≤3% → 2 分（回踩贴线）
 FIT_NEAR_LINE_MAX_PCT = 6.0  # ≤6% → 1 分
-FIT_SHRINK_DEEP = 0.5  # 回调段/上涨段均量 ≤0.5 → 2 分
-FIT_SHRINK_MID = 0.8  # ≤0.8 → 1 分
+FIT_SHRINK_DEEP = (
+    0.5  # 回调段末 1/3 / 初 1/3 均量 ≤0.5 → 2 分（v0.659 起读回调缩量 v2 的 vol_decay）
+)
+FIT_SHRINK_MID = 0.75  # ≤0.75 → 1 分（= 回调缩量 v2「一路缩」门槛；🔄 v0.659 前 0.8 配回调段 / 上涨段均量）
 FIT_DKS_SLOPE_DAYS = 5  # DKS 上行判断窗口（DKS[t] > DKS[t-N]）
 
 
@@ -97,9 +99,10 @@ def _near_line_component(df, zx: dict) -> dict[str, Any]:
 
 
 def _shrink_degree_component(pullback: dict) -> dict[str, Any]:
-    # 缩量程度：回调段/上涨段均量 ≤0.5 → 2；≤0.8 → 1
+    # 缩量程度：回调段末 1/3 均量 / 初 1/3 均量 ≤0.5 → 2；≤0.75 → 1（v0.659 随回调缩量 v2 上 live 一起换，
+    # 🔄 原「回调段 / 上涨段均量 ≤0.5 / ≤0.8」；返回键名 pullback_vol_ratio 保留，值改为末 / 初量）
     pull_ratio = (
-        (pullback.get("detail") or {}).get("pullback_vol_ratio")
+        (pullback.get("detail") or {}).get("vol_decay")
         if pullback.get("available")
         else None
     )

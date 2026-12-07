@@ -20,7 +20,7 @@ def _synth_hit_df():
     """点火 → 回调缩量（J 落低位）→ 修复 的合成序列：b1_ignition 应命中。
 
     构造（实测调过）：45 根缓涨 → t=45 点火（+5%、3×量、收阳 open<close）
-    → 10 根回调缩量（vol 400）→ 5 根修复。命中在回调后段（J<13 + 回调缩量 +
+    → 10 根回调缩量（vol 700 → 250 一路缩）→ 5 根修复。命中在回调后段（J<13 + 回调缩量 +
     点火在 10 日窗内）。
     """
     closes = [10 + i * 0.045 for i in range(45)]
@@ -29,7 +29,9 @@ def _synth_hit_df():
     vols.append(3000.0)  # t=45 点火
     for i in range(10):
         closes.append(12.58 - (i + 1) * 0.108)
-        vols.append(400.0)
+        vols.append(
+            700.0 - i * 50.0
+        )  # v0.659 回调缩量 v2：量一路缩（700 → 250），平量 400 不再算缩量
     for _ in range(5):
         closes.append(closes[-1] * 1.01)
         vols.append(800.0)

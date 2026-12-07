@@ -29,7 +29,7 @@
 | `macd_technics` | MACD 十大技术 | scorer | 技术分：底背离 +8、水上 +7、zone1_restart +5、红柱增长 +5、周月红柱 +5、zone1 +3、**顶背离 −8**；cap：三打白骨精封顶 C |
 | `volume_detectors` | 量能三件套 | scorer | 技术分：底部放量 base_volume ⭐⭐ +6 / ⭐⭐⭐ +10（v0.648；🔄 bottom_volume / leader_volume 归零，只留资金意图证据）；volume_sustain 主线确认（retreat 留痕，v0.60 起不封顶） |
 | `b1_structure` | B1 结构检测器族 | scorer | 技术分：five_day_entry 0（v0.529 退出）、repair 每项 +4（上限 +8）、non_one_wave confirmed +5；non_one_wave revoked 只标记（owner 2026-11-17 封顶关）；liquidity 仅 flag；🔄 止损参考位 `_stop_ref` v0.528 退出 live |
-| `ignition` | 点火族 | scorer | 技术分：pullback_shrink +5；ignition v0.648 归零（并入底部放量）、b1_ignition v0.636 退役（0，只留给研究）；资金意图证据；门内提醒判据（v0.89 起） |
+| `ignition` | 点火族 | scorer | 技术分：pullback_shrink +5（v0.659 起回调缩量 v2）；ignition v0.648 归零（并入底部放量）、b1_ignition v0.636 退役（0，只留给研究）；资金意图证据；门内提醒判据（v0.89 起） |
 | `weekly_j` | 周线 J 状态 | scorer | 技术分：weekly_j_low +5（周日共振） |
 | `capital_intent` | 资金意图强度 | scorer | 🔄 **v0.529 起不再进分层**（分层改 B1 规则：J<13 ∧ QSX>DKX，owner 2026-11-16），只落盘展示；原为分层第二轴：10 条正向证据（ci_* 分值见 registry），≥5 强 / ≥2 中 / 否则弱 |
 | `distribution` | 主力出货五方式 | gate | 技术分：watch **−10** / high **−20**；hits≥2 封 high；high 否决（D）、watch 只标记（v0.530）；与 wave_type 同为 active 唯二 |

@@ -405,8 +405,8 @@
       ]
     },
     "ignition": {
-      "version": 3,
-      "source_digest": "7b6268316a47642a5bb1",
+      "version": 4,
+      "source_digest": "124856904578ff7fd1ba",
       "history": [
         {
           "version": 1,
@@ -447,6 +447,11 @@
           "version": 3,
           "date": "2026-12-01",
           "refactor": "v0.636 说明与元数据 note 同步 B1 点火退役，判定不变"
+        },
+        {
+          "version": 4,
+          "date": "2026-12-07",
+          "change": "v0.659 回调缩量 v2 上 live（owner 2026-12-07「换吧」）"
         }
       ]
     },
@@ -573,13 +578,18 @@
       ]
     },
     "perfect_b1_fit": {
-      "version": 1,
-      "source_digest": "18a9878c7ef0b4c45c83",
+      "version": 2,
+      "source_digest": "2216c91d92f5b43a6957",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 2,
+          "date": "2026-12-07",
+          "change": "v0.659 缩量项改读回调缩量 v2 的末 / 初量（≤0.5 / ≤0.75）"
         }
       ]
     },

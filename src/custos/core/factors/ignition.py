@@ -3,7 +3,7 @@
 
 2026-08-20（v0.86，因子化批 C）从
 `pipeline/screening/enrich_candidates.py` 迁入（check_ignition /
-check_pullback_shrink + ZX_CROSS_RECENT/IGNITION_*/PULLBACK_* 常量段；
+check_pullback_shrink + ZX_CROSS_RECENT/IGNITION_*/PULLBACK_* 常量段（🔄 v0.659 起回调缩量改 PB2_*）；
 _b1 点火复合与知行近金叉判定原内联在 `_evidence_states`，抽成
 `b1_ignition_hit` / `zx_recent_golden` 两个纯判定函数随本模块走）。
 **行为零变化**：检测器函数体逐字未动；enrich_candidates 改为 import 调用
@@ -22,7 +22,7 @@ test_j_gate_and_fit.TestOutsideGateWatchlist）。
   `tests/test_factor_registry.py::test_needs_work_cannot_be_gate_or_scorer`
   机械禁止与 scorer 共存 ⇒ 合规候选只剩 active / candidate。
 - `active` 语义是「已验证可用」——本轮只是**搬迁**（零行为变化），没有新增
-  任何回测证据，IGNITION_*/PULLBACK_* 参数仍是「待回测」启发式 ⇒ 不能标 active。
+  任何回测证据，IGNITION_* 参数仍是「待回测」启发式（PB2_* 回调缩量 v0.659 定义校准通过） ⇒ 不能标 active。
 - ⇒ 取 **candidate**（有依据未终审），阈值校准挂回测 TODO（#62）。
 """
 
@@ -54,11 +54,6 @@ ZX_CROSS_RECENT = 10  # 待回测：知行金叉"近N日"窗口
 IGNITION_WINDOW = 10  # 待回测：放量点火扫描窗口（日）
 IGNITION_VOL_RATIO = 1.5  # 待回测：点火量比（当日量/前5日均量）
 IGNITION_MIN_GAIN = 3.0  # 待回测：点火单日涨幅%下限
-PULLBACK_MIN_DROP = 3.0  # 待回测：距窗口高点回撤%下限
-PULLBACK_VOL_RATIO = 0.85  # 待回测：回调段/上涨段均量上限
-# v0.61（owner 定向，2026-08-15）：0.8 -> 0.85。正例 002074@2025-08-01 的
-# 回调量比 0.849 被原阈值挡在门外（drop 7.73%、持 DKS 均满足）--B1 健康回调
-# 的「缩量」不必苛求 <0.8。⚠️ 放宽会扩大命中面（全市场影响待复盘观察）。
 
 
 def check_ignition(df) -> dict[str, Any]:
@@ -99,53 +94,7 @@ def check_ignition(df) -> dict[str, Any]:
     return {"hit": hit_detail is not None, "available": True, "detail": hit_detail}
 
 
-def check_pullback_shrink(df, dks_last: Optional[float] = None) -> dict[str, Any]:
-    """回调缩量企稳（good_b1 回调段）：自窗口高点回撤 + 回调段缩量 + 收盘守多空线。
-
-    上涨段由 b1_structure.rally_segment（MACD 平台 N 结构，v0.591）定位：距高点回撤 >= PULLBACK_MIN_DROP%，回调段均量 /
-    上涨段均量 < PULLBACK_VOL_RATIO，且（无 DKS 时忽略）收盘 >= DKS。
-    """
-    close, _, _, vol = _ohlcv_arrays(df)
-    n = len(df)
-    if n < 30:  # v0.591 同 rally_segment 最少根数
-        return {"hit": False, "available": False}
-    from custos.core.factors.b1_structure import rally_segment  # noqa: PLC0415  v0.591 上涨段唯一定位
-
-    seg = rally_segment(df)
-    if seg is None:
-        return {
-            "hit": False,
-            "available": True,
-            "detail": {"reason": "无 MACD 平台上涨段"},
-        }
-    hi_pos, lo_pos = seg["i_high"], seg["i_low"]
-    high = float(close[hi_pos])
-    drop_pct = (1 - close[-1] / high) * 100 if high else 0.0
-    run_vol = vol[lo_pos : hi_pos + 1]
-    pull_vol = vol[hi_pos + 1 :]
-    run_mean = float(run_vol.mean()) if len(run_vol) else 0.0
-    pull_ratio = (
-        (float(pull_vol.mean()) / run_mean)
-        if (len(pull_vol) >= 2 and run_mean)
-        else None
-    )
-    shrink = pull_ratio is not None and pull_ratio < PULLBACK_VOL_RATIO
-    hold_dks = (dks_last is None) or (close[-1] >= dks_last)
-    hit = bool(drop_pct >= PULLBACK_MIN_DROP and shrink and hold_dks)
-    return {
-        "hit": hit,
-        "available": True,
-        "detail": {
-            "drop_from_high_pct": round(drop_pct, 2),
-            "pullback_vol_ratio": round(pull_ratio, 3)
-            if pull_ratio is not None
-            else None,
-            "hold_dks": bool(hold_dks),
-        },
-    }
-
-
-# --- 回调缩量企稳 v2 候选（owner 2026-11-25：按原文「回调段成交量单调收缩，收盘守住 DKS 或前一有效低点」+ 当根不放量、K 线不大）---
+# --- 回调缩量企稳 v2（owner 2026-11-25 按原文「回调段成交量单调收缩，收盘守住 DKS 或前一有效低点」+ 当根不放量、K 线不大；v0.659 上 live）---
 PB2_MIN_DROP = 3.0  # 距高点回撤 ≥3%（同 v1）
 PB2_DECAY = 0.75  # 量「一路缩」：回调段末 1/3 均量 ≤ 初 1/3 均量 × 0.75（完美 B1 10 例 0.40~0.71；逐日单调太严，10 例无一满足）
 PB2_YIN_VOL = 0.9  # 当根是阴线时：量 < 前 5 日均量 × 0.9（owner #40 2.52、#41 0.96 判放量；完美 B1 阴线 0.61~0.89）
@@ -153,13 +102,14 @@ PB2_YANG_VOL = 1.5  # 当根是阳线时：量 < 前 5 日均量 × 1.5（完美
 PB2_MAX_BODY = 4.0  # 当根实体 < 前收 × 4%（owner #42 5.2% 判 K 线大；完美 B1 0.3~3.7%）
 
 
-def check_pullback_shrink_v2(df, dks_last: Optional[float] = None) -> dict[str, Any]:
-    """回调缩量企稳 v2（候选，owner 2026-11-25；未接 live）。
+def check_pullback_shrink(df, dks_last: Optional[float] = None) -> dict[str, Any]:
+    """回调缩量企稳 v2（v0.659 起 live 唯一实现，owner 2026-12-07「换吧」；`pullback_v2__mining_v1` 有对错 23/24）。
 
     上涨段 = b1_structure.rally_segment（MACD 平台 N 结构，v0.591 唯一定位）；回调段 = 高点之后到当根（≥2 根）。
     成立 = 回撤 ≥ PB2_MIN_DROP% ∧ 回调段量一路缩（末 1/3 均量 ≤ 初 1/3 × PB2_DECAY）∧ 当根不放量（阴线 < 前 5 日均量 × PB2_YIN_VOL，
     阳线 < × PB2_YANG_VOL）∧ 当根实体 < PB2_MAX_BODY% ∧ 收盘守住 DKS 或前一有效低点。
-    🔄 v1 的「回调段均量 / 上涨段均量 < 0.85」看不到当根放量与大 K（owner #40~#42），且平均量比较不等于原文的「单调收缩」。"""
+    🔄 v0.659 删 v1：「距高点回撤 ≥3% ∧ 回调段均量 / 上涨段均量 < 0.85 ∧ 收盘 ≥ DKS」——看不到当根放量与大 K（owner #40~#42），
+    平均量比较也不等于原文的「单调收缩」（PULLBACK_MIN_DROP / PULLBACK_VOL_RATIO 删除；J<13 抽样命中 8.4% → 26.6%）。"""
     close, _, _, vol = _ohlcv_arrays(df)
     open_ = df["open"].astype(float).to_numpy()
     n = len(df)

@@ -279,6 +279,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   **读回 `pullback_v2__mining_v1`（owner 2026-11-25 labels17.csv + 2026-12-07 labels29.csv，36 张全标）**：不算隐藏的 11 张（「守住支撑」判不了，owner 2026-11-25），有对错 24 张：出图时 24/24；用现行函数重算 23/24 ⇒ 定义校准通过。
   不一致 #27 688048：出图时回调从 11-11 收盘高点算（末 / 初量 0.76，判不成立，owner 对）；v0.591 上涨段统一后高点改为 10-24（11-11 是回调中的反弹），回调段变长、末 / 初量 0.53 ⇒ 现判成立。这是上涨段定位变了，不是量能门槛的问题。不确定 #32「量缩的不好」：末 / 初量 0.71（门槛 0.75）；收到 0.70 会把判对的 #34（0.73）排除，门槛不动。
   替换影响（估，J<13 抽样 5.7 万根）：回调缩量命中 v1 8.4% → v2 26.6%（两边都中 4.7%、只 v1 3.7%、只 v2 21.9%）；技术分 +5 与健康回调组合包 +9 的覆盖面约扩大 3 倍。接 live 待 owner 定。
+  🔄 **上 live（v0.659，owner 2026-12-07「换吧」）**：`ignition.check_pullback_shrink` 改为 v2（唯一实现），删 v1 与 PULLBACK_MIN_DROP / PULLBACK_VOL_RATIO；技术分 +5、健康回调组合包 +9、资金意图证据都读它，分值不变。完美 B1 贴合的缩量项改读 v2 的末 / 初量（≤0.5 → 2 分、≤0.75 → 1 分）。calib 模块 `pullback_v2` 留给已标图集重跑。ignition v4、perfect_b1_fit v2。
 - **涨停 / 涨跌停幅度统一（v0.590，owner 2026-11-25）**：涨停唯一口径 `code_utils.is_limit_up`（owner 通达信公式 ZT：收盘 = ZTPRICE 或涨幅在 限幅 ± 0.2%，限幅按代码前缀）；删 WAVE_LIMIT_UP_PCT（写死 9.8，20cm 票 J<13 样本冲刺波 83 → 20）与 QN_LIMIT_TOL。涨跌停幅度 `indicators.price_limit_from`：有代码只看前缀，🔄 去掉行情自纠（主板 J<13 样本 24% 被升 20%、50% 被降 ST 5%，持仓中大阳 / 中大阴门槛乱跳）。
 - **上涨段统一（v0.591，owner 2026-11-25）**：`b1_structure.rally_segment` 为唯一定位（最近平台顶 H 与前一平台底 L；H 之后 = 回调段）。波段类型、非一波流 v1/v2、一波流 v3、回调缩量 v1（live）/ v2 都改用它；🔄 停用 wave_type「近 60 根最低价 → 其后最高价」、非一波流 v2 / 一波流 v3 的「窗口最高价」兜底、回调缩量的 20 / 30 / 40 根窗口（删 PULLBACK_LOOKBACK、PB2_LOOKBACK、PB2_RUN_BACK）。b1_pullback_fit（live_use none）未动。
 - **顶部放量阴线统一（v0.592，owner 2026-11-25）**：唯一判定 `distribution.top_bear_bars`（owner 11-24 校准口径）；非一波流 v1 的「阶段高点 ±3 日放量大阴（跌 ≥3%、量 ≥1.5 倍）」、v2 / 一波流 v3 的「高点 / 次高点 ±3 日放量大阴 + 自找次高点分型」改为调它（上涨段起点之后）。删 NOW_BEAR_DROP_PCT / NOW_BEAR_VOL_RATIO / NOW_TOP_ZONE。J<13 样本：非一波流撤销 33.9% → 43.2%、一波流 v3 出货标记 9.7% → 25.0%。wave_type 的「顶部放量」是冲刺波的高点放量（不分阴阳），概念不同，保留。
@@ -480,13 +481,11 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `ignition` | `IGNITION_WINDOW` | 10 | 待回测：放量点火扫描窗口（日） | candidate | 未校准 |
 | `ignition` | `IGNITION_VOL_RATIO` | 1.5 | 待回测：点火量比（当日量/前5日均量） | candidate | 未校准 |
 | `ignition` | `IGNITION_MIN_GAIN` | 3.0 | 待回测：点火单日涨幅%下限 | candidate | 未校准 |
-| `ignition` | `PULLBACK_MIN_DROP` | 3.0 | 待回测：距窗口高点回撤%下限 | candidate | 未校准 |
-| `ignition` | `PULLBACK_VOL_RATIO` | 0.85 | 待回测：回调段/上涨段均量上限 | candidate | 未校准 |
-| `ignition` | `PB2_MIN_DROP` | 3.0 | 距高点回撤 ≥3%（同 v1） | candidate | 已标 · 候选（`pullback_v2__mining_v1` 23/24） |
-| `ignition` | `PB2_DECAY` | 0.75 | 量「一路缩」：回调段末 1/3 均量 ≤ 初 1/3 均量 × 0.75（完美 B1 10 例 0.40~0.71；逐日单调太严，10 例无一满足） | candidate | 已标 · 候选（`pullback_v2__mining_v1` 23/24） |
-| `ignition` | `PB2_YIN_VOL` | 0.9 | 当根是阴线时：量 < 前 5 日均量 × 0.9（owner #40 2.52、#41 0.96 判放量；完美 B1 阴线 0.61~0.89） | candidate | 已标 · 候选（`pullback_v2__mining_v1` 23/24） |
-| `ignition` | `PB2_YANG_VOL` | 1.5 | 当根是阳线时：量 < 前 5 日均量 × 1.5（完美 B1 阳线 0.47~1.17；缩量回调末端的小阳放一点量正常） | candidate | 已标 · 候选（`pullback_v2__mining_v1` 23/24） |
-| `ignition` | `PB2_MAX_BODY` | 4.0 | 当根实体 < 前收 × 4%（owner #42 5.2% 判 K 线大；完美 B1 0.3~3.7%） | candidate | 已标 · 候选（`pullback_v2__mining_v1` 23/24） |
+| `ignition` | `PB2_MIN_DROP` | 3.0 | 距高点回撤 ≥3%（同 v1） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
+| `ignition` | `PB2_DECAY` | 0.75 | 量「一路缩」：回调段末 1/3 均量 ≤ 初 1/3 均量 × 0.75（完美 B1 10 例 0.40~0.71；逐日单调太严，10 例无一满足） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
+| `ignition` | `PB2_YIN_VOL` | 0.9 | 当根是阴线时：量 < 前 5 日均量 × 0.9（owner #40 2.52、#41 0.96 判放量；完美 B1 阴线 0.61~0.89） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
+| `ignition` | `PB2_YANG_VOL` | 1.5 | 当根是阳线时：量 < 前 5 日均量 × 1.5（完美 B1 阳线 0.47~1.17；缩量回调末端的小阳放一点量正常） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
+| `ignition` | `PB2_MAX_BODY` | 4.0 | 当根实体 < 前收 × 4%（owner #42 5.2% 判 K 线大；完美 B1 0.3~3.7%） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
 | `macd_technics` | `MACD2_MIN_GROUP` | 2 | - | candidate | 已标 · live（v0.567） |
 | `macd_technics` | `MACD2_MARGIN` | 0.0 | 柱子「更短」的门槛：v0.566 起 0（owner 18 张标注上 10% 会漏掉同组内略短的背离） | candidate | 已标 · live（v0.567） |
 | `macd_technics` | `MACD2_WAVE_FRACTAL` | 2 | 同一组柱子里按柱长再切「波」：柱长局部峰（左右各 2 根）各算一个波（owner：同组有多个波峰就在波之间比） | candidate | 已标 · live（v0.567） |
@@ -576,8 +575,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `perfect_b1_fit` | `FIT_J_MID` | 7.0 | J<7 → 1.5 分；J<13 → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01） |
 | `perfect_b1_fit` | `FIT_NEAR_LINE_PCT` | 3.0 | 收盘距 QSX 或 DKS ≤3% → 2 分（回踩贴线） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
 | `perfect_b1_fit` | `FIT_NEAR_LINE_MAX_PCT` | 6.0 | ≤6% → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01） |
-| `perfect_b1_fit` | `FIT_SHRINK_DEEP` | 0.5 | 回调段/上涨段均量 ≤0.5 → 2 分 | candidate；R2 | 退出人工校准（owner 2026-12-01），随回调缩量 v2 换 |
-| `perfect_b1_fit` | `FIT_SHRINK_MID` | 0.8 | ≤0.8 → 1 分 | candidate；R2 | 退出人工校准（owner 2026-12-01），随回调缩量 v2 换 |
+| `perfect_b1_fit` | `FIT_SHRINK_DEEP` | 0.5 | 回调段末 1/3 / 初 1/3 均量 ≤0.5 → 2 分（v0.659 读回调缩量 v2 的 vol_decay） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
+| `perfect_b1_fit` | `FIT_SHRINK_MID` | 0.75 | ≤0.75 → 1 分（v0.659 由 0.8 改，= 回调缩量 v2「一路缩」门槛） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
 | `perfect_b1_fit` | `FIT_DKS_SLOPE_DAYS` | 5 | DKS 上行判断窗口（DKS[t] > DKS[t-N]） | candidate；R2 | 退出人工校准（owner 2026-12-01） |
 | `platform_pullback` | `PLATFORM_LOOKBACK` | 60 | 平台回看窗 | needs_work；R2 | 未校准 |
 | `platform_pullback` | `BREAKOUT_WITHIN` | 40 | 突破须发生在近 40 日内 | needs_work；R2 | 未校准 |

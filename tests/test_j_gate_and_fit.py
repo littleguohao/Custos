@@ -73,7 +73,7 @@ def test_fit_grading_uptrend_perfect_pattern():
     closes = [10 + i * 0.05 for i in range(200)]
     df = make_df(closes)
     zx = {"available": True, "qsx": closes[-1] * 1.0, "dks": closes[-1] * 0.99}
-    pull = {"available": True, "detail": {"pullback_vol_ratio": 0.4}}
+    pull = {"available": True, "detail": {"vol_decay": 0.4}}
     fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
         df, daily_j=-2.0, zx=zx, pullback=pull
     )
@@ -90,7 +90,7 @@ def test_fit_grading_poor_pattern():
     closes = [30.0 - i * 0.1 for i in range(200)]  # 长跌：DIF<0、DKS 下行
     df = make_df(closes)
     zx = {"available": True, "qsx": 20.0, "dks": 21.0}  # 收盘远在均线下方
-    pull = {"available": True, "detail": {"pullback_vol_ratio": 0.95}}
+    pull = {"available": True, "detail": {"vol_decay": 0.95}}
     fit = _f_perfect_b1_fit.compute_perfect_b1_fit(
         df, daily_j=12.5, zx=zx, pullback=pull
     )

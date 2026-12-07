@@ -413,7 +413,7 @@ class TestInlineFactorsExtracted:
             # v0.86（因子化批 C）
             ("ignition", "ZX_"),
             ("ignition", "IGNITION_"),
-            ("ignition", "PULLBACK_"),
+            ("ignition", "PB2_"),  # v0.659 回调缩量 v2 上 live，PULLBACK_* 删除
             ("entry_patterns", "RS_"),
         ]
         for fid, pfx in pairs:

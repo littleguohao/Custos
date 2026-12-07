@@ -90,10 +90,11 @@ def test_pullback_shrink_hit(fixed_rally):
         + [10 + i * 0.33 for i in range(15)]
         + [14.2, 14.0, 13.9, 13.85, 13.8]
     )
-    vols = [1000.0] * 10 + [2000.0] * 15 + [600.0, 550.0, 500.0, 480.0, 470.0]
+    # v0.659 回调缩量 v2：回调段量一路缩（末 / 初 1/3 均量 ≤0.75），当根不放量
+    vols = [1000.0] * 10 + [2000.0] * 15 + [900.0, 700.0, 550.0, 450.0, 400.0]
     r = ec.check_pullback_shrink(make_df(closes, vols=vols), dks_last=None)
     assert r["hit"] is True
-    assert r["detail"]["drop_from_high_pct"] >= 3.0
+    assert r["detail"]["drop_from_high_pct"] >= 3.0 and r["detail"]["vol_decay"] <= 0.75
 
 
 def test_pullback_shrink_miss_when_volume_not_shrinking():
