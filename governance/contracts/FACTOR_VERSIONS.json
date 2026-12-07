@@ -2,13 +2,18 @@
   "schema": "factor_versions/v1",
   "factors": {
     "b1_thresholds": {
-      "version": 1,
-      "source_digest": "1769e3a06f5aebd026e2",
+      "version": 2,
+      "source_digest": "b81435693a40b115358d",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 2,
+          "date": "2026-12-07",
+          "change": "v0.666 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner 2026-12-07）"
         }
       ]
     },
@@ -388,13 +393,18 @@
       ]
     },
     "entry_patterns": {
-      "version": 1,
-      "source_digest": "209fe4278a89075eda4c",
+      "version": 2,
+      "source_digest": "3a466790af45db6a5cb4",
       "history": [
         {
           "version": 1,
           "date": "2026-11-03",
           "change": "初始版本（定义校准前基线，TODO #121）"
+        },
+        {
+          "version": 2,
+          "date": "2026-12-07",
+          "change": "v0.666 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner 2026-12-07）"
         }
       ]
     },
@@ -1122,8 +1132,8 @@
       ]
     },
     "technical_monitor": {
-      "version": 6,
-      "source_digest": "a118e41e98ef352105ec",
+      "version": 7,
+      "source_digest": "52d8494d7aecb0635dab",
       "history": [
         {
           "version": 1,
@@ -1194,6 +1204,11 @@
           "version": 6,
           "date": "2026-11-30",
           "refactor": "v0.626 删无引用代码（输出逐位不变）"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-07",
+          "change": "v0.666 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner 2026-12-07）"
         }
       ]
     }

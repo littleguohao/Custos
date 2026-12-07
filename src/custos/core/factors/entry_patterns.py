@@ -41,6 +41,7 @@ from custos.core.b1_thresholds import (  # noqa: E402
 )
 from custos.core.b1_thresholds import (
     REVERSAL_AMPLITUDE_PCT,  # noqa: E402
+    REVERSAL_VOL_RATIO_MAX,
     change_in_range,
 )
 
@@ -79,9 +80,12 @@ def reversal_flags(
         and vol_pctile is not None
         and vol_pctile <= VOL_PCTILE_MAX
     )
+    # v0.666（owner 2026-12-07）：反转 K 的缩量门 = 通达信量比 ≤ REVERSAL_VOL_RATIO_MAX（0.8），不看 20 日量分位；
+    # 🔄 原用 vol_contraction（量比 ≤0.5 且 20 日量分位 ≤10，盲标 8/9 张 owner 判是的被挡）。极致缩量 +15 不变
     reversal_k = bool(
         j_low
-        and vol_contraction
+        and vol_ratio is not None
+        and vol_ratio <= REVERSAL_VOL_RATIO_MAX
         and change_in_range(change_pct)
         and amplitude_pct is not None
         and amplitude_pct <= REVERSAL_AMPLITUDE_PCT

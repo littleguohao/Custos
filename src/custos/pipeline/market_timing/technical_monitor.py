@@ -63,6 +63,7 @@ from custos.core.b1_thresholds import (
     REVERSAL_CHANGE_MIN_PCT,
     VOL_PCTILE_MAX,
     VOL_RATIO_MAX,
+    REVERSAL_VOL_RATIO_MAX,
     change_in_range,
 )
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
@@ -260,8 +261,10 @@ def _pv_shrink_reversal_flags(snap: dict[str, Any]) -> dict[str, Any]:
     )
     # ⚠️ 阈值来自 `b1_thresholds`（L0 单一来源）—— 原先硬编码 `-2 <= change_pct <= 2`
     #    与 `amplitude_pct <= 7`，于是 `B1_REVK_*` 只对选股链生效、持仓链无视配置。
+    # v0.666：与选股链同口径——反转 K 的缩量门 = 通达信量比 ≤ REVERSAL_VOL_RATIO_MAX，不看 20 日量分位（🔄 原 extreme_shrink）
     reversal_k_candidate = bool(
-        extreme_shrink
+        volume_ratio_5 is not None
+        and volume_ratio_5 <= REVERSAL_VOL_RATIO_MAX
         and change_in_range(change_pct)
         and amplitude_pct is not None
         and amplitude_pct <= REVERSAL_AMPLITUDE_PCT
@@ -332,8 +335,9 @@ def _pv_thresholds_block() -> dict[str, Any]:
         "heavy_volume_ratio_5_min": 1.5,
         # ⚠️ 上报**实际生效值**而非字面量 —— 原先写死 [-2.0, 2.0]，
         #    环境变量一改它就在谎报自己的阈值。
-        "reversal_volume_ratio_5_max": VOL_RATIO_MAX,
-        "reversal_volume_rank20_pct_max": VOL_PCTILE_MAX,
+        "reversal_volume_ratio_5_max": REVERSAL_VOL_RATIO_MAX,  # v0.666 通达信量比；不再看 20 日量分位
+        "extreme_shrink_volume_ratio_5_max": VOL_RATIO_MAX,
+        "extreme_shrink_volume_rank20_pct_max": VOL_PCTILE_MAX,
         "reversal_close_change_pct": [
             REVERSAL_CHANGE_MIN_PCT,
             REVERSAL_CHANGE_MAX_PCT,

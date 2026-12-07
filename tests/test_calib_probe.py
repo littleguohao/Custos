@@ -254,7 +254,8 @@ def test_review_rows_and_diff(tmp_path):
     )
     a = _args("review", since=since, until=until, pool="all")
     rep = cp.run_study(a, bars=bars, index_df=_df(9))
-    assert rep["n_bars"] == 41 and rep["factor_version"] == 1
+    ver = rep["factor_version"]  # v0.666 起 b1_thresholds v2，不写死
+    assert rep["n_bars"] == 41 and isinstance(ver, int) and ver >= 1
     rows = rep["samples"]["patterns.reversal_k_candidate"]
     assert {r["class"] for r in rows} <= {"hit", "near_miss"}
     assert sum(r["class"] == "hit" for r in rows) == sum(
@@ -269,7 +270,7 @@ def test_review_rows_and_diff(tmp_path):
     )
     old = __import__("json").loads((d / "summary.json").read_text(encoding="utf-8"))
     new = __import__("copy").deepcopy(old)
-    new["factor_version"] = 2
+    new["factor_version"] = ver + 1
     flip = next(v for v in new["values"] if not v["patterns.reversal_k_candidate"])
     flip["patterns.reversal_k_candidate"] = True
     diff = cp.diff_reports(old, new)
@@ -277,7 +278,7 @@ def test_review_rows_and_diff(tmp_path):
         (flip["key"][0].split("|")[0], flip["date"])
     ]
     md = cp._diff_md(diff, "b1_thresholds")
-    assert "v1 → v2" in md and "新增 1" in md
+    assert f"v{ver} → v{ver + 1}" in md and "新增 1" in md
 
 
 # ── P0H 持仓大形态（v0.485） ──────────────────────────────────────────

@@ -27,7 +27,9 @@ owner 2026-08-06 要求反转 K「对称 ±2% **且可配置**」。实测（202
 
     factors/reversal_quality.py     REVK_* 钉死。理由是它的阈值钉死才能复现既有
                                     回测数字（R2 P1 重跑清单依赖那些数字）。
-    research/backtest_factors.py    REVK_* / J_LOW_THRESHOLD 钉死 = 本模块默认值，
+    research/backtest_factors.py    REVK_* / J_LOW_THRESHOLD 钉死 = 本模块默认值（🔄 v0.666 起研究侧
+                                    reversal_k_gate 仍是旧反转 K「极致缩量」口径，与 live 不再相同，
+                                    复现既有 R 数字；改它须按清单重跑信号集研究），
                                     同理由（2026-08-09 登记）。判定逻辑（round-2
                                     涨跌幅、prev_close 振幅分母、`<` 量分位）
                                     已与 live 对齐，只有「不读 env」是刻意的。
@@ -49,8 +51,9 @@ owner 2026-08-06 要求反转 K「对称 ±2% **且可配置**」。实测（202
     B1_REVK_CHG_MIN=-2 B1_REVK_CHG_MAX=1.8 → 回到不对称（2026-08-04 的旧口径）
     B1_REVK_AMP_PCT=6                      → 振幅上限 6%
     B1_J_LOW=10                            → J 低位阈值 10
-    B1_REVK_VOL_RATIO=0.4                  → 极致缩量：量比 vs MA5 <= 0.4
-    B1_REVK_VOL_PCTILE=5                   → 极致缩量：20 日量分位 <= 5（单位：%）
+    B1_REVK_VOL_RATIO=0.4                  → 极致缩量（技术分 +15）：量比 vs MA5 <= 0.4
+    B1_REVK_VOL_PCTILE=5                   → 极致缩量（技术分 +15）：20 日量分位 <= 5（单位：%）
+    B1_REVK_K_VOL_RATIO=0.7                → 反转 K 的缩量门：通达信量比 <= 0.7（v0.666 起，默认 0.8）
 
 ⚠️ 全部在**模块导入时**求值。运行中改 `os.environ` 对已导入的模块无效，
 必须 `importlib.reload`。这不是疏漏 —— 阈值在一次运行内保持恒定，
@@ -81,9 +84,15 @@ def _f(name: str, default: float) -> float:
 # --- J 低位 ---
 J_LOW_THRESHOLD = _f("B1_J_LOW", 13.0)
 
-# --- 极致缩量 ---
+# --- 极致缩量（技术分 volume_contraction +15；🔄 v0.666 起不再是反转 K 的条件）---
 VOL_RATIO_MAX = _f("B1_REVK_VOL_RATIO", 0.5)  # 量比 vs MA5 <= 0.5
 VOL_PCTILE_MAX = _f("B1_REVK_VOL_PCTILE", 10.0)  # 20 日量分位 <= 10（单位：%）
+
+# --- 反转 K 的缩量门（v0.666，owner 2026-12-07「这里的量比指的是通达信中的量比值」「可以」）---
+# 通达信量比 = 现成交总手 ÷（过去 5 日平均每分钟成交量 × 已开市分钟）；收盘后 = 当日量 ÷ 前 5 日均量（同 indicators.vol_ratio）。
+# 两轮图集 J<13 有对错 37 张：owner 判「是」的量比最高 0.75、不确定 0.84；🔄 原「极致缩量（量比 ≤0.5 且 20 日量分位 ≤10）」
+# 是 2026-08 自定的首版观察参数，B1 原文只写「极致缩量」（另一处「相比前高放量成交量」），不看 20 日量分位。
+REVERSAL_VOL_RATIO_MAX = _f("B1_REVK_K_VOL_RATIO", 0.8)
 
 # --- 收盘涨跌幅区间（默认对称，owner 2026-08-06 拍板）---
 REVERSAL_CHANGE_PCT = _f("B1_REVK_CHG_PCT", 2.0)

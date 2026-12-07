@@ -17,6 +17,7 @@ from custos.core.b1_thresholds import (
     REVERSAL_AMPLITUDE_PCT,  # noqa: E402
     REVERSAL_CHANGE_MAX_PCT,
     REVERSAL_CHANGE_MIN_PCT,
+    REVERSAL_VOL_RATIO_MAX,
 )
 from custos.core.code_utils import fnum  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
@@ -153,7 +154,7 @@ def _kdj_signals(
             "reversal_k_candidate",
             "P3",
             "反转K候选观察",
-            f"J<{J_LOW_THRESHOLD:g}、极致缩量、收盘{_chg}%且振幅<={REVERSAL_AMPLITUDE_PCT:g}%；"
+            f"J<{J_LOW_THRESHOLD:g}、量比<={REVERSAL_VOL_RATIO_MAX:g}、收盘{_chg}%且振幅<={REVERSAL_AMPLITUDE_PCT:g}%；"
             "仍需后续修复确认",
         )
 

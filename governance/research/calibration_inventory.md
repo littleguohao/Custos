@@ -188,6 +188,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   **盲标复测（owner 2026-12-07「继续」）**：`b1_thresholds__mining_v3blind`（18 张：答案为成立 6 / 不成立 6 / 参数边界 6，种子 20261215，与已标无重复）。v0.663 起普通图集也能真盲标：顺序打乱、标题与问句不显示检测器结果、不画标记，labels.csv 的类别 / 检测值留空，按钮改「是 / 不是 / 不确定」，答案另存 `_blind_key.csv`。
   **读回 `b1_thresholds__mining_v3blind`（owner 2026-12-07 labels32.csv）**：18 张判「是」17、不确定 1，没有一张判「不是」。检测器判不成立的 9 张里 8 张 owner 判是，全部卡在缩量门：量比 0.55~0.75 > 0.5、或 20 日量分位 15~40 > 10（#18 量比 0.84 且跌 3.3%，不确定）。与 11-17 一轮合看（J<13 有对错 37 张）：现行 19/37；「量比 ≤0.8、不看 20 日量分位，涨跌 ±2%、振幅 ≤7% 不变」35/37（剩 11-17 #63 涨 2.05%、#56 量比 0.55 owner 判不是）。但 J<13 抽样（5.7 万根）命中会从 5.2% 升到 34.2%（≤0.75 为 29.6%，不看量 58.7%）；本轮 owner 没有判「不是」的样本，缩量门的上限定不出来。反转 K 的「极致缩量」与技术分「极致缩量 +15」共用常量，若放宽须另立反转 K 专用常量。待 owner 定：反转 K 要不要缩量、缩到多少。
   **原文口径（owner 2026-12-07 问「B1 原始文档中是多少」）**：`other/B1.pdf`、`B1_w.pdf` 只写「J 到低位（小于 13）、极致缩量、极致 K 线 2%（−2%~1.8%）、振幅 7%」，B1_w.pdf 另一处写「相比前高放量成交量，极致缩量 K 线」——**没有给缩量的数值**，比的是前高的放量，不是前 5 日均量。现行「量比 ≤0.5 且 20 日量分位 ≤10%」是 01_swing_rules 2026-08 写的「首版观察参数」。按原文口径算（当根量 ÷ 上涨段高点前后 2 根最大量）：两轮 J<13 判「是」的 36 张都 ≤0.37，判「不是」的 #56 是 0.20、不确定 #18 是 0.12——这个比值也分不开 owner 的判断。J<13 抽样命中：≤0.4 约 38%、≤0.3 约 28%。
+  🔄 **上 live（v0.666，owner 2026-12-07「这里的量比指的是通达信中的量比值」「可以」）**：反转 K 缩量门 = 通达信量比 ≤0.8（`b1_thresholds.REVERSAL_VOL_RATIO_MAX`，收盘后与 `indicators.vol_ratio` 同值），不看 20 日量分位；选股链 `entry_patterns.reversal_flags` 与持仓链 `technical_monitor` 同口径，持仓 P3「反转K候选观察」文案同步。技术分「极致缩量 +15」仍是量比 ≤0.5 且 20 日量分位 ≤10。live 函数复核：J<13 有对错 37 张一致 35（旧 19；仍错 11-17 #56、#63）。J<13 抽样命中 5.2% → 34.2%（估），+4 覆盖面变大。研究侧 `backtest_factors.reversal_k_gate` / `reversal_quality` 仍钉旧口径（复现既有 R 数字），与 live 不再相同。b1_thresholds v2、entry_patterns v2、technical_monitor v7。
 
 ### 买点练习 BP1（100 题，owner 上周末完成，2026-11-17 复盘；描述性）
 
@@ -445,6 +446,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `b1_thresholds` | `J_LOW_THRESHOLD` | 13.0 | - | - | 未校准 |
 | `b1_thresholds` | `VOL_RATIO_MAX` | 0.5 | 量比 vs MA5 <= 0.5 | - | 未校准 |
 | `b1_thresholds` | `VOL_PCTILE_MAX` | 10.0 | 20 日量分位 <= 10（单位：%） | - | 未校准 |
+| `b1_thresholds` | `REVERSAL_VOL_RATIO_MAX` | 0.8 | 反转 K 缩量门：通达信量比上限（v0.666；env B1_REVK_K_VOL_RATIO） | - | 已标 · live（v0.666；J<13 两轮 35/37） |
 | `b1_thresholds` | `REVERSAL_CHANGE_PCT` | 2.0 | - | - | 未校准 |
 | `b1_thresholds` | `REVERSAL_AMPLITUDE_PCT` | 7.0 | - | - | 未校准 |
 | `b1_structure` | `NOW_MILD_VOL_BURST` | 2.0 | 待回测参数：上涨段单日量/段均量上限（温和放量） | candidate | 未校准 |
