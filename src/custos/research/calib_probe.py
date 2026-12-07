@@ -196,6 +196,19 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
+    "dist_more_v2": {  # 出货 ⑤ / ⑥ v2 候选（owner 2026-12-07「主要看交易量」「上下影都长、跟近 60 根最大量比」）；未接 live
+        "defmod": "custos.core.factors.distribution",
+        "eval": "dist_more_v2",
+        "chart_panes": ["vol"],
+        "fields": ["dist_more_v2.green_heavy", "dist_more_v2.windmill"],
+        "params": [
+            "DIST_TOP_WINDOW",
+            "DIST5_VS_PREV_BULL",
+            "DIST_WINDMILL_SHADOW_BODY",
+            "DIST6_VOL_MAX60",
+        ],
+        "sample_classes": ["hit", "boundary"],
+    },
     "stairstep_v2": {  # 出货 ③ v2（owner 2026-12-03「120 根都看，找到顶部附近有特征的」）；v0.652 上 live。🔄 旧 ③ 模块 stairstep 随旧实现删除（两份图集未标）
         "defmod": "custos.core.factors.distribution",
         "eval": "stairstep_v2",
@@ -497,6 +510,18 @@ def evaluate(
             )
             for f in fields
         }
+    if spec is not None and spec["eval"] == "dist_more_v2":
+        from custos.core.factors import distribution as dsm  # noqa: PLC0415
+
+        d0 = df.reset_index(drop=True)
+        with patched(defmod, overrides):
+            an = {
+                "dist_more_v2": {
+                    "green_heavy": dsm.check_green_heavy_v2(d0).get("hit"),
+                    "windmill": dsm.check_windmill_v2(d0).get("hit"),
+                }
+            }
+        return {f: field_value(an, f) for f in fields}
     if spec is not None and spec["eval"] == "stairstep_v2":
         from custos.core.factors import distribution as dsm  # noqa: PLC0415
 
@@ -1341,6 +1366,8 @@ FIELD_DEF: dict[str, str] = {
     "base_volume.l1": "底部放量 ⭐（单根放量阳线）：近 20 根内，从阶段低点（前 20 根最低收盘）起 5 根内出现一根放量上涨 K（量 ≥ 前 5 日均量 1.5 倍、涨 ≥3%，阳线或假阴真阳），且没有更强的放量。评价的是量能状态，当根形态不管。图上标阶段低点与放量 K",
     "wave_sprint.hit": "冲刺波（v0.649 起 1800 只提醒）：上涨段（MACD 平台 N 结构定位）里有 ≥2 连板（按代码前缀限幅）、段内最大 10 日涨幅 ≥25%、高点前后 2 根内最大量 ≥ 段前 20 日均量 2 倍、高点 ≥ 60 日线 1.3 倍。图上标上涨段与读数。请判：前面这段是不是冲刺波",
     "dist_more.double_top": "出货 ④ 双头双巨阴：近 60 根里最近的平台顶与它之前最高的平台顶相差 ≤3%，两个顶所在红柱段到其后 2 根内都出现放量阴（量 ≥ 前 5 日均量 1.5 倍）。图上标两个顶",
+    "dist_more_v2.green_heavy": "出货 ⑤ 顶部绿肥红瘦 v2（候选，只看量）：最近 10 根在近 60 根高点 98% 以内（顶部），区间里阴线均量 > 阳线均量，并且阴线均量 ≥ 这 10 根之前 10 根里阳线的均量。阴线长短不看。图上标顶部 10 根与两个量比。请判：顶部这段是不是阴线放量、阳线缩量",
+    "dist_more_v2.windmill": "出货 ⑥ 顶部大风车 v2（候选）：最近 5 根里有一根在高位（最高价 ≥ 近 60 根最高 93%），上影线和下影线都不短于实体，量 ≥ 前 60 根最大量 0.8 倍，次日没有收回实体上沿。图上标那根与读数。请判：是不是顶部放天量、上下影都长的大风车",
     "dist_more.green_heavy": "出货 ⑤ 顶部绿肥红瘦：最近 10 根在近 60 根高点 98% 以内（顶部），且阴线实体均值 > 阳线实体均值、阴线均量 > 阳线均量。图上标顶部 10 根与读数",
     "dist_more.windmill": "出货 ⑥ 顶部大风车：高位（≥ 近 60 根最高 93%）出现长上影（上影 ≥ 实体）或宽幅震荡（振幅 ≥7%）的天量 K（量 ≥ 前 20 日中位数 1.5 倍），次日没有反包（收盘没收复实体上沿）。图上标那根 K",
     "stairstep_v2.hit": "出货 ③ 阶梯放量（v0.652 起 live）：先在图上 120 根里找最高收盘当顶部；从顶部到其后 5 根内开始，连续 ≥3 根放量阴线（比前一根量大，或 ≥ 前 5 日均量）；连阴段内或其后 2 根内收盘跌破 QSX（蓝线，量 ≥ 前 5 日均量 1.2 倍）或 DKS（橙线，平量也算）。图上标顶部、逐根标放量阴和跌破那根。请判：顶部附近是不是阶梯放量下跌",
@@ -2362,7 +2389,7 @@ document.querySelectorAll('div.s').forEach(el => kcObs.observe(el));
 
 #: 图集上画 MACD 平台线（L1 / L2 / H1 / H2）的模块（v0.507）
 _MARK_MODULES = frozenset({"trend_box"})
-_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "trend_shape"})
+_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "dist_more_v2", "trend_shape"})
 
 
 def _extra_marks(
@@ -2372,6 +2399,8 @@ def _extra_marks(
         return swing_marks(df)
     if module == "wave_sprint":
         return wave_sprint_marks(df, code)
+    if module == "dist_more_v2":
+        return dist_more_v2_marks(df, field)
     return dist_more_marks(df, field, code)
 
 
@@ -2570,6 +2599,35 @@ def dist_more_marks(df: Any, field: str, code: str = "") -> list[dict[str, Any]]
         return []
     t = n - 1 - int(det["bars_ago"])
     return [_mk(ds, h[t], t, t, f"大风车（{det.get('status')}）")]
+
+
+def dist_more_v2_marks(df: Any, field: str) -> list[dict[str, Any]]:
+    """出货 ⑤ / ⑥ v2 候选标记：⑤ 顶部 10 根一条线（写两个量比），⑥ 大风车那根（写上下影 / 实体与量 / 60 根最大量）。"""
+    from custos.core.factors import distribution as dsm  # noqa: PLC0415
+
+    d0 = df.reset_index(drop=True)
+    ds = [str(x)[:10] for x in d0["date"]]
+    n = len(d0)
+    h = d0["high"].astype(float).to_numpy()
+    if field.endswith("green_heavy"):
+        r = dsm.check_green_heavy_v2(d0)
+        a = n - int(dsm.DIST_TOP_WINDOW)
+        if not r.get("near_top"):
+            return [_mk(ds, h[a:].max(), a, n - 1, "顶部10根（不在顶部）")]
+        lab = (
+            f"顶部10根·阴量/阳量{r.get('bear_vs_bull')}"
+            f"·阴量/前10根阳量{r.get('bear_vs_prev_bull')}"
+        )
+        return [_mk(ds, h[a:].max(), a, n - 1, lab)]
+    r = dsm.check_windmill_v2(d0)
+    if r.get("bars_ago") is None:
+        return []
+    t = n - 1 - int(r["bars_ago"])
+    lab = (
+        f"大风车（{r.get('status')}）·上影/实体{r.get('upper_vs_body')}"
+        f"·下影/实体{r.get('lower_vs_body')}·量/60根最大{r.get('vol_vs_max60')}"
+    )
+    return [{**_mk(ds, h[t], t, t, lab), "point": True}]
 
 
 def stairstep_v2_marks(df: Any) -> list[dict[str, Any]]:

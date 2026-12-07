@@ -80,6 +80,11 @@ DIST_WINDMILL_TOP_FRAC = (
 # 主力对倒出货的量能证据）。北方铜业 08-10 实测 1.565×MA20。
 DIST_WINDMILL_VOL_RATIO = 1.5  # 待回测：天量=信号 K 量 ≥ 前20日量**中位数**×此值（v0.62 起中位数，见 :351 附近注释——偶发天量不把基准顶飞）
 
+# ⑤ / ⑥ v2 候选（owner 2026-12-07，`dist_more__mining_v2` labels26.csv）；未接 live
+DIST5_PREV_WIN = 10  # ⑤ v2：「跟前面的阳量比」——顶部 10 根之前的 10 根里的阳线
+DIST5_VS_PREV_BULL = 1.0  # ⑤ v2：顶部 10 根阴线均量 ≥ 之前 10 根阳线均量 × 1.0（#9「前面的阳量远大于阴」0.54；判对的 1.08 / 5.42）
+DIST6_VOL_MAX60 = 0.8  # ⑥ v2：大风车 K 量 ≥ 前 60 根最大量 × 0.8（owner「天量跟近 60 根最大量比」；#20「量不够」0.70）
+
 
 # ============================================================================
 # 逐腿检测器（2026-08-18 从 detect_distribution 内联体抽纯函数，零行为变化；
@@ -559,6 +564,85 @@ def detect_top_windmill(df, code: str = "") -> dict[str, Any]:
             "status": None,
             "error": f"{type(exc).__name__}:{str(exc)[:80]}",
         }
+
+
+def check_green_heavy_v2(df) -> dict[str, Any]:
+    """出货 ⑤ 顶部绿肥红瘦 **v2 候选**（未接 live；owner 2026-12-07「主要看交易量，阴线长度不重要」）。
+
+    最近 DIST_TOP_WINDOW 根在顶部（区间最高价 ≥ 近 60 根最高 × 0.98，同现行），且
+    ① 区间内阴线均量 > 阳线均量；② 区间内阴线均量 ≥ 之前 DIST5_PREV_WIN 根里阳线均量 × DIST5_VS_PREV_BULL
+    （#9「前面的阳量远大于阴，这个形态的问题是放量滞涨」）。阴阳走顶部口径 ``candle_side``。
+    🔄 对照现行 ⑤：要求阴线实体均值 > 阳线实体均值（owner：阴线长度不重要），不跟前面的阳量比。"""
+    close, high, _low, vol = _ohlcv_arrays(df)
+    open_ = df["open"].astype(float).to_numpy()
+    n = len(df)
+    w = int(DIST_TOP_WINDOW)
+    off: dict[str, Any] = {"hit": False, "available": n >= 60}
+    if n < 60:
+        return off
+    near_top = bool(high[-w:].max() >= high[-60:].max() * 0.98)
+
+    def side(t: int) -> int:
+        return candle_side(open_[t], close[t], close[t - 1], "top")
+
+    bear = [vol[t] for t in range(n - w, n) if side(t) < 0]
+    bull = [vol[t] for t in range(n - w, n) if side(t) > 0]
+    prev = [vol[t] for t in range(n - w - int(DIST5_PREV_WIN), n - w) if side(t) > 0]
+    if not (near_top and bear and bull and prev):
+        return {**off, "near_top": near_top}
+    bear_m = sum(bear) / len(bear)
+    vs_bull = bear_m / (sum(bull) / len(bull))
+    vs_prev = bear_m / (sum(prev) / len(prev))
+    return {
+        "hit": bool(vs_bull > 1 and vs_prev >= DIST5_VS_PREV_BULL),
+        "available": True,
+        "near_top": True,
+        "bear_vs_bull": round(vs_bull, 3),
+        "bear_vs_prev_bull": round(vs_prev, 3),
+    }
+
+
+def check_windmill_v2(df) -> dict[str, Any]:
+    """出货 ⑥ 顶部大风车 **v2 候选**（未接 live；owner 2026-12-07：上下影都长、天量跟近 60 根最大量比）。
+
+    最近 DIST_RECENT 根里（取最近一根）：高位（最高价 ≥ 近 60 根最高 × DIST_WINDMILL_TOP_FRAC）、
+    上影与下影都 ≥ 实体 × DIST_WINDMILL_SHADOW_BODY 且都 > 0、量 ≥ 前 60 根最大量 × DIST6_VOL_MAX60；
+    T+1 同现行：次日收盘反包实体上沿 ⇒ revoked，否则 confirmed，信号 K 是当根 ⇒ pending；只有 confirmed 算命中。
+    🔄 对照现行 ⑥：长上影 **或** 振幅 ≥7% 即算（#18 −7.9% 无影线大阴也中），量比前 20 根中位量 1.5 倍（#20「量不够」7.8 倍）。"""
+    close, high, low, vol = _ohlcv_arrays(df)
+    open_ = df["open"].astype(float).to_numpy()
+    n = len(df)
+    if n < 61:
+        return {"hit": False, "available": False, "status": None}
+    top60 = float(high[-60:].max())
+    for t in range(n - 1, max(60, n - int(DIST_RECENT)) - 1, -1):
+        body = candle_body(open_[t], close[t])
+        up = upper_shadow(open_[t], high[t], close[t])
+        lo = min(open_[t], close[t]) - low[t]
+        k = DIST_WINDMILL_SHADOW_BODY
+        vmax = float(vol[t - 60 : t].max())
+        if not (up > 0 and lo > 0 and up >= body * k and lo >= body * k):
+            continue
+        if high[t] < top60 * DIST_WINDMILL_TOP_FRAC or not vmax:
+            continue
+        if vol[t] < vmax * DIST6_VOL_MAX60:
+            continue
+        if t + 1 >= n:
+            status = "pending"
+        elif close[t + 1] >= max(open_[t], close[t]):
+            status = "revoked"
+        else:
+            status = "confirmed"
+        return {
+            "hit": status == "confirmed",
+            "available": True,
+            "status": status,
+            "bars_ago": n - 1 - t,
+            "upper_vs_body": round(up / body, 2) if body else None,
+            "lower_vs_body": round(lo / body, 2) if body else None,
+            "vol_vs_max60": round(float(vol[t]) / vmax, 3),
+        }
+    return {"hit": False, "available": True, "status": None}
 
 
 def confirm_distribution(

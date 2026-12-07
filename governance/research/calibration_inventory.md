@@ -353,6 +353,10 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   **读回 `stairstep_v2__mining_v2`（owner 2026-12-04 labels25.csv）：对 14 / 错 0 / 不确定 2** ⇒ 出货 ③ v2 定义校准通过（两份已标 32 张，有对错的 30 张全对）。不确定：#9 600371「这个能被顶部放量抓到吗」——能：顶部后第 2 根 02-25 当天即被顶部放量阴线（①）识别；③ 没中是因为其后两根是缩量跌停，不算放量阴。#14 000919「轻微放量」：连阴段均量是段前 3 根阳线的 1.48 倍。
   替换影响（估，J<13 抽样 5.7 万根）：出货 watch 56.2% → 15.2%、high 7.1% → 2.4%、无出货标记 36.6% → 82.4%。接 live（替换 `_leg_stairstep_vol_decline`）待 owner 定。
   🔄 **上 live（v0.652，owner 2026-12-04「可以换了」）**：`detect_distribution` 的 ③ 改调 `check_stairstep_top`，旧 `_leg_stairstep_vol_decline` 与 calib 模块 `stairstep` 删除（保留 `stairstep_v2` 供已标图集重跑）；扣分（出货观察 −10）与「③~⑥ 满 2 项即出货高、否决」不变。live 函数在两份已标图集上复核 30/30。distribution v7。
+- **出货 ④⑤⑥（owner 2026-12-07，`dist_more__mining_v2` labels26.csv 24 张）**：④ 双头 对 5 / 错 0 / 不确定 3 ⇒ 定义校准通过，现行不改（#7「放量不明显」：第二顶的放量阴 01-11 离顶 7 根；限顶前后 3 根会把判对的 #2 排除）。
+  ⑤ 顶部绿肥红瘦 对 3 / 错 1 / 不确定 4：阴量 / 阳量几张都只 1.08~1.11；owner「主要看交易量，阴线长度不重要」，#9「前面的阳量远大于阴，这个形态的问题是放量滞涨」（阴量 / 之前 10 根阳量 0.54）。⑥ 顶部大风车 对 3 / 错 2 / 不确定 3，判成立的 4 张无一判对：#17「单根放量，长上下影线」（下影 0.17 倍实体）、#18（−7.9% 无影大阴）、#20「量不够」（中位量 7.8 倍、60 根最大量 0.70）；owner 定「上下影都要长」「天量跟近 60 根最大量比 ≥0.8」。
+  候选（v0.656，未接 live）：⑤ v2 `check_green_heavy_v2` 去掉实体条件，阴量 > 阳量且 ≥ 之前 10 根阳线均量；⑥ v2 `check_windmill_v2` 上影、下影都 ≥ 实体，量 ≥ 前 60 根最大量 × 0.8，高位与次日不反包同现行。已标有对错：⑤ 4/4；⑥ 7/8（#24 只有上影，owner 认可按新口径不算）。J<13 抽样（400 只、5.7 万根）命中 ⑤ 8.4% → 5.5%、⑥ 5.8% → 0.5%（估）。①② 问答：#5 4-8、#13 3-25 能被抓到（顶部 / 次高点放量阴线）；#5 2-20 是顶部区间的假阴真阳（涨 4.9%）不算阴量；#6 4-9 量 = 前 3 根阳线最大量 0.99 倍（须 > 1）、7-4 只有前 60 根最大量 0.45 倍（须 ≥0.6）。
+  复验图集 `dist_more_v2__mining_v1`（16 张：⑤ / ⑥ 各成立 4 + 边界 4，种子 20261212，与已标无重复）。「放量滞涨」没有对应检测器，另记。
 
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
@@ -449,7 +453,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST_STAIR_VS_BULL` | 0.9 | ③ v2：连阴段均量 ≥ 那 3 根阳线均量 × 0.9（已标对的最低 0.98、错的 0.77 / 0.85） | active；R2 | 已标 · live（v0.652；两份图集 30/30） |
 | `distribution` | `DIST_STAIR_PEAK_WIN` | 20 | ③ v2：顶部须高于它前面 20 根收盘（图左边界上的下跌途中不算顶部） | active；R2 | 已标 · live（v0.652；两份图集 30/30） |
 | `distribution` | `DIST_TOP_WINDOW` | 10 | 待回测：顶部区间（绿肥红瘦/双头）窗口 | active；R2 | 未校准 |
-| `distribution` | `DIST_DOUBLE_TOP_TOL` | 3.0 | 待回测：双头两顶相近容差% | active；R2 | 未校准 |
+| `distribution` | `DIST_DOUBLE_TOP_TOL` | 3.0 | ④ 双头两顶相近容差% | active；R2 | 已标 · live（`dist_more__mining_v2` ④ 5/5） |
 | `distribution` | `DIST_MIN_VOL_MA20_FRAC` | 0.05 | 待回测：vol_ma20 低于全序列均量×此比例时视为近零（派发检测器 available=False） | active；R2 | 未校准 |
 | `distribution` | `DIST_WINDMILL_SHADOW_BODY` | 1.0 | 待回测：大风车长上影=上影 ≥ 实体×此值 | active；R2 | 未校准 |
 | `distribution` | `DIST_WINDMILL_RANGE_PCT` | 7.0 | 待回测：宽幅震荡 K=振幅（高−低）/前收 ≥ 此值% | active；R2 | 未校准 |
@@ -460,7 +464,10 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST2_VOL_MA` | 1.5 | 且 ≥ 前 20 日均量 1.5 倍（过滤缩量区的小阴线） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_POS` | 0.65 | 次高点 ≥ 近 60 根最高 × 0.65（v0.577 由 0.7 改：#18 300157 高点放量在 0.69；更低的反弹高点不算） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_MAX60` | 0.6 | 且 ≥ 前 60 根最大量 × 0.6（owner 2026-11-24：温和放量不算；owner 认的放量都在 0.84~0.96，存疑的在 0.20~0.40） | active；R2 | 已标 · live 提示（v0.578） |
-| `distribution` | `DIST_DOUBLE_TOP_WIN` | 60 | 待回测：双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗） | active；R2 | 未校准 |
+| `distribution` | `DIST_DOUBLE_TOP_WIN` | 60 | ④ 双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗） | active；R2 | 已标 · live（`dist_more__mining_v2` ④ 5/5） |
+| `distribution` | `DIST5_PREV_WIN` | 10 | ⑤ v2 候选：「跟前面的阳量比」取顶部 10 根之前的 10 根阳线 | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
+| `distribution` | `DIST5_VS_PREV_BULL` | 1.0 | ⑤ v2 候选：顶部 10 根阴线均量 ≥ 之前 10 根阳线均量 × 1.0（#9 0.54，判对的 1.08 / 5.42） | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
+| `distribution` | `DIST6_VOL_MAX60` | 0.8 | ⑥ v2 候选：大风车 K 量 ≥ 前 60 根最大量 × 0.8（owner 定） | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
 | `distribution` | `DIST2_SEG_TAIL` | 2 | 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49） | active；R2 | 候选（owner 2026-11-25） |
 | `entry_patterns` | `RS_STRONG_PP` | 3.0 | 个股20日涨幅 − 上证20日涨幅 >= +3pp；纯数值比较 | candidate | 无需 A 类（owner 2026-11-14） |
 | `ignition` | `ZX_CROSS_RECENT` | 10 | 待回测：知行金叉"近N日"窗口 | candidate | 退出人工校准（v0.636 B1 点火退役，只留给研究） |
