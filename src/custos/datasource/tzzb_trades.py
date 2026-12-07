@@ -276,6 +276,18 @@ def _number(row: dict[str, Any], key: str, *, positive: bool = False) -> float:
     return finite_number(row.get(key), f"成交字段 {key}", positive=positive)
 
 
+def _price_amount_tolerance(entry: dict[str, Any], qty: float, amount: float) -> float:
+    """成交金额校验容差；三位及以上平均价须覆盖显示精度的四舍五入误差。"""
+    base = max(0.02, amount * 1e-6)
+    raw_price = str(entry.get("entryPrice") or "").strip()
+    if "." not in raw_price:
+        return base
+    precision = len(raw_price.split(".", 1)[1].rstrip("0"))
+    if precision < 3:
+        return base
+    return max(base, qty * 0.5 * 10 ** (-precision) + 0.01)
+
+
 def normalize_trades(payload: dict[str, Any], day: str) -> list[dict[str, Any]]:
     """MCP 流水 → incremental_ledger 标准字段；非买卖流水不进入成交表。"""
     entries = payload.get("list")
@@ -297,7 +309,7 @@ def normalize_trades(payload: dict[str, Any], day: str) -> list[dict[str, Any]]:
         price = _number(entry, "entryPrice", positive=True)
         amount = _number(entry, "entryMoney", positive=True)
         fee = _number(entry, "feeTotal")
-        if abs(qty * price - amount) > max(0.02, amount * 1e-6):
+        if abs(qty * price - amount) > _price_amount_tolerance(entry, qty, amount):
             raise TzzbError(
                 f"投资账本数量×价格与成交金额不符: {code} {qty} {price} {amount}"
             )

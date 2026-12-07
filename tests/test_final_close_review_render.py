@@ -675,6 +675,35 @@ class TestHabitCheck:
         assert "unavailable" in text and "未执行检查" in text
         assert "今日无复发" not in text
 
+    def test_trade_unknown_skips_deterministic_discipline_checks(self):
+        """空台账但未确认无交易：不得报扛单、买入违规或无复发。"""
+        lines = []
+        fcr.render_habit_check(
+            lines,
+            [_revalued_row("600000", close=9.0, pnl_pct=-0.10)],
+            {
+                "status": "degraded",
+                "recorded_trade_count": 0,
+                "no_trades_confirmed": False,
+                "rows": [{"code": "600000", "actual_trades": []}],
+            },
+            plans={"600000": {"stop": {"price": 9.5}}},
+            trade_data_unknown=True,
+        )
+        text = "\n".join(lines)
+        assert "unavailable" in text and "当日成交待确认" in text
+        assert "扛单不止损" not in text and "今日无复发" not in text
+
+    def test_trade_status_text_distinguishes_unknown_from_confirmed_no_trade(self):
+        assert fcr._trade_status_text([], {"no_trades_confirmed": False}).startswith(
+            "待确认"
+        )
+        assert (
+            fcr._trade_status_text([], {"no_trades_confirmed": True})
+            == "无交易动作（已确认）"
+        )
+        assert fcr._trade_status_text([{}, {}], {}) == "2笔"
+
 
 class TestSectorBoard:
     """§4 v0.136：板块题材涨跌幅榜（客观事实展示，非主线判定）。"""

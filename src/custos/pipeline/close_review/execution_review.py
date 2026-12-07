@@ -21,14 +21,18 @@ from custos.core.contracts import require  # noqa: E402
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 
 
-def _reconcile_row(code: str, pre: dict, trade_by_code: dict) -> dict:
-    """单代码对账行：盘前动作 × 实际成交。无成交不判违纪（未执行原因由用户补录）。"""
+def _reconcile_row(
+    code: str, pre: dict, trade_by_code: dict, trades_known: bool = True
+) -> dict:
+    """单代码对账行：盘前动作 × 实际成交；成交未知不得写成无交易。"""
     p = pre.get(code, {})
     actual = trade_by_code.get(code, [])
     if actual:
         status, reason = "executed", "成交台账记录当日交易"
+    elif trades_known:
+        status, reason = "no_trade", "当日无成交（已确认）"
     else:
-        status, reason = "no_trade", "当日无成交"
+        status, reason = "unknown", "当日成交待确认：台账无记录，但未取得当日无交易确认"
     return {
         "code": code,
         "name": p.get("name") or (actual[0].get("名称") if actual else ""),
@@ -37,18 +41,30 @@ def _reconcile_row(code: str, pre: dict, trade_by_code: dict) -> dict:
         "actual_trades": actual,
         "execution_status": status,
         "execution_reason": reason,
-        "discipline_status": "no_breach_detected",
+        "discipline_status": "unavailable"
+        if status == "unknown"
+        else "no_breach_detected",
     }
 
 
-def _reconcile_rows(pre: dict, trade_by_code: dict) -> list:
+def _reconcile_rows(pre: dict, trade_by_code: dict, trades_known: bool = True) -> list:
     """逐代码对账行：盘前动作 × 实际成交。"""
     codes = sorted(set(pre) | set(trade_by_code))
-    return [_reconcile_row(code, pre, trade_by_code) for code in codes]
+    return [_reconcile_row(code, pre, trade_by_code, trades_known) for code in codes]
 
 
-def _behavior_checks(trades: list, rows: list, user_reason: str) -> dict:
-    """行为纪律检查结论（只提示不拦截）。"""
+def _behavior_checks(
+    trades: list, rows: list, user_reason: str, trades_known: bool = True
+) -> dict:
+    """行为纪律检查结论（只提示不拦截）；成交未知时不冒充无违规。"""
+    if not trades_known:
+        return {
+            "chasing": "unavailable",
+            "weak_position_add": "unavailable",
+            "unplanned_trade": "unavailable",
+            "delayed_stop_or_reduction": "unavailable",
+            "user_execution_reason": user_reason,
+        }
     return {
         "chasing": "no_breach_detected"
         if not trades
@@ -89,9 +105,16 @@ def _day_trades(trades_path: Path, day: str) -> tuple[list, dict[str, list]]:
     return trades, trade_by_code
 
 
-def _no_trades_confirmation(chief: dict) -> dict:
-    """chief 决策里的「今日无交易」确认块。"""
-    return (chief.get("position_freshness") or {}).get("confirmation") or {}
+def _no_trades_confirmation(chief: dict, day: str) -> dict:
+    """仅限当日无交易确认；继承自前一日的 confirmation 不得算作当日确认。"""
+    freshness = chief.get("position_freshness") or {}
+    confirmation = freshness.get("confirmation") or {}
+    if confirmation.get("no_trades") is not True:
+        return {}
+    confirmed_at = str(confirmation.get("confirmed_at") or "")
+    if confirmed_at:
+        return confirmation if confirmed_at.startswith(day) else {}
+    return {} if freshness.get("inherited") else confirmation
 
 
 def _user_execution_reason(day: str) -> str:
@@ -111,22 +134,24 @@ def build_review(day: str) -> dict:
     chief = load(chief_path, {})
     trades, trade_by_code = _day_trades(trades_path, day)
     pre = {bare(x.get("code")): x for x in chief.get("holding_actions") or []}
-    rows = _reconcile_rows(pre, trade_by_code)
-    confirmation = _no_trades_confirmation(chief)
+    confirmation = _no_trades_confirmation(chief, day)
+    trades_known = bool(trades) or confirmation.get("no_trades") is True
+    rows = _reconcile_rows(pre, trade_by_code, trades_known)
     user_reason = _user_execution_reason(day)
     premarket_available = premarket_path.exists()
+    missing = _missing_entries(premarket_available)
+    if not trades_known:
+        missing.append("trade_confirmation")
     return {
         "date": day,
-        "status": "complete"
-        if trades or confirmation.get("no_trades") is True
-        else "degraded",
+        "status": "complete" if trades_known else "degraded",
         "recorded_trade_count": len(trades),
         "no_trades_confirmed": confirmation.get("no_trades") is True,
         "premarket_snapshot_available": premarket_available,
         "premarket_plan_source": str(chief_path),
         "rows": rows,
-        "behavior_checks": _behavior_checks(trades, rows, user_reason),
-        "missing": _missing_entries(premarket_available),
+        "behavior_checks": _behavior_checks(trades, rows, user_reason, trades_known),
+        "missing": missing,
         "sources": [str(chief_path), str(trades_path)],
     }
 

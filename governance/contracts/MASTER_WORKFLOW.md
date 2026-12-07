@@ -108,6 +108,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 交易日 17:00 定时运行（`run_1700`，见「九、调度边界」）。输入来源：
 
 - 当日成交：16:50 投资账本自动同步入库；或用户在飞书回复「有交易 / 无交易」（15:15 起的补数任务登记）
+- 台账为空不等于无交易：仅有当日无交易确认才可显示「无交易」；否则显示「待确认」，执行对账与交易纪律检查为 `unavailable`，前一日继承确认不算当日确认（v0.662）
 - 当日收盘 0AMV：飞书回复数字，或 `market_timing_collector --amv <值>` 手工录入（录入即 confirmed）
 - 必要时用户提供计划外交易原因
 

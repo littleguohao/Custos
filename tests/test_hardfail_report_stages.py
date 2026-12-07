@@ -232,7 +232,10 @@ class TestExecutionReviewStatuses:
         """⚠️ 盘前有动作但当日无成交，**不得自动判违纪**。"""
         r = self._run(
             "2026-08-07",
-            chief={"holding_actions": [{"code": "600000", "action": "减仓评估"}]},
+            chief={
+                "holding_actions": [{"code": "600000", "action": "减仓评估"}],
+                "position_freshness": {"confirmation": {"no_trades": True}},
+            },
             trades=[],
         )
         row = r["rows"][0]
@@ -261,7 +264,10 @@ class TestExecutionReviewStatuses:
         """台账是全量的，必须只取当日 —— 否则历史成交会被当成今天执行了。"""
         r = self._run(
             "2026-08-07",
-            chief={"holding_actions": [{"code": "600000", "action": "清仓"}]},
+            chief={
+                "holding_actions": [{"code": "600000", "action": "清仓"}],
+                "position_freshness": {"confirmation": {"no_trades": True}},
+            },
             trades=[
                 {"成交日期": "2026-08-06", "代码": "600000.SH", "交易类别": "卖出"}
             ],

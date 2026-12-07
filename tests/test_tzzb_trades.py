@@ -60,6 +60,20 @@ def test_normalize_rejects_amount_mismatch():
         tt.normalize_trades({"list": [_entry(entryMoney="999.0")]}, DAY)
 
 
+def test_normalize_accepts_rounded_three_decimal_average_price():
+    """2026-12-04 华特气体：508×98.268 与成交额差 0.184 元，是均价三位舍入而非错账。"""
+    entry = _entry(entryCount="508", entryPrice="98.2680", entryMoney="49919.9600")
+    rows = tt.normalize_trades({"list": [entry]}, DAY)
+    assert len(rows) == 1 and rows[0]["成交数量"] == 508.0
+    assert rows[0]["成交金额"] == 49919.96
+
+
+def test_normalize_rejects_amount_outside_average_price_rounding_tolerance():
+    entry = _entry(entryCount="508", entryPrice="98.2680", entryMoney="49900.0000")
+    with pytest.raises(tt.TzzbError, match="成交金额不符"):
+        tt.normalize_trades({"list": [entry]}, DAY)
+
+
 def test_normalize_requires_known_fee():
     with pytest.raises(tt.TzzbError, match="feeTotal"):
         tt.normalize_trades({"list": [_entry(feeTotal="")]}, DAY)

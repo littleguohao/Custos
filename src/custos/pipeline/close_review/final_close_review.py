@@ -808,7 +808,15 @@ def _habit_hits(
     return stop_hits, buy_hits, tp_hits, unknown + buy_unknown
 
 
-def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap=None):
+def render_habit_check(
+    lines,
+    revalued,
+    execution,
+    plans=None,
+    regime=None,
+    tmap=None,
+    trade_data_unknown=False,
+):
     """§1 当日交易记录 review（v0.613 改名并提升为独立节）：
     保留原今日纪律检查的三类判读，不重复计划/执行对账表。
 
@@ -829,6 +837,12 @@ def render_habit_check(lines, revalued, execution, plans=None, regime=None, tmap
         "数据缺失如实降级，不冒充无复发。",
         "",
     ]
+    if trade_data_unknown:
+        lines.append(
+            "- `unavailable`：当日成交待确认（台账无记录，但未取得当日无交易确认）"
+            " —— 本节未执行检查（不等于无交易或无复发）。"
+        )
+        return
     sold = _sold_codes(execution)
     if sold is None:
         lines.append(
@@ -1135,6 +1149,27 @@ def build_payload(
     }
 
 
+def _trade_data_unknown(
+    today: list, execution: dict, no_trades_confirmed: bool = False
+) -> bool:
+    """台账空 ≠ 无交易；只有当日确认或真实成交才能排除未知。"""
+    return (
+        not today
+        and not no_trades_confirmed
+        and execution.get("no_trades_confirmed") is not True
+    )
+
+
+def _trade_status_text(
+    today: list, execution: dict, no_trades_confirmed: bool = False
+) -> str:
+    if today:
+        return f"{len(today)}笔"
+    if _trade_data_unknown(today, execution, no_trades_confirmed):
+        return "待确认（台账无当日成交，但未取得当日无交易确认）"
+    return "无交易动作（已确认）"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True)
@@ -1149,6 +1184,8 @@ def main():
     positions = load(positions_file(DATA / "trades"), [])
     trades = load(DATA / "trades" / "trades_stock.json", [])
     today = [x for x in trades if str(x.get("成交日期", "")).startswith(day)]
+    trade_data_unknown = _trade_data_unknown(today, execution, args.no_trades_confirmed)
+    trade_status_text = _trade_status_text(today, execution, args.no_trades_confirmed)
     amv = market.get("amv_0", {})
     value, regime = _check_amv_gate(amv, args, today)
 
@@ -1243,16 +1280,22 @@ def main():
         "盘前=信息处理 + 核心结论。",
         f"> 生成时间：{cn_now().strftime('%Y-%m-%d %H:%M:%S')}",
         *report_audit.render_md(audit),
-        f"> 报告质量：**{'complete' if not enrichment.get('unavailable') and news.get('status') == 'complete' else 'degraded'}**",
+        f"> 报告质量：**{'degraded' if trade_data_unknown or enrichment.get('unavailable') or news.get('status') != 'complete' else 'complete'}**",
         f"> 0AMV当日变动：**{float(value):+.2f}%**{_amv_source_label(amv)}；有效状态：**{regime}**",
         *([_amv_alert] if _amv_alert else []),
-        f"> 今日实际交易：**{'无交易动作' if not today else str(len(today)) + '笔'}**",
+        f"> 今日实际交易：**{trade_status_text}**",
         f"> 持仓确认：**{freshness.get('status')}** — {freshness_reason}",
         "",
     ]
     # v0.613：删除计划/执行对账表，原纪律检查提升为「当日交易记录 review」。
     render_habit_check(
-        lines, revalued, execution, plans=plan_positions, regime=regime, tmap=tmap
+        lines,
+        revalued,
+        execution,
+        plans=plan_positions,
+        regime=regime,
+        tmap=tmap,
+        trade_data_unknown=trade_data_unknown,
     )
     render_news(lines, news, evidence=rss_evidence, day=day)
     render_us_market_news(lines, day, session="1700")
