@@ -65,14 +65,15 @@ def test_volume_sustain_retreat_no_longer_caps():
 
 
 def test_non_one_wave_revoked_marks_only():
-    """owner 2026-11-17：一波流只标记提醒，不否决（不封顶、状态不变受限）。"""
+    """owner 2026-11-17：不否决（不封顶、状态不变受限）；🔄 v0.665（owner 2026-12-07）起也不再出提醒，不加 +5。"""
     scored = sc.score_candidate(
         _cand(non_one_wave={"status": "revoked", "available": True}),
         SECTOR_STRONG,
         "做多",
     )
     assert scored["bucket"] != "C" and scored["b1_status"] != "受限"
-    assert "non_one_wave_revoked_cap_disabled" in scored["risk_flags"]
+    assert not any("non_one_wave" in f for f in scored["risk_flags"])
+    assert "non_one_wave_confirmed" not in scored["score_detail"]["factor_contrib"]
 
 
 def test_non_one_wave_revoked_cap_still_switchable():
@@ -354,7 +355,9 @@ def test_cap_rules_disabled_retreat_revoked_keep_a():
     assert (
         "main_force_retreat_cap_disabled" not in scored["risk_flags"]
     )  # v0.576 撤退去掉
-    assert "non_one_wave_revoked_cap_disabled" in scored["risk_flags"]
+    assert (
+        "non_one_wave_revoked_cap_disabled" not in scored["risk_flags"]
+    )  # v0.665 不再提醒
 
 
 def test_score_detail_records_effective_cap_rules():
