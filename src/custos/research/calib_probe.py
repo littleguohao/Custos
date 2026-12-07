@@ -1408,6 +1408,7 @@ VALUE_ZH: dict[str, str] = {
     "insufficient": "证据不足",
     "red_fat": "红肥绿瘦",
     "green_fat": "绿肥红瘦",
+    "big_bear": "巨量阴",  # v0.660 红肥绿瘦 v2：底部之后最大阴量 ≥ 最大阳量
     "neutral": "中性",
     "none": "无",
     "watch": "观察",
