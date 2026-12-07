@@ -298,6 +298,10 @@ COLUMN_LEGEND = [
         "公司品质档 优/中/差（当前快照，非 PIT；⚠三无=三无标记）",
     ),
     (
+        "市值",
+        "总市值（亿元）= 总股本 × 当日收盘价；仅展示，不进技术分或分层",
+    ),
+    (
         "技术分",
         "八段 patterns 累加分（score_candidates.technical_score）；**未校准启发式**，R6/R19/R42 证排序无效，只作参考；总表按状态排序，同状态内才按技术分",
     ),
@@ -372,9 +376,9 @@ def _unified_table(lines, candidates, is_bear, hot_hits=None):
         lines.append("")
         return
     lines.append(
-        "| 代码 | 名称 | 板块 | 基本面 | 技术分 | 状态 | 触发 | 证据标记 | 研究标注 | 风险 |"
-    )  # v0.541 列序（owner 2026-11-18）：板块、基本面前移
-    lines.append("|---|---|---|---|---:|---|---|---|---|---|")
+        "| 代码 | 名称 | 板块 | 基本面 | 市值 | 技术分 | 状态 | 触发 | 证据标记 | 研究标注 | 风险 |"
+    )  # v0.668：基本面后新增总市值（亿元），只展示
+    lines.append("|---|---|---|---|---:|---:|---|---|---|---|---|")
     for c in rows:
         sector = c.get("industry") or c.get("sector", "未知")
         if hot_hits and sector in hot_hits:
@@ -384,6 +388,7 @@ def _unified_table(lines, candidates, is_bear, hot_hits=None):
             f"| {c.get('code')} | {c.get('name')}"
             f" | {sector}{f'（{state}）' if state else ''}"
             f" | {_fq_disp(c)}"
+            f" | {_fmt((c.get('financials') or {}).get('market_cap_yi'), ' 亿')}"
             f" | {_fmt((c.get('score_detail') or {}).get('technical_score'))}"
             f" | {_status_of(c)}"
             f" | {_trigger_cell(c)}"

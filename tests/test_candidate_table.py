@@ -351,7 +351,7 @@ def _rows(md):
     out = {}
     for ln in sec.splitlines():
         cells = [c.strip() for c in ln.split("|")[1:-1]]
-        if len(cells) == 10 and cells[0][:1].isdigit():  # v0.529 再去「资金意图」列
+        if len(cells) == 11 and cells[0][:1].isdigit():  # v0.668 新增「市值」列
             out[cells[0]] = cells
     return out
 
@@ -409,11 +409,11 @@ def test_status_column_keeps_invariants():
         ],
     }
     r = _rows(ct.render_table(pool, "2026-11-03"))
-    assert r["600000"][5] == "🐂可买"
-    assert r["600007"][5] == "🐂观察价位"
-    assert r["600008"][5] == "待0AMV做多"
-    assert r["600003"][5] == "🔍受限·非可买" and "出货（高，否决）" in r["600003"][9]
-    assert r["300001"][5] == "-"
+    assert r["600000"][6] == "🐂可买"
+    assert r["600007"][6] == "🐂观察价位"
+    assert r["600008"][6] == "待0AMV做多"
+    assert r["600003"][6] == "🔍受限·非可买" and "出货（高，否决）" in r["600003"][10]
+    assert r["300001"][6] == "-"
     assert list(r)[:2] == ["600000", "600007"]  # 技术分降序
 
 
@@ -421,7 +421,7 @@ def test_bear_waits_for_amv_v0529():
     """v0.529：空头前哨撤销——空头期满足 B1 条件的候选统一显示「待0AMV做多」（b1_status 由打分侧给出）。"""
     c = _cand("600100", "哨", "半导体", "B", "优", 3, False, status="待0AMV做多")
     bear = {"status": "ok", "amv_state": "空头", "candidates": [c]}
-    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][5] == "待0AMV做多"
+    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][6] == "待0AMV做多"
     assert "空头前哨" not in ct.render_table(bear, "2026-11-03")
 
 
@@ -439,9 +439,9 @@ def test_evidence_and_trigger_cells():
     )
     c2 = _cand("000002", "乙", "AI", "D", "差", 1, False)
     r = _rows(ct.render_table({"status": "ok", "candidates": [c, c2]}, "2026-11-03"))
-    assert "ADX25" in r["600000"][7] and "S反转66.5" in r["600000"][7]
-    assert "平台回踩✓@10.25" in r["600000"][7] and r["000002"][7] == "-"
-    assert r["600000"][6] == "KDJ_J_LOW · 低J"  # v0.576 五日不再显示
+    assert "ADX25" in r["600000"][8] and "S反转66.5" in r["600000"][8]
+    assert "平台回踩✓@10.25" in r["600000"][8] and r["000002"][8] == "-"
+    assert r["600000"][7] == "KDJ_J_LOW · 低J"  # v0.576 五日不再显示
 
 
 def test_industry_preferred_over_theme_sector():
@@ -450,6 +450,21 @@ def test_industry_preferred_over_theme_sector():
     c2 = _cand("000977", "浪潮信息", "AI算力/服务器/液冷", "A", "优", 4, True)
     r = _rows(ct.render_table({"status": "ok", "candidates": [c, c2]}, "2026-11-03"))
     assert r["601939"][2] == "全国性银行" and r["000977"][2] == "AI算力/服务器/液冷"
+
+
+def test_market_cap_after_fundamental_v0668():
+    """v0.668：基本面后展示既有总市值（亿元），缺失为 -，不改其他列。"""
+    c = _cand("600000", "甲", "半导体", "A", "优", 4, True)
+    c["financials"] = {"market_cap_yi": 123.45}
+    c2 = _cand("000001", "乙", "银行", "A", "中", 4, True)
+    md = ct.render_table({"status": "ok", "candidates": [c, c2]}, "2026-12-07")
+    header = next(ln for ln in md.splitlines() if ln.startswith("| 代码 | 名称 |"))
+    cols = [cell.strip() for cell in header.split("|")[1:-1]]
+    assert cols[3:7] == ["基本面", "市值", "技术分", "状态"]
+    rows = _rows(md)
+    assert rows["600000"][3:7] == ["优", "123.45 亿", "55.0", "🐂可买"]
+    assert rows["000001"][4] == "-"
+    assert "- **市值**：总市值（亿元）" in md
 
 
 def test_legend_covers_every_header_column():
