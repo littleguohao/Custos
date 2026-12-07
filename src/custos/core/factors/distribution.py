@@ -83,7 +83,9 @@ DIST_WINDMILL_VOL_RATIO = 1.5  # 待回测：天量=信号 K 量 ≥ 前20日量
 # ⑤ / ⑥ v2 候选（owner 2026-12-07，`dist_more__mining_v2` labels26.csv）；未接 live
 DIST5_PREV_WIN = 10  # ⑤ v2：「跟前面的阳量比」——顶部 10 根之前的 10 根里的阳线
 DIST5_VS_PREV_BULL = 1.0  # ⑤ v2：顶部 10 根阴线均量 ≥ 之前 10 根阳线均量 × 1.0（#9「前面的阳量远大于阴」0.54；判对的 1.08 / 5.42）
-DIST6_VOL_MAX60 = 0.8  # ⑥ v2：大风车 K 量 ≥ 前 60 根最大量 × 0.8（owner「天量跟近 60 根最大量比」；#20「量不够」0.70）
+DIST6_VOL_MAX60 = 0.9  # ⑥ v2：大风车 K 量 ≥ 前 60 根最大量 × 0.9（owner「天量跟近 60 根最大量比」；v0.657 由 0.8 改：#16「量也不够」0.81，判对的 0.95~1.18）
+DIST6_SHADOW_MIN_PCT = 2.0  # ⑥ v2（v0.657）：上影、下影各 ≥ 前收 2%（#15「没有下影线」下影 1.5%、#16「上影线不够」0.5%；判对的最短 2.1%）
+DIST6_SHADOW_BODY = 0.5  # ⑥ v2（v0.657）：上影、下影各 ≥ 实体 × 0.5（防大实体 K；#14 1-21「像是」上影 0.92 倍实体）。live ⑥ 仍用 DIST_WINDMILL_SHADOW_BODY
 
 
 # ============================================================================
@@ -606,7 +608,8 @@ def check_windmill_v2(df) -> dict[str, Any]:
     """出货 ⑥ 顶部大风车 **v2 候选**（未接 live；owner 2026-12-07：上下影都长、天量跟近 60 根最大量比）。
 
     最近 DIST_RECENT 根里（取最近一根）：高位（最高价 ≥ 近 60 根最高 × DIST_WINDMILL_TOP_FRAC）、
-    上影与下影都 ≥ 实体 × DIST_WINDMILL_SHADOW_BODY 且都 > 0、量 ≥ 前 60 根最大量 × DIST6_VOL_MAX60；
+    上影与下影都 ≥ 前收 × DIST6_SHADOW_MIN_PCT% 且都 ≥ 实体 × DIST6_SHADOW_BODY、量 ≥ 前 60 根最大量 × DIST6_VOL_MAX60；
+    🔄 v0.656 用「上下影 ≥ 实体」——小实体时短影线也过（#15 下影 1.5% owner 看是「没有下影线」）；
     T+1 同现行：次日收盘反包实体上沿 ⇒ revoked，否则 confirmed，信号 K 是当根 ⇒ pending；只有 confirmed 算命中。
     🔄 对照现行 ⑥：长上影 **或** 振幅 ≥7% 即算（#18 −7.9% 无影线大阴也中），量比前 20 根中位量 1.5 倍（#20「量不够」7.8 倍）。"""
     close, high, low, vol = _ohlcv_arrays(df)
@@ -619,9 +622,10 @@ def check_windmill_v2(df) -> dict[str, Any]:
         body = candle_body(open_[t], close[t])
         up = upper_shadow(open_[t], high[t], close[t])
         lo = min(open_[t], close[t]) - low[t]
-        k = DIST_WINDMILL_SHADOW_BODY
+        k = DIST6_SHADOW_BODY
+        floor = float(close[t - 1]) * DIST6_SHADOW_MIN_PCT / 100
         vmax = float(vol[t - 60 : t].max())
-        if not (up > 0 and lo > 0 and up >= body * k and lo >= body * k):
+        if not (floor > 0 and min(up, lo) >= floor and min(up, lo) >= body * k):
             continue
         if high[t] < top60 * DIST_WINDMILL_TOP_FRAC or not vmax:
             continue
@@ -640,6 +644,8 @@ def check_windmill_v2(df) -> dict[str, Any]:
             "bars_ago": n - 1 - t,
             "upper_vs_body": round(up / body, 2) if body else None,
             "lower_vs_body": round(lo / body, 2) if body else None,
+            "upper_pct": round(up / float(close[t - 1]) * 100, 2),
+            "lower_pct": round(lo / float(close[t - 1]) * 100, 2),
             "vol_vs_max60": round(float(vol[t]) / vmax, 3),
         }
     return {"hit": False, "available": True, "status": None}

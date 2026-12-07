@@ -1,7 +1,7 @@
 """出货 ⑤ / ⑥ v2 候选钉测（owner 2026-12-07；未接 live）。
 
 ⑤「主要看交易量，阴线长度不重要」：顶部 10 根阴量 > 阳量，且 ≥ 之前 10 根阳线均量。
-⑥「上下影都长」「天量跟近 60 根最大量比 ≥0.8」，次日不反包才确认。"""
+⑥「上下影都长」「天量跟近 60 根最大量比」：v0.657 起上下影各 ≥ 前收 2%、量 ≥ 前 60 根最大量 0.9，次日不反包才确认。"""
 
 import numpy as np
 import pandas as pd
@@ -62,8 +62,8 @@ def test_green_heavy_v2_needs_more_than_prior_bulls():
     assert r["hit"] is False and r["bear_vs_prev_bull"] == 0.95
 
 
-def _windmill(upper=1.0, lower=1.0, vol_mult=1.2, next_close=None):
-    """70 根慢涨（量 1000）后一根顶部大风车（实体 0.1，上 / 下影各为实体 × upper / lower），再接一根。"""
+def _windmill(upper_pct=3.0, lower_pct=3.0, vol_mult=1.2, next_close=None):
+    """70 根慢涨（量 1000）后一根顶部大风车（实体 0.5%，上 / 下影各占前收 upper_pct / lower_pct %），再接一根。"""
     o, h, lo, c, v = [], [], [], [], []
     px = 10.0
     for _ in range(70):
@@ -73,11 +73,11 @@ def _windmill(upper=1.0, lower=1.0, vol_mult=1.2, next_close=None):
         h.append(px * 1.002)
         lo.append(o[-1] * 0.998)
         v.append(1000.0)
-    body = 0.1
+    body = px * 0.005
     o.append(px)
     c.append(px + body)
-    h.append(px + body + body * upper)
-    lo.append(px - body * lower)
+    h.append(px + body + px * upper_pct / 100)
+    lo.append(px - px * lower_pct / 100)
     v.append(1000.0 * vol_mult)
     nc = (px - 0.3) if next_close is None else next_close
     o.append(px)
@@ -91,16 +91,14 @@ def _windmill(upper=1.0, lower=1.0, vol_mult=1.2, next_close=None):
 def test_windmill_v2_both_shadows_and_huge_volume():
     r = dsm.check_windmill_v2(_windmill())
     assert r["hit"] and r["status"] == "confirmed" and r["bars_ago"] == 1
-    assert r["vol_vs_max60"] == 1.2
+    assert r["vol_vs_max60"] == 1.2 and r["upper_pct"] >= 2 and r["lower_pct"] >= 2
 
 
-def test_windmill_v2_rejects_upper_only_low_volume_and_recovered():
-    assert (
-        dsm.check_windmill_v2(_windmill(lower=0.3))["hit"] is False
-    )  # 只有上影（#17）
-    assert (
-        dsm.check_windmill_v2(_windmill(vol_mult=0.7))["hit"] is False
-    )  # 量不够（#20）
+def test_windmill_v2_rejects_short_shadow_low_volume_and_recovered():
+    """v0.657：影线按前收算（#15「没有下影线」1.5%、#16「上影线不够」0.5%）；量 ≥ 60 根最大量 0.9（#16 0.81）。"""
+    assert dsm.check_windmill_v2(_windmill(lower_pct=1.5))["hit"] is False
+    assert dsm.check_windmill_v2(_windmill(upper_pct=0.5))["hit"] is False
+    assert dsm.check_windmill_v2(_windmill(vol_mult=0.85))["hit"] is False
     df = _windmill()
     recovered = _windmill(next_close=float(df["close"].iloc[-2]) + 0.05)
     r = dsm.check_windmill_v2(recovered)

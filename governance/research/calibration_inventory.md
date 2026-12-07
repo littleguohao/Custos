@@ -357,6 +357,8 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   ⑤ 顶部绿肥红瘦 对 3 / 错 1 / 不确定 4：阴量 / 阳量几张都只 1.08~1.11；owner「主要看交易量，阴线长度不重要」，#9「前面的阳量远大于阴，这个形态的问题是放量滞涨」（阴量 / 之前 10 根阳量 0.54）。⑥ 顶部大风车 对 3 / 错 2 / 不确定 3，判成立的 4 张无一判对：#17「单根放量，长上下影线」（下影 0.17 倍实体）、#18（−7.9% 无影大阴）、#20「量不够」（中位量 7.8 倍、60 根最大量 0.70）；owner 定「上下影都要长」「天量跟近 60 根最大量比 ≥0.8」。
   候选（v0.656，未接 live）：⑤ v2 `check_green_heavy_v2` 去掉实体条件，阴量 > 阳量且 ≥ 之前 10 根阳线均量；⑥ v2 `check_windmill_v2` 上影、下影都 ≥ 实体，量 ≥ 前 60 根最大量 × 0.8，高位与次日不反包同现行。已标有对错：⑤ 4/4；⑥ 7/8（#24 只有上影，owner 认可按新口径不算）。J<13 抽样（400 只、5.7 万根）命中 ⑤ 8.4% → 5.5%、⑥ 5.8% → 0.5%（估）。①② 问答：#5 4-8、#13 3-25 能被抓到（顶部 / 次高点放量阴线）；#5 2-20 是顶部区间的假阴真阳（涨 4.9%）不算阴量；#6 4-9 量 = 前 3 根阳线最大量 0.99 倍（须 > 1）、7-4 只有前 60 根最大量 0.45 倍（须 ≥0.6）。
   复验图集 `dist_more_v2__mining_v1`（16 张：⑤ / ⑥ 各成立 4 + 边界 4，种子 20261212，与已标无重复）。「放量滞涨」没有对应检测器，另记。
+  **读回 `dist_more_v2__mining_v1`（owner 2026-12-07 labels27.csv）**：⑤ v2 8/8 全对 ⇒ 定义校准通过（两轮有对错 12/12），接 live 待 owner 定。⑥ v2 对 4 / 错 1 / 不确定 3：#16「上影线不够，量也不够」（上影 0.5% 前收、量 0.81 倍 60 根最大）、#15「没有下影线」（下影 1.5%，小实体下影 ≥ 实体也过）、#14「1-21 像是」（上影 0.92 倍实体未过）、#11「一般」。
+  落地（v0.657，候选，未接 live）：⑥ 影线改按前收量——上影、下影各 ≥ 前收 2%（判对的最短 2.1%）且 ≥ 实体 0.5 倍；量 ≥ 前 60 根最大量 0.8 → 0.9（判对的 0.95~1.18）。两轮 ⑥ 有对错 13 张一致 12（仍错 #24：只有上影）。J<13 抽样 ⑥ 命中 0.48% → 0.17%；⑤⑥ 都换 v2 后出货 watch 15.2% → 9.9%、high 2.4% → 0.9%（估）。复验图集 `dist_more_v2__mining_v2`（16 张只抽 ⑥：成立 8 + 边界 8，bar 池 20000，种子 20261213）。
 
 ## P0H 持仓大形态（v0.485 纳入，**排在 P0 之前**）
 
@@ -465,9 +467,11 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST2_POS` | 0.65 | 次高点 ≥ 近 60 根最高 × 0.65（v0.577 由 0.7 改：#18 300157 高点放量在 0.69；更低的反弹高点不算） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_MAX60` | 0.6 | 且 ≥ 前 60 根最大量 × 0.6（owner 2026-11-24：温和放量不算；owner 认的放量都在 0.84~0.96，存疑的在 0.20~0.40） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST_DOUBLE_TOP_WIN` | 60 | ④ 双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗） | active；R2 | 已标 · live（`dist_more__mining_v2` ④ 5/5） |
-| `distribution` | `DIST5_PREV_WIN` | 10 | ⑤ v2 候选：「跟前面的阳量比」取顶部 10 根之前的 10 根阳线 | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
-| `distribution` | `DIST5_VS_PREV_BULL` | 1.0 | ⑤ v2 候选：顶部 10 根阴线均量 ≥ 之前 10 根阳线均量 × 1.0（#9 0.54，判对的 1.08 / 5.42） | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
-| `distribution` | `DIST6_VOL_MAX60` | 0.8 | ⑥ v2 候选：大风车 K 量 ≥ 前 60 根最大量 × 0.8（owner 定） | active；R2 | 候选（owner 2026-12-07，`dist_more_v2__mining_v1`） |
+| `distribution` | `DIST5_PREV_WIN` | 10 | ⑤ v2 候选：「跟前面的阳量比」取顶部 10 根之前的 10 根阳线 | active；R2 | 已标 · 候选（复验 `dist_more_v2__mining_v1` 8/8） |
+| `distribution` | `DIST5_VS_PREV_BULL` | 1.0 | ⑤ v2 候选：顶部 10 根阴线均量 ≥ 之前 10 根阳线均量 × 1.0（#9 0.54，判对的 1.08 / 5.42） | active；R2 | 已标 · 候选（复验 `dist_more_v2__mining_v1` 8/8） |
+| `distribution` | `DIST6_VOL_MAX60` | 0.9 | ⑥ v2 候选：大风车 K 量 ≥ 前 60 根最大量 × 0.9（v0.657 由 0.8 改：#16「量也不够」0.81） | active；R2 | 已标 · 候选（复验 `dist_more_v2__mining_v2`） |
+| `distribution` | `DIST6_SHADOW_MIN_PCT` | 2.0 | ⑥ v2 候选：上影、下影各 ≥ 前收 2%（v0.657；#15「没有下影线」1.5%、#16「上影线不够」0.5%） | active；R2 | 已标 · 候选（复验 `dist_more_v2__mining_v2`） |
+| `distribution` | `DIST6_SHADOW_BODY` | 0.5 | ⑥ v2 候选：上影、下影各 ≥ 实体 × 0.5（v0.657；#14 1-21「像是」上影 0.92 倍实体） | active；R2 | 已标 · 候选（复验 `dist_more_v2__mining_v2`） |
 | `distribution` | `DIST2_SEG_TAIL` | 2 | 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49） | active；R2 | 候选（owner 2026-11-25） |
 | `entry_patterns` | `RS_STRONG_PP` | 3.0 | 个股20日涨幅 − 上证20日涨幅 >= +3pp；纯数值比较 | candidate | 无需 A 类（owner 2026-11-14） |
 | `ignition` | `ZX_CROSS_RECENT` | 10 | 待回测：知行金叉"近N日"窗口 | candidate | 退出人工校准（v0.636 B1 点火退役，只留给研究） |

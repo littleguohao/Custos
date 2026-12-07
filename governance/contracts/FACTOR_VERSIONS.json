@@ -263,7 +263,7 @@
     },
     "distribution": {
       "version": 7,
-      "source_digest": "272789caca436a2799fd",
+      "source_digest": "4981ece10ad71d9779cb",
       "history": [
         {
           "version": 1,
@@ -364,6 +364,11 @@
           "version": 7,
           "date": "2026-12-07",
           "refactor": "v0.656 新增出货 ⑤ / ⑥ v2 候选 check_green_heavy_v2 / check_windmill_v2（未接 live，detect 输出不变）"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-07",
+          "refactor": "v0.657 ⑥ v2 候选影线按前收、量 0.9（未接 live，detect 输出不变）"
         }
       ]
     },
