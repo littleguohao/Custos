@@ -163,6 +163,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 落地（v0.660，候选，未接 live；`detect_red_green_v2` 重写）：近 120 根最低收盘为底部，只看底部之后到当根；阴阳按实体（收 < 开即阴，含假阴真阳——与底部区间算阳的统一口径不同，按 owner 本轮判法）；不剔爆量根、不比实体。红肥绿瘦（+7 候选）= 阳根 > 阴根 ∧ 阳量 > 阴量 ∧ 最大阴量 ≤ 最大阳量 × 0.75 ∧ 回撤 ≥30%；巨量阴（−5 候选，不看位置）= 最大阴量 ≥ 最大阳量；其余中性。🔄 停用 RG2_WINDOW / RG2_BURST / RG2_TOP_NEAR_PCT 与「顶部绿肥红瘦」。
 18 张有对错 16 张一致 14（#14 0.741 仍判红肥绿瘦，与判对的 #2 0.736 分不开；#16 底部之后阳 7 / 阴 8 根数不够）。J<13 抽样：红肥绿瘦 4.7%、巨量阴 30.3%（现行阴阳量 +7 占 30.0%、−5 占 70.0%）。复验图集 `red_green_v2__mining_v3`（16 张：成立 8 + 边界 8，种子 20261214）；其中 #2、#4 是刚见底（底部之后只有 2 根）就判成巨量阴，请一并看这种算不算。
   🔄 **计分定案（owner 2026-12-07 选「2」）**：巨量阴**不扣分**，只用来否掉红肥绿瘦 +7；卖压交给顶部 / 次高点放量阴线（①②，−15）。依据：J<13 抽样巨量阴 30.3%，其中 66% 同时命中①②、47% 是同一根 K 线，两项都扣会重复。上 live 时：红肥绿瘦 +7 取代现行阴阳量 +7，现行阴阳量 −5（近 10 根阴量 > 阳量，J<13 约 70% 命中）随之归零。
+  **读回 `red_green_v2__mining_v3`（owner 2026-12-07 labels31.csv）：对 13 / 错 0 / 不确定 3** ⇒ 红肥绿瘦 v2 定义校准通过（两轮有对错 29 张一致 27）。不确定：#2 600127「底部放量阴线」（刚见底 2 根，见底那根放量阴；同类 #4 owner 判对）、#7 000156 owner 看是「中性」（判红肥绿瘦）、#14 688196「绿肥红瘦了」（阳 51 / 阴 65、阳量 / 阴量 0.94，判中性，按定案不扣分）。接 live 待 owner 定。
 ### perfect_b1_fit / s_shape 重新校准（2026-11-17，v0.533，TODO #123④）
 
 - `perfect_b1_fit__mining_v1`（36 张）：按贴合分（0-8）分档抽样——≥6 高 / ≥3 中 / 其余低；J<13 池「中 + 高」占 68.7%。问「分档与图形是否相符」。🔄 owner 2026-12-01：退出人工校准（5 项里 4 项是纯数值），`perfect_b1_fit__mining_v2` 未标即归档；缩量那一项随回调缩量 v2 上线一起换。
@@ -567,11 +568,11 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `bottom_patterns` | `WBOT_VOL_WIN` | 5 | 待回测：第二底之后几根内出现放量（含当日） | untested；R2 | 未校准 |
 | `bottom_patterns` | `RF_WINDOW` | 10 | 待回测：底部区间窗口（镜像 DIST_TOP_WINDOW） | untested；R2 | 未校准 |
 | `bottom_patterns` | `RF_BOTTOM_FRAC` | 1.02 | 待回测：底部=窗口最低 ≤ 近60根最低×此值（镜像 near_top 0.98） | untested；R2 | 未校准 |
-| `bottom_patterns` | `RG2_VOL_K` | 1.0 | 底部之后：阳线总量 > 阴线总量 × k | untested；R2 | 已标 · 候选（v0.660，`red_green_v2__mining_v2` 14/16，复验 `red_green_v2__mining_v3`） |
-| `bottom_patterns` | `RG2_STAGE_LOOKBACK` | 120 | 在近 120 根里找底部（最低收盘）与阶段高点（v0.660 owner「看 120 根」） | untested；R2 | 已标 · 候选（v0.660，`red_green_v2__mining_v2` 14/16，复验 `red_green_v2__mining_v3`） |
-| `bottom_patterns` | `RG2_BOTTOM_DD_PCT` | 30.0 | 红肥绿瘦须在阶段底部：收盘距近 120 根最高价回撤 ≥ 此值 | untested；R2 | 已标 · 候选（v0.660，`red_green_v2__mining_v2` 14/16，复验 `red_green_v2__mining_v3`） |
-| `bottom_patterns` | `RG2_GOOD_MAX_BEAR` | 0.75 | 红肥绿瘦：底部之后最大阴量 ≤ 最大阳量 × 0.75（判对的 0.27~0.74，判错的 0.76~1.25） | untested；R2 | 已标 · 候选（v0.660，`red_green_v2__mining_v2` 14/16，复验 `red_green_v2__mining_v3`） |
-| `bottom_patterns` | `RG2_BAD_MAX_BEAR` | 1.0 | 巨量阴（不扣分，只否掉红肥绿瘦）：底部之后最大阴量 ≥ 最大阳量（owner「远超阳线的巨量阴线」#9 1.55、#12 1.76） | untested；R2 | 已标 · 候选（v0.660，`red_green_v2__mining_v2` 14/16，复验 `red_green_v2__mining_v3`） |
+| `bottom_patterns` | `RG2_VOL_K` | 1.0 | 底部之后：阳线总量 > 阴线总量 × k | untested；R2 | 已标 · 候选（v0.660；两轮 27/29，`red_green_v2__mining_v3` 13/13） |
+| `bottom_patterns` | `RG2_STAGE_LOOKBACK` | 120 | 在近 120 根里找底部（最低收盘）与阶段高点（v0.660 owner「看 120 根」） | untested；R2 | 已标 · 候选（v0.660；两轮 27/29，`red_green_v2__mining_v3` 13/13） |
+| `bottom_patterns` | `RG2_BOTTOM_DD_PCT` | 30.0 | 红肥绿瘦须在阶段底部：收盘距近 120 根最高价回撤 ≥ 此值 | untested；R2 | 已标 · 候选（v0.660；两轮 27/29，`red_green_v2__mining_v3` 13/13） |
+| `bottom_patterns` | `RG2_GOOD_MAX_BEAR` | 0.75 | 红肥绿瘦：底部之后最大阴量 ≤ 最大阳量 × 0.75（判对的 0.27~0.74，判错的 0.76~1.25） | untested；R2 | 已标 · 候选（v0.660；两轮 27/29，`red_green_v2__mining_v3` 13/13） |
+| `bottom_patterns` | `RG2_BAD_MAX_BEAR` | 1.0 | 巨量阴（不扣分，只否掉红肥绿瘦）：底部之后最大阴量 ≥ 最大阳量（owner「远超阳线的巨量阴线」#9 1.55、#12 1.76） | untested；R2 | 已标 · 候选（v0.660；两轮 27/29，`red_green_v2__mining_v3` 13/13） |
 | `bottom_patterns` | `WBOT_PLATFORM_WIN` | 60 | 待回测：双底只看近 60 根内的 MACD 平台底（v0.594 起替代 WBOT_WINDOW×2 的 40 根分型窗；平台点比分型稀，放宽） | untested；R2 | 未校准 |
 | `fundamentals` | `DIXI_NET_PROFIT_YOY` | 100.0 | 待回测：业绩预增代理阈值（净利同比%） | untested | 未校准 |
 | `fundamentals` | `REPORT_MAX_AGE_DAYS` | 270 | - | untested | 未校准 |
