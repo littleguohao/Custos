@@ -1171,6 +1171,11 @@ def shape_now(shape: str) -> Optional[str]:
 #: 标注选项（网页 UI 与 ingest 同源）
 LABEL_CHOICES = {
     "sample": ("对", "错", "不确定"),
+    "blind": (
+        "是",
+        "不是",
+        "不确定",
+    ),  # v0.663 普通图集盲标：不显示检测器结果，直接判「是不是」
     "review": ("Y", "N", "不确定"),
     "buypoint": ("买", "不买", "等"),  # v0.517 买点练习
     # v0.552 前置走势形态（owner 2026-11-19）：浓缩为三态 震荡上涨 / 横盘震荡 / 震荡下跌，
@@ -1188,6 +1193,7 @@ SHAPE_HINT = (
 CSV_HEAD = ["id", "字段", "代码", "日期", "类别", "检测值", "边界翻转参数"]
 CSV_TAIL = {
     "sample": ["判定(对/错/不确定)", "备注"],
+    "blind": ["判断(是/不是/不确定)", "备注"],
     "review": ["应命中(Y/N)", "形态理由（写形态，不写后来涨跌）"],
     "buypoint": ["判断(买/不买/等)", "批语"],
     "shape": ["形态", *(f"{x}(Y/N)" for x in SHAPE_EXTRAS), "备注"],
@@ -1360,7 +1366,7 @@ FIELD_DEF: dict[str, str] = {
     "box_20d.position": "收盘在近 20 日高低点箱体里的位置（上沿 / 中部 / 下沿等）",
     "box_60d.position": "收盘在近 60 日高低点箱体里的位置（上沿 / 中部 / 下沿等）",
     "patterns.j_low": "日线 KDJ 的 J 值是否低于 13（B1 硬门槛）",
-    "patterns.reversal_k_candidate": "是否出现反转 K 线候选（低位止跌的反转形态 K 线）",
+    "patterns.reversal_k_candidate": "反转 K（B1 分歧转一致，技术分 +4）：日 J 在低位时，回调末端出现的止跌 K 线——量缩到极低、当天涨跌不大、振幅不大，说明抛压衰减、分歧没有扩散。请判：图上最后一根是不是反转 K",
     "patterns.volume_contraction": "是否缩量（当根量能相对近期均量明显收缩）",
     "weekly_j_low": "周线 KDJ 的 J 值是否处于低位",
     "patterns.bbi_above": "收盘是否站上 BBI 多空线",
@@ -1369,7 +1375,7 @@ FIELD_DEF: dict[str, str] = {
     "@sshape_suggest": "S_shape 沙漏评分 S**（0-100）的建议档：压缩收敛 + 枢轴邻近 / 突破 + 量能 + 口袋支点 + 上方套牢 + 均线结构 + 催化 − 放量阴线惩罚；≥70 = 可买、60-69 = 观望、<60 = 不买",
     "hourglass_b1.hit": "沙漏后的 B1（只看形态）：近 60 根内出现过「先收敛、后放量突破」——突破日前 10 根相对再前 10 根日均振幅收敛到 ≤0.75 倍、均量缩到 ≤0.8 倍，突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍；当根日 J<13。图上黄线 = 突破的枢轴价（前 20 根最高），标「沙漏突破」",
     "red_green_v2.status": "红肥绿瘦 v2 候选（v0.660）：在图上 120 根里找最低收盘当底部，只看底部之后这一段；阴阳按实体（收 < 开就是阴，涨的也算）。红肥绿瘦 = 阳线根数多于阴线、阳量总和大于阴量、最大那根阴线的量 ≤ 最大阳线的 0.75 倍，且离 120 根最高回撤 ≥30%；巨量阴 = 最大那根阴线的量 ≥ 最大阳线（不看位置；不扣分，只说明不是红肥绿瘦）；其余中性。图上标底部、最大阴线和最大阳线。请判：底部之后是不是红肥绿瘦 / 有没有远超阳线的巨量阴",
-    "non_one_wave.status": "一波流判定（B1 §四）：看最近一段上涨 + 回调。结论三种——健康拉升（confirmed：上涨温和放量、高点前后 3 日无放量大阴、回调缩量三条全满足）；疑似一波流 / 出货（revoked：高点附近有放量大阴，或回调中放量跌破启动位）；判断不了（insufficient：其余或找不到完整上涨 + 回调）",
+    "non_one_wave.status": "非一波流确认（技术分 +5）：看最近一段上涨（MACD 平台 N 结构定位）和之后的回调。健康拉升 = 上涨段没有单日爆量（单日量 < 段均量 2 倍）、上涨段起点之后没有顶部 / 次高点放量阴线、回调段均量 < 上涨段均量 0.7 倍，三条全满足；疑似一波流 / 出货 = 有顶部 / 次高点放量阴线，或回调中放量跌回启动位以下（只提醒）；其余 = 判断不了。图上标上涨段、启动位和放量阴线。请判：这段上涨 + 回调是不是健康拉升",
     "repair_signals.signals": "B1 修复信号（B1 §四.2）：J 拐头向上（昨日 J≤20 今日上拐）、缩量止跌（量比≤0.7 且涨跌幅在 ±2% 内）是否出现",
     "five_day_entry.hit": "五日战法入场三条件（CZ §十六，缺一不可）：①收盘 > 5 日均价 ②近 3 日量逐日放大，或 3 日都 ≥ 20 日均量 ③近 7 日内有一天量 ≥ 前一日的 1.45 倍",
     "stop_loss_ref.price": "建议止损参考位 = 近 10 个交易日（含当根）的最低价",
@@ -1459,6 +1465,18 @@ def ask_html(field: str, cls: str, value: Any, boundary: str = "") -> str:
     return (
         "<div class='q' style='font:14px sans-serif;background:#f4f7fb;border-left:4px solid #3b6fb6;"
         f"padding:6px 10px;margin:6px 0'><b>检测器在问：</b>{html.escape(d)}<br>{q}</div>"
+    )
+
+
+BLIND_HINT = "盲标：图上不显示检测器结果，顺序已打乱。按上面的形态说明直接判图上是不是（是 / 不是 / 不确定），备注写形态，不写后来涨跌"
+
+
+def blind_ask_html(field: str) -> str:
+    """盲标图块顶部（v0.663）：只给形态说明，不给检测器判定，防锚定。"""
+    d = FIELD_DEF.get(field, f"{field}（定义见检测器源码）")
+    return (
+        "<div class='q' style='font:14px sans-serif;background:#f4f7fb;border-left:4px solid #3b6fb6;"
+        f"padding:6px 10px;margin:6px 0'><b>请判断：</b>{html.escape(d)}<br>盲标：不显示检测器结果。</div>"
     )
 
 
@@ -2365,7 +2383,7 @@ document.querySelectorAll('div.s').forEach(el => kcObs.observe(el));
 
 #: 图集上画 MACD 平台线（L1 / L2 / H1 / H2）的模块（v0.507）
 _MARK_MODULES = frozenset({"trend_box"})
-_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "trend_shape"})
+_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "trend_shape", "b1_structure"})
 
 
 def _extra_marks(
@@ -2375,7 +2393,49 @@ def _extra_marks(
         return swing_marks(df)
     if module == "wave_sprint":
         return wave_sprint_marks(df, code)
+    if module == "b1_structure":
+        return non_one_wave_marks(df) if field == "non_one_wave.status" else []
     return dist_more_marks(df, field, code)
+
+
+def non_one_wave_marks(df: Any) -> list[dict[str, Any]]:
+    """非一波流确认（v0.663）：上涨段（起点 → 高点）、启动位（起点收盘，回调跌回其下且放量即撤销）、最近一根顶部 / 次高点放量阴线。"""
+    from custos.core.factors import b1_structure as bsm  # noqa: PLC0415
+
+    d0 = df.reset_index(drop=True)
+    seg = bsm._rally_pair(d0)
+    if seg is None:
+        return []
+    lo, hi = seg
+    n = len(d0)
+    ds = [str(x)[:10] for x in d0["date"]]
+    h = d0["high"].astype(float).to_numpy()
+    cl = d0["close"].astype(float).to_numpy()
+    r = bsm.check_non_one_wave(d0)
+    c = r.get("conditions") or {}
+    mv = (c.get("mild_volume") or {}).get("max_vol_burst")
+    pr = (c.get("pullback_shrink") or {}).get("pullback_vol_ratio")
+    out = [
+        _mk(ds, h[hi], lo, hi, f"上涨段·单日最大量/段均量 {mv}"),
+        _mk(
+            ds,
+            cl[lo],
+            lo,
+            n - 1,
+            f"启动位·回调量/上涨量 {pr}"
+            + ("·放量跌破" if r.get("break_with_volume") else ""),
+        ),
+    ]
+    tb = c.get("no_top_big_bear") or {}
+    if tb.get("top_bear_bars_ago") is not None:
+        t = n - 1 - int(tb["top_bear_bars_ago"])
+        out.append(
+            {
+                **_mk(ds, h[t], t, t, f"放量阴（{tb.get('top_bear_kind')}）"),
+                "point": True,
+            }
+        )
+    return out
 
 
 def platform_marks(df: Any) -> list[dict[str, Any]]:
@@ -2764,6 +2824,16 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
     d.mkdir(parents=True, exist_ok=True)
     frames = rep.pop("_frames", {})
     lmode = MODULES.get(rep["module"], {}).get("label_mode") or rep["mode"]
+    # v0.663 普通图集盲标：打乱顺序（成立 / 不成立 / 边界不再按类别成组）、标题与问句不显示检测器结果、不画检测器标记；
+    # labels.csv 的类别 / 检测值 / 边界列留空，答案另存 _blind_key.csv（读回时用，标完前别打开）。
+    blind = bool(rep.get("blind")) and lmode == "sample"
+    if blind:
+        lmode = "blind"
+        rng = random.Random(f"{rep['module']}|{rep['tag']}")
+        for _f in list(rep["samples"]):
+            rows_f = list(rep["samples"][_f])
+            rng.shuffle(rows_f)
+            rep["samples"][_f] = rows_f
     rep["label_mode"] = lmode
     if rep["mode"] in ("sample", "review"):
         parts = [
@@ -2772,11 +2842,19 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
             "<p>只画到 as-of 当根（无未来数据）。每图下方点选判定、写形态理由，标完点顶部「导出 labels.csv」。</p>",
         ]
         csv_rows = _csv_rows(rep, frames)
+        shown_rows = [[*r[:4], "", "", ""] for r in csv_rows] if blind else csv_rows
         with (d / "labels.csv").open("w", encoding="utf-8-sig", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(CSV_HEAD + CSV_TAIL[lmode])
-            for row in csv_rows:
+            for row in shown_rows:
                 w.writerow([*row, *([""] * len(CSV_TAIL[lmode]))])
+        if blind:
+            with (d / "_blind_key.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            ) as fh:
+                w = csv.writer(fh)
+                w.writerow(CSV_HEAD)
+                w.writerows(csv_rows)
         it = iter(csv_rows)
         chart_data: dict[str, Any] = {}
         use_kc = kc_assets() is not None
@@ -2788,7 +2866,7 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                 title = f"#{row[0]} {row[2]} {row[3]} [{r['class']}] {f}={value_zh(r['value'], f)}"
                 if row[6]:
                     title += f"（边界：{row[6]}）"
-                if lmode == "shape":
+                if lmode in ("shape", "blind"):
                     title = f"#{row[0]} {row[2]} {row[3]}"
                 if use_kc:
                     parts.append(
@@ -2802,7 +2880,11 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                                 ),
                             )
                             if lmode == "shape"
-                            else ask_html(f, r["class"], r["value"], row[6])
+                            else (
+                                blind_ask_html(f)
+                                if blind
+                                else ask_html(f, r["class"], r["value"], row[6])
+                            )
                         )
                         + f"<div class='t'>{html.escape(title)}</div>"
                         f"<div class='kc'></div></div>"
@@ -2820,7 +2902,9 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                             if MODULES.get(rep["module"], {}).get("chart_panes")
                             else {}
                         ),
-                        "marks": _extra_marks(rep["module"], fr[1], f, str(row[2]))
+                        "marks": []
+                        if blind
+                        else _extra_marks(rep["module"], fr[1], f, str(row[2]))
                         if rep["module"] in _EXTRA_MARKS
                         else platform_marks(fr[1])
                         if rep["module"] in _MARK_MODULES
@@ -2861,7 +2945,7 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
             parts.append(kc_section(chart_data))
         parts.append(
             label_ui(
-                csv_rows,
+                shown_rows,
                 lmode,
                 f"calib:{d.name}",
                 hint=(
@@ -2871,7 +2955,7 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                         else SHAPE_HINT
                     )
                     if lmode == "shape"
-                    else None
+                    else (BLIND_HINT if blind else None)
                 ),
                 ask=MODULES.get(rep["module"], {}).get("shape_ask"),
             )

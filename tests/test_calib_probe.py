@@ -936,3 +936,25 @@ def test_base_volume_marks_each_volume_bar_v0645(monkeypatch):
     ]
     assert [m["date"] for m in marks[1:]] == ["2024-01-06", "2024-01-07", "2024-01-08"]
     assert all(m["kind"] not in ("H", "L") for m in marks)
+
+
+def test_blind_sample_hides_detector_result_v0663(tmp_path):
+    """v0.663 普通图集盲标：labels.csv 不带类别 / 检测值，答案另存 _blind_key.csv；图集不出现判定文字，按钮改「是 / 不是」。"""
+    import csv as _csv
+
+    bars = {"000001|2014": _df(1), "000002|2014": _df(2)}
+    rep = cp.run_study(
+        _args("sample", blind=True),
+        bars=bars,
+        index_df=_df(9),
+        spans=[("2015-01-01", "2016-12-31")],
+    )
+    d = cp.write_outputs(rep, tmp_path)
+    rows = list(_csv.DictReader((d / "labels.csv").open(encoding="utf-8-sig")))
+    key = list(_csv.DictReader((d / "_blind_key.csv").open(encoding="utf-8-sig")))
+    assert rows and len(rows) == len(key)
+    assert all(r["类别"] == "" and r["检测值"] == "" for r in rows)
+    assert all(k["类别"] for k in key) and "判断(是/不是/不确定)" in rows[0]
+    html_text = (d / "gallery.html").read_text(encoding="utf-8")
+    assert "检测器判定" not in html_text and "盲标" in html_text
+    assert rep["label_mode"] == "blind"
