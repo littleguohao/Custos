@@ -124,10 +124,12 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
-    "red_green_v2": {  # 阴阳量 + 红肥绿瘦合并定义候选（owner 2026-11-16）
+    "red_green_v2": {  # 阴阳量 + 红肥绿瘦合并定义候选（owner 2026-11-16；v0.660 改为看 120 根、底部之后的阴阳量）
         "defmod": "custos.core.factors.bottom_patterns",
         "eval": "red_green_v2",
+        "chart_panes": ["vol"],
         "fields": ["red_green_v2.status"],
+        "params": ["RG2_BOTTOM_DD_PCT", "RG2_GOOD_MAX_BEAR", "RG2_BAD_MAX_BEAR"],
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
@@ -1366,7 +1368,7 @@ FIELD_DEF: dict[str, str] = {
     "signal.surge_then_b1": "研究标注 SB（异动后的 B1）：近 60 根内出现过底部异动（巨量点火：量 ≥ 前 20 日均量 3 倍且涨幅 ≥5%，量随价升），且当根在 B1 区间（J<13）",
     "@sshape_suggest": "S_shape 沙漏评分 S**（0-100）的建议档：压缩收敛 + 枢轴邻近 / 突破 + 量能 + 口袋支点 + 上方套牢 + 均线结构 + 催化 − 放量阴线惩罚；≥70 = 可买、60-69 = 观望、<60 = 不买",
     "hourglass_b1.hit": "沙漏后的 B1（只看形态）：近 60 根内出现过「先收敛、后放量突破」——突破日前 10 根相对再前 10 根日均振幅收敛到 ≤0.75 倍、均量缩到 ≤0.8 倍，突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍；当根日 J<13。图上黄线 = 突破的枢轴价（前 20 根最高），标「沙漏突破」",
-    "red_green_v2.status": "红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并，owner 2026-11-16）：近 30 根剔除爆量根（量 ≥ 窗口均量 3 倍）后，阳线总量 > 阴线总量、阳线平均实体更大、阳线根数更多 = 阳占优；三项全反 = 阴占优。阶段底部（收盘距近 120 根最高回撤 ≥30%）+ 阳占优 = red_fat（红肥绿瘦）；阶段顶部（距最高 ≤5%）+ 阴占优 = green_fat（绿肥红瘦）；其余 neutral",
+    "red_green_v2.status": "红肥绿瘦 v2 候选（v0.660）：在图上 120 根里找最低收盘当底部，只看底部之后这一段；阴阳按实体（收 < 开就是阴，涨的也算）。红肥绿瘦 = 阳线根数多于阴线、阳量总和大于阴量、最大那根阴线的量 ≤ 最大阳线的 0.75 倍，且离 120 根最高回撤 ≥30%；巨量阴 = 最大那根阴线的量 ≥ 最大阳线（不看位置）；其余中性。图上标底部、最大阴线和最大阳线。请判：底部之后是不是红肥绿瘦 / 有没有远超阳线的巨量阴",
     "non_one_wave.status": "一波流判定（B1 §四）：看最近一段上涨 + 回调。结论三种——健康拉升（confirmed：上涨温和放量、高点前后 3 日无放量大阴、回调缩量三条全满足）；疑似一波流 / 出货（revoked：高点附近有放量大阴，或回调中放量跌破启动位）；判断不了（insufficient：其余或找不到完整上涨 + 回调）",
     "repair_signals.signals": "B1 修复信号（B1 §四.2）：J 拐头向上（昨日 J≤20 今日上拐）、缩量止跌（量比≤0.7 且涨跌幅在 ±2% 内）是否出现",
     "five_day_entry.hit": "五日战法入场三条件（CZ §十六，缺一不可）：①收盘 > 5 日均价 ②近 3 日量逐日放大，或 3 日都 ≥ 20 日均量 ③近 7 日内有一天量 ≥ 前一日的 1.45 倍",
@@ -2576,6 +2578,43 @@ def dist_more_marks(df: Any, field: str, code: str = "") -> list[dict[str, Any]]
     return [{**_mk(ds, h[t], t, t, lab), "point": True}]
 
 
+def red_green_v2_marks(df: Any) -> list[dict[str, Any]]:
+    """红肥绿瘦 v2 候选：底部（120 根最低收盘）一条线 + 底部之后最大阴线、最大阳线两根（写量比与三档结论）。"""
+    from custos.core.factors import bottom_patterns as bpm  # noqa: PLC0415
+
+    d0 = df.reset_index(drop=True)
+    r = bpm.detect_red_green_v2(d0)
+    d = r.get("detail") or {}
+    if d.get("bottom_i") is None:
+        return []
+    ds = [str(x)[:10] for x in d0["date"]]
+    hi = d0["high"].astype(float).to_numpy()
+    cl = d0["close"].astype(float).to_numpy()
+    lo, n = int(d["bottom_i"]), len(d0)
+    name = {"red_fat": "红肥绿瘦", "big_bear": "巨量阴", "neutral": "中性"}.get(
+        r.get("status"), "中性"
+    )
+    out = [
+        _mk(
+            ds,
+            cl[lo],
+            lo,
+            n - 1,
+            f"底部（{name}·阳{d.get('bull_n')}/阴{d.get('bear_n')}·阳量/阴量{d.get('bull_vs_bear_vol')}）",
+        )
+    ]
+    for key, lab in (("max_bear_i", "最大阴"), ("max_bull_i", "最大阳")):
+        t = d.get(key)
+        if t is not None:
+            extra = (
+                f"（阴/阳 {d.get('max_bear_vs_bull')}）" if key == "max_bear_i" else ""
+            )
+            out.append(
+                {**_mk(ds, hi[int(t)], int(t), int(t), lab + extra), "point": True}
+            )
+    return out
+
+
 def stairstep_v2_marks(df: Any) -> list[dict[str, Any]]:
     """出货 ③ v2：顶部（最高收盘）一条线 + 逐根标放量阴（1/n）+ 跌破那根写跌破了哪条线。"""
     from custos.core.factors import distribution as dsm  # noqa: PLC0415
@@ -2802,7 +2841,11 @@ def write_outputs(rep: dict[str, Any], out_dir: Path) -> Path:
                                             else (
                                                 stairstep_v2_marks(fr[1])
                                                 if rep["module"] == "stairstep_v2"
-                                                else []
+                                                else (
+                                                    red_green_v2_marks(fr[1])
+                                                    if rep["module"] == "red_green_v2"
+                                                    else []
+                                                )
                                             )
                                         )
                                     )

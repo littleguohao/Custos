@@ -210,8 +210,8 @@
       ]
     },
     "bottom_patterns": {
-      "version": 3,
-      "source_digest": "e73224a8e75d97dadc73",
+      "version": 4,
+      "source_digest": "350fe35063dd96e0c142",
       "history": [
         {
           "version": 1,
@@ -237,6 +237,11 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 实体幅度改调 indicators 唯一写法（对拍逐位一致）"
+        },
+        {
+          "version": 4,
+          "date": "2026-12-07",
+          "change": "v0.660 红肥绿瘦 v2 候选重写：120 根找底部、底部之后按实体比阴阳（未接 live）"
         }
       ]
     },

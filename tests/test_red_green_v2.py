@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
-"""红肥绿瘦 v2 候选（owner 2026-11-16）：阶段位置 + 剔除爆量根后三项比较 + 爆量标注。"""
+"""红肥绿瘦 v2 候选（v0.660，owner 2026-12-07）：近 120 根找底部，只看底部之后；阴阳按实体；
+红肥绿瘦 = 阳根 > 阴根 ∧ 阳量 > 阴量 ∧ 最大阴量 ≤ 最大阳量 × 0.75 ∧ 阶段底部；巨量阴 = 最大阴量 ≥ 最大阳量（不看位置）。未接 live。"""
 
 from __future__ import annotations
 
@@ -25,54 +25,49 @@ def _df(close, opn, vol):
     )
 
 
-def _bottom_world(bull_major=True, burst_bear=False):
-    # 前 100 根从 20 跌到 12（回撤 40%），近 30 根在 12 附近：阳线 18 根（实体大、量大）/ 阴线 12 根
-    c = list(np.linspace(20, 12, 100))
+def _world(top=22.0, big_bear=None, fake_yin_big=False):
+    """100 根从 top 跌到底部 12（最低收盘），之后 30 根在底部上方：阳 18（量 130）/ 阴 12（量 90）。"""
+    c = list(np.linspace(top, 12.2, 99)) + [12.0]
     o = [x * 1.003 for x in c]
     v = [100.0] * 100
+    px = 12.0
     for k in range(30):
-        up = (k % 5 != 0 and k % 5 != 3) if bull_major else (k % 5 in (0, 3))
-        base = 12.0
-        if up:
-            o.append(base)
-            c.append(base * 1.02)
-            v.append(130.0)
-        else:
-            o.append(base * 1.01)
-            c.append(base * 1.0)
-            v.append(90.0)
-    if burst_bear:
-        o[-3], c[-3], v[-3] = 12.5, 11.5, 5000.0
+        up = k % 5 not in (0, 3)
+        o.append(px)
+        px = px * (1.01 if up else 0.996)
+        c.append(px)
+        v.append(130.0 if up else 90.0)
+    if big_bear is not None:
+        o[-5], c[-5], v[-5] = c[-6] * 1.03, c[-6] * 0.97, big_bear
+    if fake_yin_big:  # 收 < 开但比前收涨（假阴真阳），量 3 倍
+        o[-5], c[-5], v[-5] = c[-6] * 1.06, c[-6] * 1.02, 400.0
     return _df(c, o, v)
 
 
-def test_red_fat_at_stage_bottom():
-    r = bp.detect_red_green_v2(_bottom_world())
-    assert (
-        r["stage"] == "bottom" and r["dominance"] == "bull" and r["status"] == "red_fat"
-    )
+def test_red_fat_after_bottom():
+    r = bp.detect_red_green_v2(_world())
+    d = r["detail"]
+    assert r["status"] == "red_fat" and d["bull_n"] > d["bear_n"]
+    assert d["max_bear_vs_bull"] <= bp.RG2_GOOD_MAX_BEAR and d["drawdown_pct"] >= 30
 
 
-def test_burst_bar_excluded_and_tagged_good_at_bottom():
-    r = bp.detect_red_green_v2(_bottom_world(burst_bear=True))
-    assert (
-        r["detail"]["excluded_burst"] == 1 and r["status"] == "red_fat"
-    )  # 单根爆量不左右结论
-    assert r["bursts"][0]["kind"] == "底部爆量阴线" and r["bursts"][0]["tone"] == "good"
+def test_big_bear_beats_bulls_is_bad():
+    """#9 / #12「有远超阳线的巨量阴线」：底部之后最大阴量 ≥ 最大阳量 ⇒ 巨量阴。"""
+    assert bp.detect_red_green_v2(_world(big_bear=300.0))["status"] == "big_bear"
 
 
-def test_bull_dominance_not_at_bottom_is_neutral():
-    df = _bottom_world()
-    df[["open", "high", "low", "close"]] *= 1.0
-    flat = _df(
-        [12.0] * 100 + list(df["close"][100:]),
-        [12.0] * 100 + list(df["open"][100:]),
-        [100.0] * 130,
-    )
-    r = bp.detect_red_green_v2(flat)
-    assert (
-        r["dominance"] == "bull" and r["stage"] != "bottom" and r["status"] == "neutral"
-    )
+def test_fake_yin_counts_as_bear_here():
+    """owner 把收 < 开但上涨的放量 K 叫「巨量阴线」：这里阴阳按实体，不按底部区间算阳。"""
+    assert bp.detect_red_green_v2(_world(fake_yin_big=True))["status"] == "big_bear"
+
+
+def test_bear_between_075_and_1_is_neutral():
+    r = bp.detect_red_green_v2(_world(big_bear=110.0))  # 110 / 130 = 0.85
+    assert r["status"] == "neutral"
+
+
+def test_not_at_stage_bottom_is_neutral():
+    assert bp.detect_red_green_v2(_world(top=15.0))["status"] == "neutral"  # 回撤 < 30%
 
 
 def test_not_wired_into_live():

@@ -316,103 +316,84 @@ def bull_bear_volume(df, window: int = 10) -> dict[str, Any]:
         return {"available": False, "error": f"{type(exc).__name__}:{str(exc)[:80]}"}
 
 
-# ---- 红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并；owner 2026-11-16 定；只在 calib_probe 对照，未接 live）----
-RG2_WINDOW = 30  # 观察窗 N=30 根
-RG2_VOL_K = 1.0  # 阳线总量 > 阴线总量 × k
-RG2_BURST = 3.0  # 爆量 = 单根量 ≥ 窗口均量 × 此值；爆量根不参与三项比较，单独标注
-RG2_STAGE_LOOKBACK = 120  # 阶段高点回看根数
-RG2_BOTTOM_DD_PCT = 30.0  # 阶段底部 = 收盘距近 120 根最高价回撤 ≥ 此值（待校准）
-RG2_TOP_NEAR_PCT = 5.0  # 阶段顶部 = 收盘距近 120 根最高价 ≤ 此值
-
-
-def _rg2_stage(close, high, t: int) -> str:
-    lo = max(0, t - RG2_STAGE_LOOKBACK + 1)
-    hh = float(high[lo : t + 1].max())
-    if hh <= 0:
-        return "mid"
-    dd = (1 - close[t] / hh) * 100
-    if dd >= RG2_BOTTOM_DD_PCT:
-        return "bottom"
-    if dd <= RG2_TOP_NEAR_PCT:
-        return "top"
-    return "mid"
+# ---- 红肥绿瘦 v2 候选（阴阳量 + 红肥绿瘦合并；未接 live）----
+# v0.660（owner 2026-12-07，`red_green_v2__mining_v2` labels30.csv）：「你还是看 120 根吧，30 根不够」「有远超阳线的巨量阴线」
+# 「阳线多于阴线、阳量大于阴量」。🔄 停用 v0.5xx 草案的近 30 根窗口、剔除爆量根（RG2_WINDOW / RG2_BURST）、比实体、顶部绿肥红瘦（RG2_TOP_NEAR_PCT）。
+RG2_STAGE_LOOKBACK = 120  # 在近 120 根（= 图集根数）里找底部（最高收盘回撤、最低收盘）
+RG2_BOTTOM_DD_PCT = 30.0  # 红肥绿瘦须在阶段底部：收盘距近 120 根最高价回撤 ≥ 此值（owner 2026-12-07 同意保留）
+RG2_VOL_K = 1.0  # 底部之后：阳线总量 > 阴线总量 × k
+RG2_GOOD_MAX_BEAR = 0.75  # 红肥绿瘦：底部之后最大阴量 ≤ 最大阳量 × 0.75（没有放量阴；判对的 0.27~0.74，判错的 0.76~1.25）
+RG2_BAD_MAX_BEAR = 1.0  # 巨量阴：底部之后最大阴量 ≥ 最大阳量 × 1.0（owner「远超阳线的巨量阴线」#9 1.55、#12 1.76；「阴线量大于阳线」1.00、「阴量很大」1.25）
 
 
 def detect_red_green_v2(df, code: str = "") -> dict[str, Any]:
-    """红肥绿瘦 v2（候选）：近 30 根剔除爆量根后，阳线「总量 > 阴线总量 ∧ 平均实体更大 ∧ 根数更多」⇒ 阳占优；
-    三项全反 ⇒ 阴占优。**阶段底部**（距近 120 根最高回撤 ≥30%）的阳占优 = 红肥绿瘦（好）；
-    **阶段顶部**（距最高 ≤5%）的阴占优 = 绿肥红瘦（坏）；其余 = 中性（``dominance`` 仍如实报）。
-    爆量根（量 ≥ 窗口均量 3 倍）按出现时的阶段标注：底部爆量阴线 = 好、顶部爆量阴线 = 坏、
-    底部爆量阳线 / 单根爆量阳线 = 标注。绝不 raise。"""
+    """红肥绿瘦 v2（候选，v0.660 重写）：先在近 RG2_STAGE_LOOKBACK 根里找最低收盘当底部，再看底部之后到当根这一段。
+
+    - 阴阳按实体：收 < 开 即阴（含「假阴真阳」，owner 2026-12-07 把 #9 05-15、#12 06-20 这种收 < 开但涨的放量 K 叫「巨量阴线」）；
+    - **红肥绿瘦**（好）：阳线根数 > 阴线根数 ∧ 阳线总量 > 阴线总量 × RG2_VOL_K ∧ 最大阴量 ≤ 最大阳量 × RG2_GOOD_MAX_BEAR
+      ∧ 阶段底部（收盘距近 120 根最高回撤 ≥ RG2_BOTTOM_DD_PCT%）；
+    - **巨量阴**（坏，不看位置）：最大阴量 ≥ 最大阳量 × RG2_BAD_MAX_BEAR；
+    - 其余 = 中性。底部之后不足 2 根 ⇒ 中性。绝不 raise。
+    🔄 v0.660 前（owner 2026-11-16 草案）：近 30 根剔除爆量根后比总量 / 实体 / 根数，底部爆量阴线算好——owner 标注 13 张判成立的错 6 张，都是有放量阴。"""
     try:
         close, high, _low, vol = _ohlcv_arrays(df)
         open_ = df["open"].astype(float).to_numpy()
         n = len(df)
-        if n < RG2_WINDOW + 1:
+        W = int(RG2_STAGE_LOOKBACK)
+        if n < W + 1:
             return {
                 "available": False,
                 "status": "neutral",
-                "reason": f"少于{RG2_WINDOW + 1}根K线（{n}）",
+                "reason": f"少于{W + 1}根K线（{n}）",
             }
-        seg = range(n - RG2_WINDOW, n)
-        vmean = float(vol[n - RG2_WINDOW :].mean())
-        burst = [t for t in seg if vmean > 0 and vol[t] >= RG2_BURST * vmean]
-        rest = [t for t in seg if t not in burst]
-        side = {
-            t: candle_side(open_[t], close[t], close[t - 1] if t else None, "bottom")
-            for t in rest
-        }  # v0.593 底部区间
-        bulls = [t for t in rest if side[t] > 0]
-        bears = [t for t in rest if side[t] < 0]
-        body = lambda t: body_pct(open_[t], close[t]) if open_[t] else 0.0  # noqa: E731
-        bv, sv = float(sum(vol[t] for t in bulls)), float(sum(vol[t] for t in bears))
-        bb = sum(body(t) for t in bulls) / len(bulls) if bulls else 0.0
-        sb = sum(body(t) for t in bears) / len(bears) if bears else 0.0
-        if bulls and bv > sv * RG2_VOL_K and bb > sb and len(bulls) > len(bears):
-            dominance = "bull"
-        elif bears and sv > bv * RG2_VOL_K and sb > bb and len(bears) > len(bulls):
-            dominance = "bear"
+        a0 = n - W
+        lo = a0 + int(close[a0:].argmin())
+        hh = float(high[a0:].max())
+        dd = (1 - close[-1] / hh) * 100 if hh > 0 else 0.0
+        if n - lo < 2:
+            return {
+                "available": True,
+                "status": "neutral",
+                "detail": {
+                    "bottom_i": lo,
+                    "since_bottom": n - 1 - lo,
+                    "drawdown_pct": round(dd, 1),
+                },
+            }
+        side = {t: candle_side(open_[t], close[t], close[t - 1]) for t in range(lo, n)}
+        bulls = [t for t in side if side[t] > 0]
+        bears = [t for t in side if side[t] < 0]
+        bv = float(sum(vol[t] for t in bulls))
+        sv = float(sum(vol[t] for t in bears))
+        mu = max(bulls, key=lambda t: vol[t]) if bulls else None
+        mb = max(bears, key=lambda t: vol[t]) if bears else None
+        vmu = float(vol[mu]) if mu is not None else 0.0
+        vmb = float(vol[mb]) if mb is not None else 0.0
+        ratio = (vmb / vmu) if vmu else (float("inf") if vmb else 0.0)
+        if mb is not None and ratio >= RG2_BAD_MAX_BEAR:
+            status = "big_bear"
+        elif (
+            len(bulls) > len(bears)
+            and bv > sv * RG2_VOL_K
+            and ratio <= RG2_GOOD_MAX_BEAR
+            and dd >= RG2_BOTTOM_DD_PCT
+        ):
+            status = "red_fat"
         else:
-            dominance = "even"
-        stage = _rg2_stage(close, high, n - 1)
-        status = (
-            "red_fat"
-            if dominance == "bull" and stage == "bottom"
-            else ("green_fat" if dominance == "bear" and stage == "top" else "neutral")
-        )
-        tags = []
-        for t in burst:
-            st, up = _rg2_stage(close, high, t), close[t] >= open_[t]
-            tags.append(
-                {
-                    "bars_ago": n - 1 - t,
-                    "kind": ("底部爆量阳线" if up else "底部爆量阴线")
-                    if st == "bottom"
-                    else (
-                        ("顶部爆量阳线" if up else "顶部爆量阴线")
-                        if st == "top"
-                        else ("单根爆量阳线" if up else "单根爆量阴线")
-                    ),
-                    "tone": "good"
-                    if (st == "bottom" and not up)
-                    else ("bad" if (st == "top" and not up) else "note"),
-                    "vol_ratio": round(float(vol[t] / vmean), 2),
-                }
-            )
+            status = "neutral"
         return {
             "available": True,
             "status": status,
-            "dominance": dominance,
-            "stage": stage,
-            "bursts": tags,
             "detail": {
+                "bottom_i": lo,
+                "since_bottom": n - 1 - lo,
                 "bull_n": len(bulls),
                 "bear_n": len(bears),
-                "bull_vol": round(bv, 0),
-                "bear_vol": round(sv, 0),
-                "bull_body": round(bb, 3),
-                "bear_body": round(sb, 3),
-                "excluded_burst": len(burst),
+                "bull_vs_bear_vol": round(bv / sv, 3) if sv else None,
+                "max_bear_i": mb,
+                "max_bull_i": mu,
+                "max_bear_vs_bull": round(ratio, 3) if ratio != float("inf") else None,
+                "drawdown_pct": round(dd, 1),
             },
         }
     except Exception as exc:  # noqa: BLE001
