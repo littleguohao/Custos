@@ -113,12 +113,12 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 - **出货撤销名单退出普通 hit/miss 抽检**：`distribution_confirm.revoked` 是①/②的撤销名单，空名单 = 无撤销或不适用，不是漏判；mining_v1 的 12 条「-」不再要求标注。distribution 只抽 `risk_level`，提示补齐 none/watch/high 含义。
 - 出货显示复算（描述性）：48 条显示值与重算 0 错位；36 条 risk_level 样本中 18 个 watch，其中 17 条来自③阶梯放量下跌、1 条来自⑤绿肥红瘦。该构成供后续逐腿定义讨论，不在本轮直接改 live。
 
-### 出货 ①② 突破作废候选（2026-12-08，owner「加」）
+### 出货 ①② 突破作废（2026-12-08，owner「加」；v0.670 上 live）
 
 - 来由：R36 完美 B1 10 例按现行 1800 技术分复测，顶部放量阴线 −15 扣了 5 例；其中 002074 / 600366 / 688321 扣的是更早的阶段顶（高点是它之前 60 根最高，或次高点），之后收盘已站上那个高点，只有 002940 / 300689 扣在本轮上涨段的顶上。现行判法只要阴线还在近 60 根内就一直算，突破不作废。
 - 候选：阴线与高点之后任一根收盘 ≥ 高点 × `DIST2_BREAK_CLOSE`（1.0）⇒ 该阴线作废（`top_bear_bars(void_on_break=True)`，缺省关，live 不变）。J<13 抽样（5.7 万根）：①② 命中 45.2% → 37.1%（作废 17.9% 的命中）；非一波流 confirmed 14.6% 不变、revoked 43.8% → 43.0%。完美 B1 被扣 5 → 2 例。
 - 同问（owner「现在还都是 60 根吗」）：①② 改看 120 根会让完美 B1 被扣 5 → 9 例（多出的阴线在买点前 63~104 根），不改。
-- 图集 `top_bear_v2__mining_v1`（20 张：成立 10 + 边界 10，种子 20261218；边界 = 站上高点的比例 0.8~1.2 附近，含 5 张作废）。owner 复验后上 live：去掉开关，突破作废对 ①② 与非一波流撤销同时生效。
+- 图集 `top_bear_v2__mining_v1`（20 张：成立 10 + 边界 10，种子 20261218；边界 = 站上高点的比例 0.8~1.2 附近，含 5 张作废）。🔄 owner 2026-12-08「没问题 上live吧」：v0.670 上 live，去掉开关，突破作废对 ①② 与非一波流撤销同时生效；distribution 升 v9。
 
 ### 纯数值字段统一退出（2026-11-15，owner 拍板）
 
@@ -491,7 +491,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST2_PREV_YANG` | 3 | 阴线量须大于前 3 根里最大的阳线量（owner：只跟前面的阳线比；v0.577 由 5 改 3：#11 600505 06-07 比 4 根前的阳线小、比紧挨着的阳线大，owner 看是大；一字板收 = 开也算阳线） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_VOL_MA` | 1.5 | 且 ≥ 前 20 日均量 1.5 倍（过滤缩量区的小阴线） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_POS` | 0.65 | 次高点 ≥ 近 60 根最高 × 0.65（v0.577 由 0.7 改：#18 300157 高点放量在 0.69；更低的反弹高点不算） | active；R2 | 已标 · live 提示（v0.578） |
-| `distribution` | `DIST2_BREAK_CLOSE` | 1.0 | ①② 候选：阴线与高点之后任一根收盘 ≥ 高点 × 此值 ⇒ 顶部已被突破、该阴线作废（`void_on_break`，缺省关） | candidate | 候选（owner 2026-12-08「加」，待图集 `top_bear_v2` 复验） |
+| `distribution` | `DIST2_BREAK_CLOSE` | 1.0 | ①② 突破作废：阴线与高点之后任一根收盘 ≥ 高点 × 此值 ⇒ 顶部已被突破、该阴线作废（v0.670 起 live） | active；R2 | 已标 · live（v0.670；owner 看 `top_bear_v2__mining_v1` 后「没问题 上live吧」） |
 | `distribution` | `DIST2_MAX60` | 0.6 | 且 ≥ 前 60 根最大量 × 0.6（owner 2026-11-24：温和放量不算；owner 认的放量都在 0.84~0.96，存疑的在 0.20~0.40） | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST_DOUBLE_TOP_WIN` | 60 | ④ 双头只看近 60 根内的 MACD 平台顶（v0.594 起替代 DIST_TOP_WINDOW×2 的 20 根分型窗） | active；R2 | 已标 · live（`dist_more__mining_v2` ④ 5/5） |
 | `distribution` | `DIST5_PREV_WIN` | 10 | ⑤：「跟前面的阳量比」取顶部 10 根之前的 10 根阳线 | active；R2 | 已标 · live（v0.658；⑤ 两轮 12/12） |

@@ -687,6 +687,7 @@
 | 2026-12-07 | v0.667 | 1700 台账未知改硬门控（owner「改成拒绝生成1700报告」）：无当日成交且无当日无交易确认时 final_close_review 写盘前 SystemExit、run_1700 失败，不生成 / 不刷新 Markdown 或 JSON；真实成交或当日确认放行。🔄 v0.662 待确认降级报告停用，execution_review 缺口留痕保留 | owner 2026-12-07 | test_final_close_review_render 硬门控 |
 | 2026-12-07 | v0.668 | 1800 候选总表在「基本面」后新增「市值」列（owner）：直接展示既有 `financials.market_cap_yi` 总市值，单位亿元，缺失为 -；只改展示与列说明，不新增取数，不改打分、状态与排序 | owner 2026-12-07 | test_candidate_table / test_signal_labels + 当日报告验收 |
 | 2026-12-08 | v0.669 | 出货 ①② 候选「突破作废」（owner「加」）：阴线与高点之后收盘站上该高点 ⇒ 作废；`top_bear_bars(void_on_break)` 缺省关，live 不变。J<13 抽样 ①② 45.2% → 37.1%，R36 完美 B1 被扣 −15 由 5 例降到 2 例。calib_probe 新模块 `top_bear_v2`，出图集 top_bear_v2__mining_v1 待 owner 复验 | owner 2026-12-08 | test_calib_probe |
+| 2026-12-08 | v0.670 | 出货 ①② 突破作废上 live（owner 看图集「没问题 上live吧」）：顶部 / 次高点放量阴线之后只要有一天收盘站上对应高点，这根阴线不再算——技术分 −15 与非一波流撤销同时生效；删 void_on_break 开关。J<13 抽样 ①② 45.2% → 37.1%，R36 完美 B1 被扣 5 → 2 例。distribution v9、b1_structure v12 | owner 2026-12-08 | test_distribution_top_bear |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

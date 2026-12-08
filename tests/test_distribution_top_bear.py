@@ -59,3 +59,33 @@ def test_limit_up_flat_bar_counts_as_yang():
     open_[t - 1] = close[t - 1]
     vol[t - 1] = 4000
     assert dm.check_top_bear_volume(_df(close, open_, vol))["hit"] is False
+
+
+def _broken(last_close_vs_high: float):
+    """顶部放量阴后回落，最后一根收盘 = 顶部高点 × last_close_vs_high（v0.670 突破作废）。"""
+    close, open_, vol = _base()
+    t = 101
+    open_[t] = close[t] * 1.03
+    vol[t] = 3000
+    df = _df(close, open_, vol)
+    top = dm.top_bear_bars(df)[0][
+        "high"
+    ]  # 对应高点 = 平台顶所在红柱段最高价（不是阴线自己的最高价）
+    df.loc[119, "close"] = top * last_close_vs_high
+    df.loc[119, "open"] = df.loc[119, "close"] * 0.995
+    df.loc[119, "high"] = df.loc[119, "close"] * 1.01
+    return df, t
+
+
+def test_top_bear_void_once_close_breaks_high_v0670():
+    """owner 2026-12-08「加」：阴线与高点之后有收盘站上高点 ⇒ 顶部已被突破，这根阴线作废。"""
+    df, t = _broken(1.001)
+    assert dm.check_top_bear_volume(df)["hit"] is False
+    kept = dm.top_bear_bars(df, keep_void=True)
+    assert [b["i"] for b in kept] == [t] and kept[0]["void_i"] == 119
+
+
+def test_top_bear_kept_when_close_just_below_high_v0670():
+    df, t = _broken(0.999)
+    r = dm.check_top_bear_volume(df)
+    assert r["hit"] and r["bars"][0]["i"] == t and "void_i" not in r["bars"][0]

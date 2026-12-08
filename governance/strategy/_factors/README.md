@@ -105,7 +105,7 @@
 | 走势三态 | `b1_structure.check_swing_state` | v0.604：近 120 根全部平台点（`platform_window`），在最高 H 或最低 L 处切两段（每段 ≥4 点），每段首尾 H、L 都抬高 = 上涨、都降低 = 下跌、其余 = 横盘；两段不同 ⇒「X 转 Y」。v0.609 短末段例外：切点后不足 4 点、但最后一个点是窗口最低 L / 最高 H ⇒ 后段算下跌 / 上涨 |
 | 上涨段 / 回调段 | `b1_structure.rally_segment` | 最近平台顶 H 与前一平台底 L；H 之后 = 回调段 |
 | 价格区间 | `b1_structure.price_zone` | 走势三态最后一段上涨 = 顶部；有下跌段 = 底部 |
-| 顶部 / 次高点放量阴线 | `distribution.top_bear_bars` | owner 11-24 校准；高点 = 平台顶所在红柱段最高价 |
+| 顶部 / 次高点放量阴线 | `distribution.top_bear_bars` | owner 11-24 校准；高点 = 平台顶所在红柱段最高价；v0.670 起之后收盘站上高点即作废 |
 | MACD 背离 / 三打白骨精 | `macd_technics.macd_divergence_v2_arrays` | 绿柱和绿柱比、红柱和红柱比，同组多波峰按波 |
 | 涨停 | `code_utils.is_limit_up` | 收盘 = 涨停价或涨幅在 限幅 ± 0.2% |
 | 涨跌停幅度 | `code_utils.price_limit_pct` | 按代码前缀：主板 10、创业 / 科创 20、北交所 30 |

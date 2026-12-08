@@ -72,7 +72,7 @@
       ]
     },
     "b1_structure": {
-      "version": 11,
+      "version": 12,
       "source_digest": "a90ad7556be902d59b64",
       "history": [
         {
@@ -174,6 +174,11 @@
           "version": 11,
           "date": "2026-11-30",
           "change": "v0.626 删一波流 v3 / 非一波流 v2 / 五日 v2 旧候选，detect 不再输出 one_wave_v3（其余判定不变）"
+        },
+        {
+          "version": 12,
+          "date": "2026-12-08",
+          "change": "v0.670 非一波流撤销所用顶部放量阴线加突破作废（依赖 distribution.top_bear_bars）"
         }
       ]
     },
@@ -277,8 +282,8 @@
       ]
     },
     "distribution": {
-      "version": 8,
-      "source_digest": "56d3b88873712378014e",
+      "version": 9,
+      "source_digest": "24196fdf39245462c1d9",
       "history": [
         {
           "version": 1,
@@ -394,6 +399,11 @@
           "version": 8,
           "date": "2026-12-08",
           "refactor": "①② 候选「突破作废」加开关 void_on_break（缺省关，输出不变）"
+        },
+        {
+          "version": 9,
+          "date": "2026-12-08",
+          "change": "v0.670 ①② 顶部 / 次高点放量阴线加突破作废（owner 2026-12-08）"
         }
       ]
     },
