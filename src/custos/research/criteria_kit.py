@@ -380,6 +380,89 @@ def margin_delta_bounds(
     return out
 
 
+#: 交易汇总五项（单笔可加，按日 / 按段求和后仍可算 margin）：笔数、盈笔、亏笔、盈利和、亏损绝对值和
+MARGIN_SUM_KEYS = ("n", "nw", "nl", "sw", "sl")
+
+
+def margin_sums(rets: Any) -> tuple[float, float, float, float, float]:
+    """逐笔收益 ⇒ 五项和（``MARGIN_SUM_KEYS``；亏 = ret<0，平局计笔数不计盈亏，同 ``_weighted_margin``）。"""
+    import numpy as np  # noqa: PLC0415
+
+    r = np.asarray(rets, dtype=float)
+    win, loss = r > 0, r < 0
+    return (
+        float(len(r)),
+        float(win.sum()),
+        float(loss.sum()),
+        float(r[win].sum()),
+        float(-r[loss].sum()),
+    )
+
+
+def margin_of_sums(n: Any, nw: Any, nl: Any, sw: Any, sl: Any) -> Any:
+    """五项和 ⇒ margin（胜率 − 1/(1+盈亏比)；与 ``_weighted_margin`` 逐位同式，可向量化）。无盈 / 无亏 ⇒ NaN。"""
+    import numpy as np  # noqa: PLC0415
+
+    n, nw, nl = (np.asarray(x, dtype=float) for x in (n, nw, nl))
+    sw, sl = np.asarray(sw, dtype=float), np.asarray(sl, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        payoff = (sw / nw) / (sl / nl)
+        return nw / n - 1.0 / (1.0 + payoff)
+
+
+def cluster_margin_bounds(
+    sums_a: Any,
+    sums_b: Any = None,
+    *,
+    seed: Any,
+    n_boot: int = 2000,
+) -> dict[str, Any]:
+    """按簇整簇重抽的 margin 95% 区间（单一来源，v0.671 R53）。
+
+    ``sums_*`` = 逐簇五项和，形状 (k, 5)（列序 ``MARGIN_SUM_KEYS``）。只给 a ⇒ margin(a) 的区间；
+    给 b ⇒ margin(a) − margin(b) 的区间，**两组各自独立重抽**（不配对：两组是不同的交易，没有共同噪声可对消；
+    配对比较用 ``margin_delta_bounds``）。返回 ``{point, lo, hi, se, n_clusters_a, n_clusters_b}``；
+    任一组簇数 < 2 ⇒ 区间 None（点估计照给）；有效重抽 < max(20, n_boot/2) ⇒ 区间 None。"""
+    import numpy as np  # noqa: PLC0415
+
+    a = np.asarray(sums_a, dtype=float).reshape(-1, 5)
+    b = None if sums_b is None else np.asarray(sums_b, dtype=float).reshape(-1, 5)
+    out: dict[str, Any] = {
+        "point": None,
+        "lo": None,
+        "hi": None,
+        "se": None,
+        "n_clusters_a": int(len(a)),
+        "n_clusters_b": None if b is None else int(len(b)),
+    }
+
+    def m(x: Any) -> Any:
+        return margin_of_sums(*(x[..., j] for j in range(5)))
+
+    if not len(a) or (b is not None and not len(b)):
+        return out
+    pt = float(m(a.sum(axis=0))) - (0.0 if b is None else float(m(b.sum(axis=0))))
+    out["point"] = pt if pt == pt else None
+    if len(a) < 2 or (b is not None and len(b) < 2):
+        return out
+    rng = np.random.default_rng(seed)
+    wa = rng.multinomial(len(a), np.full(len(a), 1.0 / len(a)), size=n_boot).astype(
+        float
+    )
+    d = m(wa @ a)
+    if b is not None:
+        wb = rng.multinomial(len(b), np.full(len(b), 1.0 / len(b)), size=n_boot).astype(
+            float
+        )
+        d = d - m(wb @ b)
+    d = d[np.isfinite(d)]
+    if len(d) >= max(20, n_boot // 2):
+        out["lo"] = float(np.quantile(d, 0.025))
+        out["hi"] = float(np.quantile(d, 0.975))
+        out["se"] = float(np.std(d, ddof=1))
+    return out
+
+
 def yearly_stability(
     per_year: dict[Any, dict[str, Any]],
     *,

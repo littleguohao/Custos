@@ -688,6 +688,7 @@
 | 2026-12-07 | v0.668 | 1800 候选总表在「基本面」后新增「市值」列（owner）：直接展示既有 `financials.market_cap_yi` 总市值，单位亿元，缺失为 -；只改展示与列说明，不新增取数，不改打分、状态与排序 | owner 2026-12-07 | test_candidate_table / test_signal_labels + 当日报告验收 |
 | 2026-12-08 | v0.669 | 出货 ①② 候选「突破作废」（owner「加」）：阴线与高点之后收盘站上该高点 ⇒ 作废；`top_bear_bars(void_on_break)` 缺省关，live 不变。J<13 抽样 ①② 45.2% → 37.1%，R36 完美 B1 被扣 −15 由 5 例降到 2 例。calib_probe 新模块 `top_bear_v2`，出图集 top_bear_v2__mining_v1 待 owner 复验 | owner 2026-12-08 | test_calib_probe |
 | 2026-12-08 | v0.670 | 出货 ①② 突破作废上 live（owner 看图集「没问题 上live吧」）：顶部 / 次高点放量阴线之后只要有一天收盘站上对应高点，这根阴线不再算——技术分 −15 与非一波流撤销同时生效；删 void_on_break 开关。J<13 抽样 ①② 45.2% → 37.1%，R36 完美 B1 被扣 5 → 2 例。distribution v9、b1_structure v12 | owner 2026-12-08 | test_distribution_top_bear |
+| 2026-12-08 | v0.671 | R53 工具 `amv_two_day_b1_study`（owner「写好提交上来」）：S0 / S1 全程重放，J<13 按现行出场逐日汇总、按状态段整段重抽，C1~C4 + 四态；criteria_kit 新增五项和 margin 与不配对段簇区间件；快照模式拒跑。开发机功效摸底：A 段 E − L 的 MDE 约 0.2~0.3 ≫ 非劣界 0.05，暂不跑，待 owner 定改问法 | owner 2026-12-08 | test_amv_two_day_b1_study / test_criteria_kit / test_result_digest |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

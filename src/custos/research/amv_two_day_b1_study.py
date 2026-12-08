@@ -1,0 +1,682 @@
+# -*- coding: utf-8 -*-
+"""R53 0AMV「连续 2 日合计 >4%」翻多 × B1 交易质量（v0.671，预注册见 ``governance/research/R53_amv_two_day_long_b1.md``）。
+
+- 状态：0AMV 台账 confirmed 逐日增量全程重放 S0（现行）与 S1（+ 两日翻多），口径与实现复用 R51
+  ``amv_regime_study.replay``。S0 做多 ⊆ S1 做多 ⇒ 逐日分三组：L（S0 做多）/ E（S1 做多而 S0 不是）/ D（其余）。
+- 交易：日 J<13（``bt.j_low_gate``）collect_all，每个信号日一笔，``plan_rules_replay.LIVE_PARAMS`` 出场，成本 25bp；
+  副读数 ``LIVE_ALT_PARAMS``（−7%）与 50bp 成本只报不判。只读挖掘 A / B，K 线截到段末，进场不晚于段末隔离带。
+- 读数按「状态段」整段重抽（同段交易受同一段行情驱动）：逐日汇总五项和（``criteria_kit.MARGIN_SUM_KEYS``），
+  段 = 同组连续交易日；E 的区间与 E − L（不配对）用 ``criteria_kit.cluster_margin_bounds``。
+- 判据（写死）：C1 A 段 E 段数 ≥20 且 L 段数 ≥20；C2 A 段 E margin 下界 >0 且 E − L 下界 > −0.05；
+  C3 B 段 E margin 点估计 >0 且 E − L 点估计 > −0.05（不过 ⇒ 最高 provisional，B 段约 7 段功效不足，不判 falsified）；
+  C4 在同段 D 日里按 E 段长度分布整段随机放开（N=200、上限 10×N、过门 = 放开段里有交易的段数 ≥20），
+  E 的 A 段 margin > ``criteria_kit.q95``。四态 ``verdict_four_state``。
+
+快照模式没有逐日 0AMV 读数（只有重放好的 S0）⇒ 拒跑（S1 只能在生产机重放）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import bisect
+import json
+import random
+import sys
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+import numpy as np
+
+from custos.core.paths import LOGS, RESEARCH_DIR
+from custos.research import criteria_kit as kit
+from custos.research import load_window as lw
+
+CRITERIA_VERSION = "v0.671"
+COST_BPS = 25.0
+SIDE_BPS = 50.0
+N_RANDOM = 200
+C4_MIN_POOL = 50
+N_BOOT = 2000
+MIN_SEGS = 20
+NONINF = 0.05  # 非劣界 δ（A 段 MDE 中值，预注册写死）
+BIG_PCT = 20.0
+LONG = "做多"
+SEGS = {"mining_a": lw.SEG_MINING_A, "mining_b": lw.SEG_MINING_B}
+GROUPS = ("L", "E", "D")
+
+#: 逐日汇总列：主读数五项 + 大单 / 止损 / 持有和；副成本五项；副出场（−7%）五项
+COLS = (
+    "n", "nw", "nl", "sw", "sl", "n_big", "n_stop", "s_hold",
+    "c_n", "c_nw", "c_nl", "c_sw", "c_sl",
+    "a_n", "a_nw", "a_nl", "a_sw", "a_sl",
+)  # fmt: skip
+_IX = {k: i for i, k in enumerate(COLS)}
+_BASE = [_IX[k] for k in kit.MARGIN_SUM_KEYS]
+_SIDE = [_IX["c_" + k] for k in kit.MARGIN_SUM_KEYS]
+_ALT = [_IX["a_" + k] for k in kit.MARGIN_SUM_KEYS]
+
+
+# ---------------------------------------------------------------------------
+# 状态序列与分组
+# ---------------------------------------------------------------------------
+
+
+def state_maps(
+    records: list[dict[str, Any]], calendar: list[str]
+) -> tuple[Callable[[str], str], Callable[[str], str]]:
+    """台账记录 ⇒ (S0, S1) 的 as-of 查询函数（最近 ≤ 当日的记录状态；之前 ⇒ 中性）。"""
+    from custos.research import amv_regime_study as ars  # noqa: PLC0415
+
+    def asof(rows: list[dict[str, Any]]) -> Callable[[str], str]:
+        ds = [r["date"] for r in rows]
+        st = [r["state"] for r in rows]
+
+        def f(d: str) -> str:
+            k = bisect.bisect_right(ds, d) - 1
+            return st[k] if k >= 0 else "中性"
+
+        return f
+
+    return asof(ars.replay(records, "S0", calendar)), asof(
+        ars.replay(records, "S1", calendar)
+    )
+
+
+def day_groups(
+    days: list[str], s0: Callable[[str], str], s1: Callable[[str], str]
+) -> tuple[dict[str, str], dict[str, int], int]:
+    """逐交易日分组 L / E / D 与段号（同组连续交易日 = 一段）；返回 (组, 段号, S0 做多而 S1 不是的天数)。"""
+    grp: dict[str, str] = {}
+    seg: dict[str, int] = {}
+    bad = 0
+    sid, prev = -1, None
+    for d in days:
+        a, b = s0(d) == LONG, s1(d) == LONG
+        g = "L" if a else ("E" if b else "D")
+        bad += int(a and not b)
+        if g != prev:
+            sid += 1
+            prev = g
+        grp[d], seg[d] = g, sid
+    return grp, seg, bad
+
+
+def window_days(calendar: list[str], seg: str) -> list[str]:
+    s, e = SEGS[seg]
+    end = min(e, lw.entry_deadline(e))
+    return [d for d in calendar if s <= d <= end]
+
+
+# ---------------------------------------------------------------------------
+# 逐票：信号 + 现行出场 ⇒ 逐日汇总
+# ---------------------------------------------------------------------------
+
+
+def _trades(code: str, d: Any, params: dict[str, Any]) -> list[dict[str, Any]]:
+    from custos.research import backtest_factors as bt  # noqa: PLC0415
+
+    return bt.evaluate_trades(
+        {code: d},
+        scorer=bt.SCORERS["baseline"],
+        entry_gate=bt.j_low_gate,
+        amv_regime=None,  # 全部 J<13 信号日，按状态分组在汇总时做
+        cost_bps=COST_BPS,
+        collect_all=True,
+        **params,
+    )
+
+
+def code_day_stats(code: str, df: Any, seg: str) -> dict[str, Any]:
+    """单票单段：每个进场日的汇总行（``COLS``）+ 段末未平剔除数。K 线截到段末，进场日 ∈ [段首, 隔离带]。"""
+    from custos.research import backtest_factors as bt  # noqa: PLC0415
+    from custos.research import plan_rules_replay as prr  # noqa: PLC0415
+
+    s, e = SEGS[seg]
+    deadline = lw.entry_deadline(e)
+    ds = df["date"].astype(str).str[:10].tolist()
+    inseg = [k for k, x in enumerate(ds) if x <= e]
+    out: dict[str, Any] = {"days": {}, "n_open_end": 0}
+    if not inseg:
+        return out
+    d = df.iloc[: inseg[-1] + 1].reset_index(drop=True)
+    alt = {
+        (str(t["entry_date"])[:10]): t
+        for t in _trades(code, d, prr.LIVE_ALT_PARAMS)
+        if not bt.is_unrealized_reason(t.get("reason"))
+    }
+    for t in _trades(code, d, prr.LIVE_PARAMS):
+        day = str(t["entry_date"])[:10]
+        if not (s <= day <= deadline):
+            continue
+        if bt.is_unrealized_reason(t.get("reason")):
+            out["n_open_end"] += 1
+            continue
+        r = float(t["ret"]) * 100  # 已扣 25bp
+        row = out["days"].setdefault(day, [0.0] * len(COLS))
+        for off, v in ((0, r), (8, r - (SIDE_BPS - COST_BPS) / 100)):
+            row[off] += 1
+            if v > 0:
+                row[off + 1] += 1
+                row[off + 3] += v
+            elif v < 0:
+                row[off + 2] += 1
+                row[off + 4] -= v
+        row[_IX["n_big"]] += float(r >= BIG_PCT)
+        row[_IX["n_stop"]] += float("stop" in str(t.get("reason")))
+        row[_IX["s_hold"]] += float(t.get("holding") or 0)
+        ta = alt.get(day)
+        if ta is not None:
+            ra = float(ta["ret"]) * 100
+            row[_IX["a_n"]] += 1
+            if ra > 0:
+                row[_IX["a_nw"]] += 1
+                row[_IX["a_sw"]] += ra
+            elif ra < 0:
+                row[_IX["a_nl"]] += 1
+                row[_IX["a_sl"]] -= ra
+    return out
+
+
+def merge_day_stats(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    days: dict[str, np.ndarray] = {}
+    n_oe = 0
+    for p in parts:
+        n_oe += int(p.get("n_open_end", 0))
+        for d, row in p["days"].items():
+            if d in days:
+                days[d] += np.asarray(row, float)
+            else:
+                days[d] = np.asarray(row, float)
+    return {"days": days, "n_open_end": n_oe}
+
+
+# ---------------------------------------------------------------------------
+# 读数与判据
+# ---------------------------------------------------------------------------
+
+
+def _seg_sums(
+    days: list[str],
+    stats: dict[str, np.ndarray],
+    grp: dict[str, str],
+    seg: dict[str, int],
+    g: str,
+) -> dict[int, np.ndarray]:
+    """组 g 的逐段汇总（只含有交易的段）。"""
+    out: dict[int, np.ndarray] = {}
+    for d in days:
+        if grp[d] != g or d not in stats:
+            continue
+        sid = seg[d]
+        out[sid] = out[sid] + stats[d] if sid in out else stats[d].copy()
+    return out
+
+
+def _total(sums: dict[int, np.ndarray]) -> np.ndarray:
+    tot = np.zeros(len(COLS))
+    for v in sums.values():
+        tot = tot + v
+    return tot
+
+
+def _m(x: np.ndarray, cols: list[int]) -> Optional[float]:
+    v = float(kit.margin_of_sums(*(x[c] for c in cols)))
+    return v if v == v else None
+
+
+def group_reading(
+    sums: dict[int, np.ndarray], n_days: int, n_segs_all: int
+) -> dict[str, Any]:
+    tot = _total(sums)
+    n = float(tot[_IX["n"]])
+    return {
+        "n_days": n_days,
+        "n_segments": n_segs_all,
+        "n_segments_traded": len(sums),
+        "n_trades": int(n),
+        "margin": _m(tot, _BASE) if n else None,
+        "margin_side_cost": _m(tot, _SIDE) if n else None,
+        "margin_alt_exit": _m(tot, _ALT) if tot[_IX["a_n"]] else None,
+        "win_rate": round(tot[_IX["nw"]] / n, 4) if n else None,
+        "mean_ret": round((tot[_IX["sw"]] - tot[_IX["sl"]]) / n, 3) if n else None,
+        "payoff": (
+            round(
+                (tot[_IX["sw"]] / tot[_IX["nw"]]) / (tot[_IX["sl"]] / tot[_IX["nl"]]), 3
+            )
+            if tot[_IX["nw"]] and tot[_IX["nl"]] and tot[_IX["sl"]]
+            else None
+        ),
+        "p_big": round(tot[_IX["n_big"]] / n, 4) if n else None,
+        "stop_share": round(tot[_IX["n_stop"]] / n, 4) if n else None,
+        "mean_holding": round(tot[_IX["s_hold"]] / n, 2) if n else None,
+    }
+
+
+def _bounds(
+    a: dict[int, np.ndarray],
+    b: Optional[dict[int, np.ndarray]],
+    cols: list[int],
+    seed: int,
+    n_boot: int,
+) -> dict[str, Any]:
+    sa = [v[cols] for v in a.values()]
+    sb = None if b is None else [v[cols] for v in b.values()]
+    return kit.cluster_margin_bounds(sa, sb, seed=seed, n_boot=n_boot)
+
+
+def _runs(days: list[str], grp: dict[str, str], g: str) -> list[list[str]]:
+    out: list[list[str]] = []
+    cur: list[str] = []
+    for d in days:
+        if grp[d] == g:
+            cur.append(d)
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return out
+
+
+def random_arm(
+    days: list[str],
+    stats: dict[str, np.ndarray],
+    grp: dict[str, str],
+    rng: random.Random,
+) -> Optional[dict[str, Any]]:
+    """C4 一条随机臂：按 E 段长度（随机顺序）在 D 段里整段放开同样多的天数，块不重叠；放不下 ⇒ None。"""
+    lens = [len(r) for r in _runs(days, grp, "E")]
+    d_runs = _runs(days, grp, "D")
+    if not lens or not d_runs:
+        return None
+    rng.shuffle(lens)
+    taken: list[set[int]] = [set() for _ in d_runs]
+    blocks: list[list[str]] = []
+    for ln in lens:
+        fits = [k for k, r in enumerate(d_runs) if len(r) >= ln]
+        placed = False
+        for _try in range(50):
+            if not fits:
+                break
+            k = rng.choice(fits)
+            st = rng.randint(0, len(d_runs[k]) - ln)
+            span = set(range(st, st + ln))
+            if span & taken[k]:
+                continue
+            taken[k] |= span
+            blocks.append(d_runs[k][st : st + ln])
+            placed = True
+            break
+        if not placed:
+            return None
+    seg_sums = [
+        sum((stats[d] for d in b if d in stats), np.zeros(len(COLS))) for b in blocks
+    ]
+    traded = [x for x in seg_sums if x[_IX["n"]] > 0]
+    tot = sum(traded, np.zeros(len(COLS)))
+    return {
+        "n_segments_traded": len(traded),
+        "margin": _m(tot, _BASE) if tot[_IX["n"]] else None,
+    }
+
+
+def random_pool(
+    days: list[str],
+    stats: dict[str, np.ndarray],
+    grp: dict[str, str],
+    n: int,
+    seed: int,
+) -> dict[str, Any]:
+    rng = random.Random(seed)
+
+    def evaluate(_i: int) -> Optional[float]:
+        r = random_arm(days, stats, grp, rng)
+        if r is None or r["margin"] is None or r["n_segments_traded"] < MIN_SEGS:
+            return None
+        return float(r["margin"])
+
+    return kit.assemble_c4_pool(n, evaluate, cap_factor=10)
+
+
+def _per_year(days, stats, grp, seg, seed, n_boot) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for y in sorted({d[:4] for d in days}):
+        dy = [d for d in days if d[:4] == y]
+        e = _seg_sums(dy, stats, grp, seg, "E")
+        lsum = _seg_sums(dy, stats, grp, seg, "L")
+        ge = group_reading(
+            e,
+            sum(grp[d] == "E" for d in dy),
+            len({seg[d] for d in dy if grp[d] == "E"}),
+        )
+        out[y] = {
+            "E_days": ge["n_days"],
+            "E_segments": ge["n_segments"],
+            "E_trades": ge["n_trades"],
+            "E_margin": ge["margin"],
+            "L_margin": group_reading(lsum, 0, 0)["margin"],
+            "E_minus_L": _bounds(e, lsum, _BASE, seed + int(y), n_boot)["point"]
+            if e and lsum
+            else None,
+        }
+    return out
+
+
+def _power(
+    e: dict[int, np.ndarray], b_e: dict[str, Any], b_el: dict[str, Any]
+) -> dict[str, Any]:
+    """功效：MDE = 2.8 × 段簇重抽 SE（实测，含段级行情与盈亏比噪声）；``power_mde`` 公式情景只作下界
+    （它只算胜率噪声；开发机摸底 SE 随票数不降，段级行情主导）。判读前先看 ``mde_E_minus_L`` 是否 ≤ 非劣界。"""
+    from custos.research import power_mde as pm  # noqa: PLC0415
+
+    tot = _total(e)
+    n, k = int(tot[_IX["n"]]), len(e)
+    wr = tot[_IX["nw"]] / n if n else None
+    out: dict[str, Any] = {
+        "n_trades": n,
+        "n_segments": k,
+        "wr": None if wr is None else round(float(wr), 4),
+        "se_E": b_e.get("se"),
+        "se_E_minus_L": b_el.get("se"),
+        "mde_E": None if b_e.get("se") is None else round(pm.MDE_K * b_e["se"], 4),
+        "mde_E_minus_L": None
+        if b_el.get("se") is None
+        else round(pm.MDE_K * b_el["se"], 4),
+        "noninferiority_margin": NONINF,
+    }
+    if n and wr is not None and 0 < wr < 1 and k:
+        m = n / k
+        out["mde_formula_lower_bound"] = {
+            str(icc): round(pm.mde(float(wr), n, 0.0, 1 + (m - 1) * icc), 4)
+            for icc in (0.0, 0.02, 0.05)
+        }
+    return out
+
+
+def judge(
+    calendar: list[str],
+    s0: Callable[[str], str],
+    s1: Callable[[str], str],
+    stats_by_seg: dict[str, dict[str, Any]],
+    *,
+    n_random: int = N_RANDOM,
+    n_boot: int = N_BOOT,
+    seed: int = 0,
+) -> dict[str, Any]:
+    windows: dict[str, Any] = {}
+    for k, w in enumerate(SEGS):
+        days = window_days(calendar, w)
+        grp, seg, bad = day_groups(days, s0, s1)
+        stats = (stats_by_seg.get(w) or {}).get("days") or {}
+        sums = {g: _seg_sums(days, stats, grp, seg, g) for g in GROUPS}
+        reads = {
+            g: group_reading(
+                sums[g],
+                sum(grp[d] == g for d in days),
+                len({seg[d] for d in days if grp[d] == g}),
+            )
+            for g in GROUPS
+        }
+        b_e = _bounds(sums["E"], None, _BASE, seed + 11 * k, n_boot)
+        b_el = _bounds(sums["E"], sums["L"], _BASE, seed + 13 * k, n_boot)
+        b_el_side = _bounds(sums["E"], sums["L"], _SIDE, seed + 17 * k, n_boot)
+        b_el_alt = _bounds(sums["E"], sums["L"], _ALT, seed + 19 * k, n_boot)
+        c4p = random_pool(days, stats, grp, n_random, seed + 101 * k)
+        c4_state = kit.c4_state_of(
+            c4p["pool"], min_pool=C4_MIN_POOL, plan_delta=reads["E"]["margin"]
+        )
+        windows[w] = {
+            "span": [days[0], days[-1]] if days else None,
+            "n_open_end_dropped": int((stats_by_seg.get(w) or {}).get("n_open_end", 0)),
+            "s0_long_not_s1": bad,
+            "groups": reads,
+            "E_margin_bounds": b_e,
+            "E_minus_L": b_el,
+            "E_minus_L_side_cost": b_el_side,
+            "E_minus_L_alt_exit": b_el_alt,
+            "c4": {
+                "state": c4_state,
+                "threshold": kit.q95(c4p["pool"]),
+                "pool_n": len(c4p["pool"]),
+                "evaluated": c4p["evaluated"],
+                "gate_pass_rate": c4p["gate_pass_rate"],
+            },
+            "power": _power(sums["E"], b_e, b_el),
+            "by_year": _per_year(
+                days, stats, grp, seg, seed + 23 * k, max(200, n_boot // 5)
+            ),
+        }
+    a, b = windows["mining_a"], windows["mining_b"]
+    c1 = (
+        a["groups"]["E"]["n_segments_traded"] >= MIN_SEGS
+        and a["groups"]["L"]["n_segments_traded"] >= MIN_SEGS
+    )
+    lo_e, lo_d = a["E_margin_bounds"]["lo"], a["E_minus_L"]["lo"]
+    c2: Optional[bool] = (
+        None if lo_e is None or lo_d is None else bool(lo_e > 0 and lo_d > -NONINF)
+    )
+    pe, pd_ = b["groups"]["E"]["margin"], b["E_minus_L"]["point"]
+    c3 = bool(pe is not None and pd_ is not None and pe > 0 and pd_ > -NONINF)
+    # C3 不过 ⇒ 最高 provisional（预注册：B 段功效不足，不判 falsified）⇒ 传 None 而不是 False
+    verdict = kit.verdict_four_state(
+        c1_ok=c1, c2_ok=c2, c3_ok=True if c3 else None, c4_state=a["c4"]["state"]
+    )
+    return {
+        "windows": windows,
+        "C1": c1,
+        "C2": c2,
+        "C3": c3,
+        "C4": a["c4"]["state"],
+        "verdict": verdict,
+    }
+
+
+def perfect_b1_states(
+    s0: Callable[[str], str], s1: Callable[[str], str]
+) -> list[dict[str, Any]]:
+    """R36 完美 B1 买点日在 S0 / S1 下的状态（描述，只读状态序列）。"""
+    from custos.core.paths import read_json  # noqa: PLC0415
+
+    marks = (read_json(RESEARCH_DIR / "R36_perfect_b1_marks.json", {}) or {}).get(
+        "marks"
+    ) or []
+    return [
+        {
+            "code": m["code"],
+            "date": m["buy_date"],
+            "S0": s0(m["buy_date"]),
+            "S1": s1(m["buy_date"]),
+        }
+        for m in marks
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 生产路径
+# ---------------------------------------------------------------------------
+
+_W: dict[str, Any] = {}
+
+
+def _w_init(count: int) -> None:
+    _W["count"] = count
+
+
+def _w_code(code: str) -> dict[str, dict[str, Any]]:
+    from custos.research import backtest_factors as bt  # noqa: PLC0415
+
+    res: dict[str, dict[str, Any]] = {}
+    for seg, (s, e) in SEGS.items():
+        df = bt._load_one_bars(code, _W["count"], s, e, warmup_bars=300)
+        res[seg] = (
+            code_day_stats(code, df, seg)
+            if df is not None and len(df) >= 150
+            else {"days": {}, "n_open_end": 0}
+        )
+    return res
+
+
+def _production_regime() -> tuple[
+    list[str], Callable[[str], str], Callable[[str], str]
+]:
+    from custos.datasource.local_tdx import local_tdx_data  # noqa: PLC0415
+    from custos.research import backtest_factors as bt  # noqa: PLC0415
+    from custos.research import score_return_study as srs  # noqa: PLC0415
+
+    if bt.is_snapshot_mode():
+        raise RuntimeError(
+            "R53 须读 0AMV 台账逐日增量重放 S1；快照模式只有重放好的 S0 序列——请在生产机跑"
+        )
+    records = bt._amv_ledger_records("0000-00-00", None)
+    if not records:
+        raise RuntimeError("0AMV 台账读不到——不落盘")
+    idx = local_tdx_data.get_ohlcv_table(srs.INDEX_CODE, count=100000)
+    calendar = sorted({str(d)[:10] for d in idx["date"]})
+    s0, s1 = state_maps(records, calendar)
+    return calendar, s0, s1
+
+
+def _production_stats(args: Any) -> dict[str, dict[str, Any]]:
+    from custos.research import backtest_factors as bt  # noqa: PLC0415
+    from custos.research.exit_c5_terminal import check_reach  # noqa: PLC0415
+
+    ns = argparse.Namespace(
+        codes_file=args.codes_file,
+        universe_local=args.universe_local,
+        universe_sample=args.universe_sample,
+        seed=args.universe_seed,
+        codes=args.codes,
+    )
+    codes = bt._resolve_universe(ns, _build_parser())
+    args.universe_meta = getattr(ns, "universe_meta", None)
+    check_reach(args.count, lw.SEG_MINING_A[0])
+    parts: dict[str, list[dict[str, Any]]] = {s: [] for s in SEGS}
+    procs = int(args.warm_procs or 0)
+    if procs > 1:
+        from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+        with ProcessPoolExecutor(
+            procs, initializer=_w_init, initargs=(args.count,)
+        ) as ex:
+            for k, r in enumerate(ex.map(_w_code, codes, chunksize=4), 1):
+                for s in SEGS:
+                    parts[s].append(r[s])
+                if k % 500 == 0:
+                    print(f"[R53] {k}/{len(codes)}", file=sys.stderr)
+    else:
+        _w_init(args.count)
+        for c in codes:
+            r = _w_code(c)
+            for s in SEGS:
+                parts[s].append(r[s])
+    return {s: merge_day_stats(parts[s]) for s in SEGS}
+
+
+def run_study(
+    args: Any,
+    *,
+    regime_fn: Optional[
+        Callable[[], tuple[list[str], Callable[[str], str], Callable[[str], str]]]
+    ] = None,
+    stats_fn: Optional[Callable[[Any], dict[str, dict[str, Any]]]] = None,
+) -> dict[str, Any]:
+    from custos.research import provenance as pv  # noqa: PLC0415
+
+    for nm, (s, e) in SEGS.items():
+        bad = lw.mining_violation(s, e)
+        if bad:
+            raise RuntimeError(f"amv_two_day_b1_study 窗口校验失败 {nm}: {bad}")
+    calendar, s0, s1 = (regime_fn or _production_regime)()
+    stats = (stats_fn or _production_stats)(args)
+    if not any((stats.get(s) or {}).get("days") for s in SEGS):
+        raise RuntimeError("空结果护栏：两挖掘段 0 笔 B1 交易——不落盘")
+    res = judge(
+        calendar,
+        s0,
+        s1,
+        stats,
+        n_random=args.n_random,
+        n_boot=args.n_boot,
+        seed=args.seed,
+    )
+    last = max(
+        (d for s in SEGS for d in (stats.get(s) or {}).get("days", {})), default=None
+    )
+    return {
+        "unit": "R53",
+        "kind": "r53",
+        "tag": args.tag,
+        "criteria_version": CRITERIA_VERSION,
+        "noninferiority_margin": NONINF,
+        **res,
+        "perfect_b1_states": perfect_b1_states(s0, s1),
+        "window_usage": {
+            "window": "not_read",
+            "k": None,
+            "note": "只读挖掘 A∪B——判定段只用于 0AMV 状态延续、不出读数、window_usage 不登记",
+        },
+        "provenance": pv.build(
+            args,
+            unit="R53",
+            criteria_version=CRITERIA_VERSION,
+            pre_reg_doc=RESEARCH_DIR / "R53_amv_two_day_long_b1.md",
+            data_last_date=last,
+        ),
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        description="R53 0AMV 两日合计 >4% 翻多 × B1 交易质量（只读挖掘 A∪B；须读 0AMV 台账逐日增量，快照模式拒跑）"
+    )
+    ap.add_argument("--codes", default="")
+    ap.add_argument("--codes-file", default="")
+    ap.add_argument("--universe-local", action="store_true")
+    ap.add_argument("--universe-sample", type=int, default=0)
+    ap.add_argument("--universe-seed", type=int, default=0)
+    ap.add_argument("--count", type=int, default=100000)
+    ap.add_argument(
+        "--warm-procs",
+        type=int,
+        default=0,
+        help="逐票进程并行路数（建议 = 物理核数 − 2）",
+    )
+    ap.add_argument(
+        "--n-random", type=int, default=N_RANDOM, help="C4 随机臂数（预注册 200）"
+    )
+    ap.add_argument(
+        "--n-boot", type=int, default=N_BOOT, help="段簇重抽次数（预注册 2000）"
+    )
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--tag", default="r53_v1")
+    ap.add_argument("--out-dir", default=str(LOGS / "amv_two_day_b1"))
+    return ap
+
+
+def main(argv: Optional[list[str]] = None, **inj: Any) -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+    args = _build_parser().parse_args(argv)
+    args.cmdline = " ".join(
+        sys.argv if argv is None else ["amv_two_day_b1_study", *argv]
+    )
+    try:
+        rep = run_study(args, **inj)
+    except (RuntimeError, ValueError) as exc:
+        print(f"[FAIL] {exc}", file=sys.stderr)
+        return 2
+    out = Path(args.out_dir) / f"_amv_two_day_b1__{args.tag}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(rep, ensure_ascii=False, indent=2, default=str, allow_nan=True),
+        encoding="utf-8",
+    )
+    print(
+        f"[R53] C1={rep['C1']} C2={rep['C2']} C3={rep['C3']} C4={rep['C4']} ⇒ {rep['verdict']}"
+    )
+    print(f"[OK] 写出 {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

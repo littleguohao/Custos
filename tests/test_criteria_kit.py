@@ -228,3 +228,39 @@ class TestClusterDraw:
         assert all(v > 0 for v in counts.values())
         # 计数按簇（30 簇二项波动）而非逐笔恒等 30/30/30
         assert not all(v == 30 for v in counts.values())
+
+
+# ── v0.671 R53：五项和 margin 与段簇区间 ─────────────────────────────────────
+
+
+def test_margin_of_sums_equals_weighted_margin_v0671():
+    import numpy as np
+
+    from custos.research import criteria_kit as kit
+
+    rng = np.random.default_rng(0)
+    r = rng.normal(0.3, 6.0, 500)
+    r[:7] = 0.0  # 平局计笔数不计盈亏
+    a = float(kit.margin_of_sums(*kit.margin_sums(r)))
+    b = float(kit._weighted_margin(np.ones((1, len(r))), r)[0])
+    assert abs(a - b) < 1e-12
+
+
+def test_cluster_margin_bounds_single_and_unpaired_v0671():
+    import numpy as np
+
+    from custos.research import criteria_kit as kit
+
+    rng = np.random.default_rng(1)
+    good = [kit.margin_sums(rng.normal(2.0, 6.0, 80)) for _ in range(40)]
+    bad = [kit.margin_sums(rng.normal(-2.0, 6.0, 80)) for _ in range(40)]
+    one = kit.cluster_margin_bounds(good, seed=3, n_boot=500)
+    assert one["lo"] is not None and one["lo"] > 0 and one["n_clusters_b"] is None
+    diff = kit.cluster_margin_bounds(good, bad, seed=3, n_boot=500)
+    assert diff["lo"] > 0 and diff["n_clusters_a"] == 40 and diff["n_clusters_b"] == 40
+    whole = float(kit.margin_of_sums(*np.asarray(good).sum(axis=0)))
+    assert abs(one["point"] - whole) < 1e-12
+    # 簇数 < 2 ⇒ 只给点估计
+    tiny = kit.cluster_margin_bounds(good[:1], seed=0, n_boot=100)
+    assert tiny["point"] is not None and tiny["lo"] is None
+    assert kit.cluster_margin_bounds([], seed=0)["point"] is None

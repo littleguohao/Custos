@@ -299,3 +299,9 @@ def test_r52(tmp_path):
     import test_remark_entry_study as tre
 
     _assert_complete("r52", _dump(tmp_path, "r52", tre.world_report(tmp_path)))
+
+
+def test_r53(tmp_path):
+    import test_amv_two_day_b1_study as tat
+
+    _assert_complete("r53", _dump(tmp_path, "r53", tat.world_report(tmp_path)))
