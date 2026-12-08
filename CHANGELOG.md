@@ -686,6 +686,7 @@
 | 2026-12-07 | v0.666 | 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner「这里的量比指的是通达信中的量比值」「可以」；TODO #130 闭环）：选股链与持仓链同口径，持仓 P3 文案同步；极致缩量 +15 不变。J<13 两轮有对错 37 张新 35 / 旧 19；J<13 抽样反转 K 5.2% → 34.2%（估）。研究侧 reversal_k_gate 仍钉旧口径 | owner 2026-12-07 | test_reversal_k_vol_ratio_v0666 |
 | 2026-12-07 | v0.667 | 1700 台账未知改硬门控（owner「改成拒绝生成1700报告」）：无当日成交且无当日无交易确认时 final_close_review 写盘前 SystemExit、run_1700 失败，不生成 / 不刷新 Markdown 或 JSON；真实成交或当日确认放行。🔄 v0.662 待确认降级报告停用，execution_review 缺口留痕保留 | owner 2026-12-07 | test_final_close_review_render 硬门控 |
 | 2026-12-07 | v0.668 | 1800 候选总表在「基本面」后新增「市值」列（owner）：直接展示既有 `financials.market_cap_yi` 总市值，单位亿元，缺失为 -；只改展示与列说明，不新增取数，不改打分、状态与排序 | owner 2026-12-07 | test_candidate_table / test_signal_labels + 当日报告验收 |
+| 2026-12-08 | v0.669 | 出货 ①② 候选「突破作废」（owner「加」）：阴线与高点之后收盘站上该高点 ⇒ 作废；`top_bear_bars(void_on_break)` 缺省关，live 不变。J<13 抽样 ①② 45.2% → 37.1%，R36 完美 B1 被扣 −15 由 5 例降到 2 例。calib_probe 新模块 `top_bear_v2`，出图集 top_bear_v2__mining_v1 待 owner 复验 | owner 2026-12-08 | test_calib_probe |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

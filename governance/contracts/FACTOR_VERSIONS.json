@@ -278,7 +278,7 @@
     },
     "distribution": {
       "version": 8,
-      "source_digest": "7494c9312571540f94bb",
+      "source_digest": "56d3b88873712378014e",
       "history": [
         {
           "version": 1,
@@ -389,6 +389,11 @@
           "version": 8,
           "date": "2026-12-07",
           "change": "v0.658 出货 ⑤ 只看量、⑥ 上下影都长 + 60 根天量上 live（owner 2026-12-07「换上」）"
+        },
+        {
+          "version": 8,
+          "date": "2026-12-08",
+          "refactor": "①② 候选「突破作废」加开关 void_on_break（缺省关，输出不变）"
         }
       ]
     },

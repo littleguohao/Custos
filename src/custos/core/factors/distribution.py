@@ -287,6 +287,9 @@ DIST2_VOL_MA = 1.5  # 且 ≥ 前 20 日均量 1.5 倍（过滤缩量区的小�
 DIST2_MAX60 = 0.6  # 且 ≥ 前 60 根最大量 × 0.6（owner 2026-11-24：温和放量不算；owner 认的放量都在 0.84~0.96，存疑的在 0.20~0.40）
 DIST2_SEG_TAIL = 2  # 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49）
 DIST2_POS = 0.65  # 次高点 ≥ 近 60 根最高 × 0.65（v0.577 由 0.7 改：#18 300157 高点放量在 0.69；更低的反弹高点不算）
+# 候选（owner 2026-12-08「加」，待图集复验后上 live）：阴线与高点之后任一根收盘 ≥ 高点 × 此值 ⇒ 顶部已被突破，该阴线作废。
+# 来由：R36 完美 B1 10 例里 −15 扣了 5 例，其中 3 例（002074 / 600366 / 688321）扣的是更早的阶段顶，之后收盘已站上那个高点。
+DIST2_BREAK_CLOSE = 1.0
 
 
 def _top_or_second_high(h, low, q: int) -> Optional[str]:
@@ -299,14 +302,31 @@ def _top_or_second_high(h, low, q: int) -> Optional[str]:
     return "次高点" if h[q] >= hi * DIST2_POS else None
 
 
-def top_bear_bars(df, start: Optional[int] = None) -> list[dict[str, Any]]:
+def _break_close_i(c, h, q: int, t: int, n: int) -> Optional[int]:
+    """阴线 t、高点 q 之后第一根收盘 ≥ h[q] × DIST2_BREAK_CLOSE 的位置（没有 ⇒ None）；只用截至末根的数据。"""
+    lim = float(h[q]) * DIST2_BREAK_CLOSE
+    for j in range(max(t, q) + 1, n):
+        if c[j] >= lim:
+            return j
+    return None
+
+
+def top_bear_bars(
+    df,
+    start: Optional[int] = None,
+    *,
+    void_on_break: bool = False,
+    keep_void: bool = False,
+) -> list[dict[str, Any]]:
     """顶部 / 次高点放量阴线（**全项目唯一判定**，v0.592；①② owner 2026-11-24 校准，v0.578 上 live）。
     ``start`` 起逐根判（缺省 = 近 DIST2_LOOKBACK 根），返回全部命中（时间顺序）；非一波流 v1/v2、一波流 v3 也调这里。
 
     近 DIST2_LOOKBACK 根内任一根 t：阴线（收 < 开），量 > 前 DIST2_PREV_YANG 根阳线（收 ≥ 开）的最大量、≥ 20 日均量 × DIST2_VOL_MA、≥ 前 60 根最大量 × DIST2_MAX60，
     t 在 MACD 平台顶所在红柱段内（或段后 ≤ DIST2_SEG_TAIL 根），该段最高价是本轮顶部或次高点（见 _top_or_second_high）。
     假阴真阳（收 < 开但收 > 前收）：顶部区间算阴量、底部区间算阳量（owner）。顶部区间 = 该高点是次高点（低于它之前 60 根最高），
-    或走势三态（截至 t）最后一段是上涨（owner：走势三态与 N 型结构位置配合）。不要求跌幅、不要求阴线前加速（🔄 原 ①② 的大阴 / 加速 / 前日缩量）。"""
+    或走势三态（截至 t）最后一段是上涨（owner：走势三态与 N 型结构位置配合）。不要求跌幅、不要求阴线前加速（🔄 原 ①② 的大阴 / 加速 / 前日缩量）。
+    ``void_on_break``（候选，owner 2026-12-08；缺省关 = live 不变）：之后收盘站上高点（见 DIST2_BREAK_CLOSE）的阴线作废；
+    ``keep_void`` 时作废的也返回，带 ``void_i``（站上那根）——只给校准图集画标记用。"""
     from custos.core.factors.b1_structure import (  # noqa: PLC0415
         macd_platform_segments,
         price_zone,
@@ -353,8 +373,16 @@ def top_bear_bars(df, start: Optional[int] = None) -> list[dict[str, Any]]:
         if fake and not second:
             if price_zone(df.iloc[: t + 1]) != "top":
                 continue  # 底部区间的假阴真阳算阳量
+        extra: dict[str, Any] = {}
+        if void_on_break:
+            brk = _break_close_i(c, h, q, t, n)
+            if brk is not None:
+                if not keep_void:
+                    continue
+                extra = {"void_i": brk}
         bars.append(
             {
+                **extra,
                 "i": t,
                 "bars_ago": n - 1 - t,
                 "high_i": q,
@@ -368,11 +396,12 @@ def top_bear_bars(df, start: Optional[int] = None) -> list[dict[str, Any]]:
     return bars
 
 
-def check_top_bear_volume(df) -> dict[str, Any]:
-    """顶部 / 次高点放量阴线（判法见 top_bear_bars）；owner 2026-11-24「找最近的就行」：多根命中只报最近一根。"""
+def check_top_bear_volume(df, *, void_on_break: bool = False) -> dict[str, Any]:
+    """顶部 / 次高点放量阴线（判法见 top_bear_bars）；owner 2026-11-24「找最近的就行」：多根命中只报最近一根。
+    ``void_on_break`` 见 top_bear_bars（候选，缺省关）。"""
     if df is None or len(df) < 61:
         return {"available": False, "hit": False, "bars": []}
-    bars = top_bear_bars(df)
+    bars = top_bear_bars(df, void_on_break=void_on_break)
     return {
         "available": True,
         "hit": bool(bars),

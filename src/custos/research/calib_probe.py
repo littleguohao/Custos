@@ -198,6 +198,14 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
+    "top_bear_v2": {  # 出货 ①② 候选（owner 2026-12-08「加」）：阴线之后收盘站上对应高点 ⇒ 作废（顶部已被突破）
+        "defmod": "custos.core.factors.distribution",
+        "eval": "top_bear_v2",
+        "chart_panes": ["vol"],
+        "fields": ["top_bear_v2.hit"],
+        "params": ["DIST2_BREAK_CLOSE"],
+        "sample_classes": ["hit", "boundary"],
+    },
     "stairstep_v2": {  # 出货 ③ v2（owner 2026-12-03「120 根都看，找到顶部附近有特征的」）；v0.652 上 live。🔄 旧 ③ 模块 stairstep 随旧实现删除（两份图集未标）
         "defmod": "custos.core.factors.distribution",
         "eval": "stairstep_v2",
@@ -499,6 +507,16 @@ def evaluate(
             )
             for f in fields
         }
+    if spec is not None and spec["eval"] == "top_bear_v2":
+        from custos.core.factors import distribution as dsm  # noqa: PLC0415
+
+        with patched(defmod, overrides):
+            an = {
+                "top_bear_v2": dsm.check_top_bear_volume(
+                    df.reset_index(drop=True), void_on_break=True
+                )
+            }
+        return {f: field_value(an, f) for f in fields}
     if spec is not None and spec["eval"] == "stairstep_v2":
         from custos.core.factors import distribution as dsm  # noqa: PLC0415
 
@@ -1345,7 +1363,8 @@ def _csv_rows(rep: dict[str, Any], frames: dict) -> list[list[Any]]:
 #: 每个字段「检测器在测什么」的中文说明（v0.516，owner 2026-11-13：放在每张图最上方）。
 #: 只说定义，不说好坏；出处见各检测器 docstring。键 = summary 里的字段名。
 FIELD_DEF: dict[str, str] = {
-    "top_bear_volume.hit": "顶部 / 次高点放量阴线（出货 ①② v2）：近 60 根内，顶部或次高点（最高价分型、≥ 近 60 根最高 7 成）前后 2 根内出现阴线，量大于前 5 根里最大的阳线量、≥ 20 日均量 1.5 倍、≥ 前 60 根最大量 0.6 倍。假阴真阳（收低于开、高于前收）只在顶部区间算阴量。图上标高点与阴线",
+    "top_bear_volume.hit": "顶部 / 次高点放量阴线（出货 ①②，技术分 −15）：近 60 根内的阴线，在 MACD 平台顶所在红柱段内（或段后 ≤2 根），该段最高价是它之前 60 根的最高（顶部）或达到其 65% 以上（次高点）；量大于前 3 根里最大的阳线量、≥ 20 日均量 1.5 倍、≥ 前 60 根最大量 0.6 倍。假阴真阳（收低于开、高于前收）只在顶部区间算阴量。图上标高点与阴线",
+    "top_bear_v2.hit": "顶部 / 次高点放量阴线 + 突破作废（候选，owner 2026-12-08）：判法同现行 ①②（近 60 根内、平台顶红柱段、顶部或次高点、量大于前 3 根阳线最大量且 ≥20 日均量 1.5 倍、≥前 60 根最大量 0.6 倍）；新增：阴线与高点之后只要有一天收盘站上该高点，这根阴线作废。图上标高点、阴线，作废的另标站上那天。请判：截至最后一根，还算不算顶部放量阴线（出货信号）",
     "base_volume.l1": "底部放量 ⭐（单根放量阳线）：近 20 根内，从阶段低点（前 20 根最低收盘）起 5 根内出现一根放量上涨 K（量 ≥ 前 5 日均量 1.5 倍、涨 ≥3%，阳线或假阴真阳），且没有更强的放量。评价的是量能状态，当根形态不管。图上标阶段低点与放量 K",
     "wave_sprint.hit": "冲刺波（v0.649 起 1800 只提醒）：上涨段（MACD 平台 N 结构定位）里有 ≥2 连板（按代码前缀限幅）、段内最大 10 日涨幅 ≥25%、高点前后 2 根内最大量 ≥ 段前 20 日均量 2 倍、高点 ≥ 60 日线 1.3 倍。图上标上涨段与读数。请判：前面这段是不是冲刺波",
     "dist_more.double_top": "出货 ④ 双头双巨阴：近 60 根里最近的平台顶与它之前最高的平台顶相差 ≤3%，两个顶所在红柱段到其后 2 根内都出现放量阴（量 ≥ 前 5 日均量 1.5 倍）。图上标两个顶",
@@ -2383,7 +2402,9 @@ document.querySelectorAll('div.s').forEach(el => kcObs.observe(el));
 
 #: 图集上画 MACD 平台线（L1 / L2 / H1 / H2）的模块（v0.507）
 _MARK_MODULES = frozenset({"trend_box"})
-_EXTRA_MARKS = frozenset({"wave_sprint", "dist_more", "trend_shape", "b1_structure"})
+_EXTRA_MARKS = frozenset(
+    {"wave_sprint", "dist_more", "trend_shape", "b1_structure", "top_bear_v2"}
+)
 
 
 def _extra_marks(
@@ -2395,7 +2416,56 @@ def _extra_marks(
         return wave_sprint_marks(df, code)
     if module == "b1_structure":
         return non_one_wave_marks(df) if field == "non_one_wave.status" else []
+    if module == "top_bear_v2":
+        return top_bear_v2_marks(df)
     return dist_more_marks(df, field, code)
+
+
+def top_bear_v2_marks(df: Any) -> list[dict[str, Any]]:
+    """①② 候选：近 60 根内全部顶部 / 次高点放量阴（含作废的）——线 = 高点价位，作废的另画「MM-DD 收盘站上，作废」。"""
+    from custos.core.factors import distribution as dsm  # noqa: PLC0415
+
+    d0 = df.reset_index(drop=True)
+    bars = dsm.top_bear_bars(d0, void_on_break=True, keep_void=True)
+    ds = [str(x)[:10] for x in d0["date"]]
+    close = d0["close"].astype(float).to_numpy()
+    first_i = max(0, len(d0) - CHART_BARS)
+    out: list[dict[str, Any]] = []
+    for b in bars:
+        if b["i"] < first_i:
+            continue
+        tag = f"{b['kind']}放量阴" + ("（假阴真阳）" if b["fake_yin"] else "")
+        v = b.get("void_i")
+        if v is None:
+            out.append(
+                _mk(
+                    ds,
+                    b["high"],
+                    min(b["i"], b["high_i"]),
+                    max(b["i"], b["high_i"]),
+                    tag + "：有效",
+                )
+            )
+            continue
+        out.append(
+            _mk(
+                ds,
+                b["high"],
+                min(b["i"], b["high_i"]),
+                max(b["i"], b["high_i"]),
+                tag + "：作废",
+            )
+        )
+        out.append(
+            _mk(
+                ds,
+                close[v],
+                v,
+                v,
+                f"{ds[v][5:]} 收盘 {close[v]:.2f} 站上高点 {b['high']:.2f}",
+            )
+        )
+    return out
 
 
 def non_one_wave_marks(df: Any) -> list[dict[str, Any]]:
