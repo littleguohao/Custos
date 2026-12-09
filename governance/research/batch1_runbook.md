@@ -176,6 +176,24 @@ git commit -m "batch b1 reads" && git push
 回填：R36 `r36_frozen`、R39 `r39`、R40 `r40`、R43 `r43_judgment`、R44 `r44_judgment`、R45 `r45`、R46 `r46`（各自 tag 用 `*_j`）。
 崩溃 / 中断 = 该候选已消耗（claim 已写），**不要重跑**，报给我；需重读只能由 owner 开新批。
 
+## R54 单独成批 `b1`（owner 2026-12-09「可以用」「单独成批」；v2 判定段 2017~2021 的第一次读）
+
+> 预注册见 [`R54_amv_two_day_judgment.md`](R54_amv_two_day_judgment.md)。**只读一次**：过闸即 claim，崩溃 / 中断也算已用，重读须 owner 开新批。
+> 跑之前 `git pull` 到含 v0.677 的版本；跑数期间不要改契约 JSON。
+
+1. 冻结配置（不碰数据）：
+   `uv run python -m custos.research amv_two_day_judgment_study --print-config-hash`
+   输出 `amv_two_day_judgment_study:<hash>`，取冒号后的 `<hash>`。`--tag`、`--warm-procs`、`--count` 不进哈希，其余参数必须与第 3 步一致（全用缺省）。
+2. 开批：
+   `uv run python -m custos.research judgment_batch open --batch-id b1 --candidate r54_s1:<hash>:R54:两日翻多判定段验证`
+3. 跑数（脱钩后台，stdout / stderr 落文件）：
+   `uv run python -m custos.research amv_two_day_judgment_study --warm-procs <物理核数-2> --tag r54_v1 --batch-id b1 --candidate-id r54_s1`
+   产物 `artifacts/logs/amv_two_day_judgment/_amv_two_day_judgment__r54_v1.json`；末行打印 Δ、判定线、C1~C3 与结局。
+4. 回填并提交：
+   `uv run python -m custos.research result_digest r54 artifacts/logs/amv_two_day_judgment/_amv_two_day_judgment__r54_v1.json --tag r54_v1 --write --backfill`
+   `git add governance/research/results/ governance/research/*.md governance/research/window_usage.jsonl governance/research/judgment_batches.jsonl && git commit && git push`
+   单元头部状态与 TODO #141 闭环留给复核。
+
 ## 第二批预告（不在第一批，第一批判定段读完后再跑）
 
 > **R52（v0.536 起同排第二批，只读挖掘段）**：`uv run python -m custos.research remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，产物 `artifacts/logs/remark_entry/_remark_entry__r52_v1.json`，回填 `result_digest r52`。

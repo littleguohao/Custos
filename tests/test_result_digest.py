@@ -305,3 +305,9 @@ def test_r53(tmp_path):
     import test_amv_two_day_b1_study as tat
 
     _assert_complete("r53", _dump(tmp_path, "r53", tat.world_report(tmp_path)))
+
+
+def test_r54(tmp_path):
+    import test_amv_two_day_judgment_study as taj
+
+    _assert_complete("r54", _dump(tmp_path, "r54", taj.world_report(tmp_path)))

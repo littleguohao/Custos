@@ -53,6 +53,8 @@ NONINF = 0.05  # 「差不多」界：E − L 点估计 > −0.05（v0.673 只�
 BIG_PCT = 20.0
 LONG = "做多"
 SEGS = {"mining_a": lw.SEG_MINING_A, "mining_b": lw.SEG_MINING_B}
+#: 逐票汇总 / 窗口取日用的段区间表：挖掘两段 + 判定段（v0.677，R54 `amv_two_day_judgment_study` 复用；本工具只遍历 SEGS）
+SPANS = {**SEGS, "judgment": lw.SEG_JUDGMENT}
 GROUPS = ("L", "E", "D", "N")
 SHORT = "空头"
 DATA_END = lw.SEG_MINING_B[1]  # 台账 / 日历物理截止（holdout 起点前一日）
@@ -123,7 +125,7 @@ def day_groups(
 
 
 def window_days(calendar: list[str], seg: str) -> list[str]:
-    s, e = SEGS[seg]
+    s, e = SPANS[seg]
     end = min(e, lw.entry_deadline(e))
     return [d for d in calendar if s <= d <= end]
 
@@ -152,7 +154,7 @@ def code_day_stats(code: str, df: Any, seg: str) -> dict[str, Any]:
     from custos.research import backtest_factors as bt  # noqa: PLC0415
     from custos.research import plan_rules_replay as prr  # noqa: PLC0415
 
-    s, e = SEGS[seg]
+    s, e = SPANS[seg]
     deadline = lw.entry_deadline(e)
     ds = df["date"].astype(str).str[:10].tolist()
     inseg = [k for k, x in enumerate(ds) if x <= e]
@@ -285,11 +287,13 @@ def _bounds(
     return kit.cluster_margin_bounds(sa, sb, seed=seed, n_boot=n_boot)
 
 
-def _runs(days: list[str], grp: dict[str, str], g: str) -> list[list[str]]:
+def _runs(days: list[str], grp: dict[str, str], g: Any) -> list[list[str]]:
+    """组 ``g``（单个组名，或组名元组 = 合并成一组）的连续交易日段。"""
+    gs = (g,) if isinstance(g, str) else tuple(g)
     out: list[list[str]] = []
     cur: list[str] = []
     for d in days:
-        if grp[d] == g:
+        if grp[d] in gs:
             cur.append(d)
         elif cur:
             out.append(cur)
@@ -305,7 +309,11 @@ def random_arm(
     grp: dict[str, str],
     rng: random.Random,
 ) -> Optional[dict[str, Any]]:
-    """C4 一条随机臂：按 E 段长度（随机顺序）在 D 段里整段放开同样多的天数，块不重叠；放不下 ⇒ None。"""
+    """C4 一条随机臂：按 E 段长度（随机顺序）在 D 段里整段放开同样多的天数，块不重叠；放不下 ⇒ None。
+
+    ⚠️ v0.677 发现：零假设下这个池**偏松**——放开的块是已实现 D 日的子集，而 E 是另一批日子，池漏了 D 自身的抽样误差，
+    块还会跨段平均掉段级差异（R54 合成世界：E 在池里排 95% 以上的比例 14%，名义 5%）。R53 只作描述，读数不改；
+    R54 改用整段置换（``amv_two_day_judgment_study.permutation_pool``，同世界 6%）。"""
     lens = [len(r) for r in _runs(days, grp, "E")]
     d_runs = _runs(days, grp, "D")
     if not lens or not d_runs:

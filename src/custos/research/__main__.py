@@ -207,6 +207,11 @@ TOOLS: dict[str, tuple[str, str]] = {
         "R52 owner 批语入场规则（v0.536，预注册）：同一批 B1 信号上，等绿柱缩短 / 底分型 / 回 0 轴 / 企稳再进（20 根内不出现即放弃）"
         "或按放量下跌 / 绿柱增大 / 刚死叉 / 离 0 轴远过滤，相对当根进的 Δmargin（簇配对 bootstrap + 同参与率随机臂，m=8）",
     ),
+    "amv_two_day_judgment_study": (
+        "study",
+        "R54 R53 判定段验证（v0.677，预注册；owner 2026-12-09 单独成批）：R53 冻结口径在判定段 2017~2021 只读一次，"
+        "Δ = 多出的做多日减仍空头日的 B1 margin，对整段置换池的攒批判定线（judgment_line）；过批次门、record_use、mark_read",
+    ),
     "amv_two_day_b1_study": (
         "study",
         "R53 0AMV 两日合计 >4% 翻多 × B1（探索，v0.673）：S0 / S1 全程重放（台账截到 2026-09-04），多出的做多日（E）/ 原做多日（L）/ 仍空头日（D）"

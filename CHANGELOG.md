@@ -694,6 +694,7 @@
 | 2026-12-09 | v0.674 | 收盘复盘路径收口（TODO #137）：paths 新增 data_dir / artifacts_dir（base 为项目根时跟随快照与测试改道）、成交主台账 / 交易日确认 / 持仓计划 / 影子台账四个文件名函数与 trade_counterfactual_dir；周报、月报、holdout 月报、操作反事实 29 处手拼路径改调，其余 8 个文件的同名拼接一并改；钉测禁 close_review 拼 data / artifacts。行为不变 | 2026-11-30 架构 review | test_close_review_paths / test_concept_single_source |
 | 2026-12-09 | v0.675 | 持仓量价判定迁入因子层（TODO #136）：放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 候选自 technical_monitor 迁到 core/factors/holding_price_volume（gate，release），technical_monitor 只留读数与拼装；删 factor_versions.EXTRA_TRACKED，版本沿用 technical_monitor v7 谱系。判定逐位不变：40 组合成 + 2910 个快照真实 as-of 点对拍一致 | 2026-11-30 架构 review | test_holding_price_volume / test_factor_registry |
 | 2026-12-09 | v0.676 | 1700 新增「美股 AI 事件 × A 股异动」节与 append-only 台账（TODO #139）：消息日 = 15:00 前发布算当天；对象由市场选（板块涨幅榜前 10 + 成分股涨停 / 量比 ≥2 / 60 日新高前 20）；起点 = 前 50 根最低收盘后第一根异动，记早几天；消息日写 pre、第 5 根写 post；可按区间回填。只展示，不影响交易权限 | owner 2026-12-02 / 12-09 | test_us_ai_event_window |
+| 2026-12-09 | v0.677 | R54 工具 `amv_two_day_judgment_study`（owner：动用判定段、单独成批）：R53 冻结口径在判定段只读一次，过批次门、record_use、mark_read；随机臂改整段置换（R53 的 D 内随机放开零假设下过线约 14%，整段置换约 5%，R53 分位只作描述）；runbook 加 R54 四步 | owner 2026-12-09 | test_amv_two_day_judgment_study |
 
 ## 写入规范（2026-08-29 v0.144 起）
 
