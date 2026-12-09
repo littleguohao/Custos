@@ -32,7 +32,7 @@
 | 128 | 五日战法作持仓离场规则（收盘守 5 日线 7.5% 内持有，跌破减半）与现行 BBI 跌破 2 根止盈对照 | P3 | 挂起 | 第二批（R47 等出场研究）之后再议，届时预注册 | owner 2026-11-16 |
 | 135 | 生产报告经子进程调研究工具，绕开「生产不 import 研究」：周 / 月报 `trade_cf_section` 调 `trade_counterfactual`，`holdout_tracking` 调 `pick_practice report` 与 `plan_shadow_review` | P2 | owner | owner 定：把用到的计算迁到 close_review / core/trades；或在 AGENTS 登记为例外并写明理由 | 2026-11-30 架构 review |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
-| 141 | R53 验证单元（owner 2026-12-09「新开一条」）：R53 探索判「值得验证」，但 A 段 E 正值集中在 2013~2014、B 段 86% 在 2025（立项所用行情），要用独立行情段检验「两日合计 >4% 也翻多」 | P2 | coder | 起草预注册：判定段 2017~2021（走 judgment_batch 批次，只读一次）+ holdout 的 E 段，按年 / 按段报 E − L、E − D 与随机放开空头日池分位，判据跑数前写死；owner 看过预注册再定入哪一批 | owner 2026-12-09；[R53](governance/research/R53_amv_two_day_long_b1.md) |
+| 141 | R53 验证单元 → [R54](governance/research/R54_amv_two_day_judgment.md) 预注册草案（2026-12-09）：R53 冻结口径在判定段 2017~2021 只读一次，Δ = 多出的做多日减仍空头日的 B1 margin，对随机放开同样多空头日的判定线 | P2 | owner | 定两件事：① 是否动用判定段（估判定段 E 约 7~17 段，通过概率约 11%~77%，没过线不判否）② 单独成批（m=1，建议）还是随第二批；定完 coder 实现工具 | owner 2026-12-09 |
 
 ## 已闭环索引
 
