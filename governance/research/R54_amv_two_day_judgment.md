@@ -1,8 +1,8 @@
-# R54 · R53 判定段验证：0AMV「连续 2 日合计 >4%」翻多后多出的做多日，B1 是否好于继续空头（预注册）
+# R54 · R53 判定段验证：0AMV「连续 2 日合计 >4%」翻多后多出的做多日，B1 是否好于继续空头（已判毕）
 
 > **家族**：择时（0AMV 状态机）× B1 交易集（被检验的是 0AMV 规则本身；B1 信号、出场、成本照 R53 冻结）　|
-> **证据等级**：L0（预注册定稿，读数未出；工具 ✅ v0.677）　|
-> **状态**：📋 预注册定稿（2026-12-09；owner「可以用」判定段、「单独成批」）+ 工具 ✅（v0.677 `amv_two_day_judgment_study`）；实现时改随机臂为整段置换（见「预注册修订 v0.677」）；待生产机冻结哈希 → 开批 `b1` → 只读一次（TODO #141）　|
+> **证据等级**：L2（生产机 `r54_v1`：单一批次、单一判定段，全量 as-of 但含幸存者偏差）　|
+> **状态**：❌ **判毕 falsified**（2026-12-09，生产机 `r54_v1`，单独批次 `b1`）：C1 过，C2 / C3 不过；Δ = −0.1193，E margin = −0.0774，两个方向同时反向；不改 live，TODO #141 闭环　|
 > **依赖**：上游：R53（挖掘段探索「值得验证」，L1；A 段 E 正值集中在 2013~2014、B 段 86% 在 2025）R51（⑤ 两日型 vs 单日型证据不足）R4（0AMV 是主过滤器）｜冻结配置 = R53 v0.673 口径（`amv_two_day_b1_study`：S0 / S1 重放、J<13 collect_all、`plan_rules_replay.LIVE_PARAMS`、25bp、随机放开 D 段）｜批次与窗口：`judgment_batch`（攒批协议、`judgment_line`）、`window_usage.record_use`（键 `judgment_2017_2021`）｜判据纪律：R12、research README「研究纪律 · 判定段攒批协议」
 > 索引与主图见 [`README.md`](README.md)。
 
@@ -25,14 +25,14 @@ R53 在挖掘段（A 2000~2016、B 2022~2026-09-04）看到：0AMV 状态机加�
 
 ## 结论
 
-📋 预注册草案，读数未出。结论模板（三栏，判毕后填）：
+❌ **判毕 falsified（L2）**。判定段没有复现 R53 的挖掘段读数：E margin 为 −7.74%，比 D 低 11.93pp，也比 L 低 6.24pp；Δ < 0 且 E margin < 0 同时成立，满足预注册的 falsified，而不是把低功效下的 confirmed_fail 误读成否定。**现行状态机不改，本候选不晋级。**
 
 | 问题 | 机械判决 | 实质读数（判定段） | 不能读成什么 |
 |---|---|---|---|
-| ① Δ = E − D vs 整段置换池 | — | — | 过线只说明两日条件挑的空头日好于随机互换，不说明单日 4% / 两日 4% 阈值是最优；改状态机仍须 owner 拍板 |
-| ② 方向（E > 0、E − L > −0.05） | — | — | 点估计，判定段 E 段数少，单看方向不构成证据 |
-| ③ 逐年 / 逐段 | 描述 | — | 若集中在一两段，结论只对那类行情成立 |
-| ④ 结局 | candidate / provisional / falsified / untested | — | provisional ≠ 否定：本单元功效低，没过线也不能读成「两日条件无效」 |
+| ① Δ = E − D vs 整段置换池 | C2 = False | Δ = −11.93pp；判定线 +14.65pp；池 p05 / p50 / p95 = −13.41% / +1.68% / +14.49%，Δ 分位 9.5% | 不是「差一点点没过线」；实际方向为负。也不证明单日 4% / 两日 4% 的其他参数结论 |
+| ② 方向（E > 0、E − L > −0.05） | C3 = False | E = −7.74%，D = +4.20%，L = −1.50%；E−L = −6.24pp。50bp / −7% 副口径 Δ = −11.71pp / −12.24pp | 不是只看单次点估计就泛化到所有行情；但本单元写死的双反向条件已成立 |
+| ③ 逐年 / 逐段 | 描述 | E 共 224 天、12 段、140,332 笔；2017 / 2018 margin = −25.19% / −25.94%，2019 无 E，2020 / 2021 = +12.99% / +9.82% | 后期转正不能抹掉合计反向；也不等于已找到可按年份切换的规则 |
+| ④ 结局 | **falsified** | C1 = True（E 12 段、池 200）；C2 = False；C3 = False | 不因功效低就豁免双反向；不重读判定段，不因本结果自动解冻 holdout |
 
 ---
 
@@ -137,3 +137,63 @@ R53 在挖掘段（A 2000~2016、B 2022~2026-09-04）看到：0AMV 状态机加�
   2. `uv run python -m custos.research judgment_batch open --batch-id b1 --candidate r54_s1:<hash>:R54:两日翻多判定段验证`；
   3. `uv run python -m custos.research amv_two_day_judgment_study --warm-procs <物理核数-2> --tag r54_v1 --batch-id b1 --candidate-id r54_s1`；
   4. `result_digest r54 <产物> --tag r54_v1 --write --backfill`，提交 `window_usage.jsonl`、`judgment_batches.jsonl` 与回填。
+
+### 生产机执行注记（2026-12-09，`r54_v1`）
+
+- 冻结哈希 `413d006b760d88e4`；`b1` 名册 m=1，只有 `r54_s1`。批次依次写 open / claim / read / close，判定段登记 `judgment_2017_2021` 的 k=1；未重跑、未读 holdout。
+- 产物溯源 `git_dirty=true` 是跑前开批写入 `judgment_batches.jsonl` 所致；研究代码冻结于 HEAD `93fc53d4`、digest `e47c1121b7d09f1d`，不是跑数中改判据。
+- 段末未平剔除 135 笔。7 只票权息异常并按未复权参与：`301661`、`688827`、`688845`、`920067`、`920085`、`920309`、`920319`；详见 `artifacts/logs/amv_two_day_judgment/r54_v1.console.log`。
+
+### 回填区（跑数摘要）
+
+<!-- digest:results/R54/r54_v1.json -->
+**跑数摘要** `r54_v1`（kind=r54，产物 `_amv_two_day_judgment__r54_v1.json` sha256 `f04b9c6eb7fdf647`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `C1` | true |
+| `C2` | false |
+| `C3` | false |
+| `E_minus_D` | {"hi": 0.06464366623857758, "lo": -0.31086769097571487, "n_clusters_a": 12, "n_clusters_b": 29, "point": -0.11934139915536668, "se": 0.09718439327601235} |
+| `E_minus_L` | {"hi": 0.15714756570415556, "lo": -0.3267389041930404, "n_clusters_a": 12, "n_clusters_b": 20, "point": -0.06241603955860081, "se": 0.12548196260840053} |
+| `batch` | {"batch_id": "b1", "candidate_id": "r54_s1"} |
+| `by_year` | {"2017": {"E_days": 77, "E_margin": -0.2519233826972122, "E_minus_L": -0.48377578771106683, "E_segments": 2, "E_trades": 41853, "L_margin": 0.23185240501385462}, "2018": {"E_days": 57, "E_margin": -0.2594140830090617, "E_minus_L": -0.06002938930835566, "E_segments": 4, "E_trades": 32359, "L_margin": -0.19938469370070605}, "2019": {"E_days": 0, "E_margin": null, "E_minus_L": null, "E_segments": 0, "E_trades": 0, "L_margin": 0.12260382184790797}, "2020": {"E_days": 22, "E_margin": 0.12990753237870672, "E_minus_L": 0.244334314634929, "E_segments": 3, "E_trades": 9751, "L_margin": -0.11442678225622227}, "2021": {"E_days": 68, "E_margin": 0.0981793450107839, "E_minus_L": 0.08796657187952778, "E_segments": 3, "E_trades": 56369, "L_margin": 0.010212773131256125}} |
+| `criteria_version` | "v0.677" |
+| `delta` | -0.11934139915536668 |
+| `delta_alt_exit` | -0.12236575256789295 |
+| `delta_side_cost` | -0.11706372537799975 |
+| `groups` | {"D": {"margin": 0.04197072586420958, "margin_alt_exit": 0.036051483439403065, "margin_side_cost": 0.023326202107882388, "mean_holding": 14.5, "mean_ret": 0.573, "n_days": 584, "n_segments": 29, "n_segments_traded": 29, "n_trades": 549010, "p_big": 0.0426, "payoff": 1.189, "stop_share": 0.1721, "win_rate": 0.4987}, "E": {"margin": -0.0773706732911571, "margin_alt_exit": -0.08631426912848988, "margin_side_cost": -0.09373752327011736, "mean_holding": 13.65, "mean_ret": -1.083, "n_days": 224, "n_segments": 12, "n_segments_traded": 12, "n_trades": 140332, "p_big": 0.0343, "payoff": 1.14, "stop_share": 0.2304, "win_rate": 0.3899}, "L": {"margin": -0.014954633732556288, "margin_alt_exit": -0.020358178280331873, "margin_side_cost": -0.02979464775883567, "mean_holding": 13.84, "mean_ret": -0.24, "n_days": 348, "n_segments": 20, "n_segments_traded": 20, "n_trades": 172915, "p_big": 0.0567, "payoff": 1.37, "stop_share": 0.2341, "win_rate": 0.407}, "N": {"margin": null, "margin_alt_exit": null, "margin_side_cost": null, "mean_holding": null, "mean_ret": null, "n_days": 0, "n_segments": 0, "n_segments_traded": 0, "n_trades": 0, "p_big": null, "payoff": null, "stop_share": null, "win_rate": null}} |
+| `line` | {"alpha": 0.05, "batch_id": "b1", "cand_delta": -0.11934139915536668, "m": 1, "min_pool": 50, "pool_size": 200, "rule": "候选判定段 Δ > 冻结臂判定段重读池的第 ⌊(0.05/m)(n+1)⌋ 大（m=名册人数）", "state": "confirmed_fail", "threshold": 0.14654596501957784} |
+| `n_open_end_dropped` | 135 |
+| `power` | {"effects": [0.15, 0.075], "m": 1, "pass_prob": {"0.075": 0.194, "0.15": 0.469}, "pool_sd": 0.0958} |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\amv_two_day_judgment_study.py --warm-procs 4 --tag r54_v1 --batch-id b1 --candidate-id r54_s1" |
+| `provenance.data_last_date` | "2021-09-30" |
+| `provenance.git_dirty` | true |
+| `provenance.git_sha` | "93fc53d497" |
+| `provenance.n_codes` | 5588 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "0e3e403a688f37f3" |
+| `random_pool` | {"delta_percentile": 0.095, "evaluated": 200, "gate_pass_rate": 1.0, "method": "whole_segment_permutation", "n_e_units": 12, "n_units": 41, "pool_n": 200, "quantiles_p05_p50_p95": [-0.1341, 0.0168, 0.1449]} |
+| `s0_long_not_s1` | 0 |
+| `segments` | "见子表 segments（12 行）" |
+| `span` | ["2017-01-03", "2021-09-30"] |
+| `verdict` | "falsified" |
+| `window_usage` | {"k": 1, "note": "R54 本次是 judgment_2017_2021 窗（2017-01-01~2021-12-31）第 1 次被读（台账自 2026-10 起计——此前判定窗已被约 13 个单元反复读取，**k 只是下限**）——多轮读取的判定窗按「已被反复使用」打折判读（分岔路径，owner 方法论 review #1）", "window": "judgment_2017_2021"} |
+
+子表 `segments`：
+
+| days | end | margin | n_trades | start | year_L_margin |
+|---|---|---|---|---|---|
+| 48 | "2017-04-20" | -0.3336155080776823 | 29316 | "2017-02-10" | 0.23185240501385462 |
+| 29 | "2017-07-18" | -0.07421706655193633 | 12537 | "2017-06-08" | 0.23185240501385462 |
+| 24 | "2018-02-05" | -0.3181306854576364 | 18945 | "2018-01-03" | -0.19938469370070605 |
+| 24 | "2018-04-16" | -0.12178219929703304 | 12101 | "2018-03-12" | -0.19938469370070605 |
+| 7 | "2018-09-28" | -0.6049328958988793 | 1144 | "2018-09-19" | -0.19938469370070605 |
+| 2 | "2018-11-01" | 0.2410850515465211 | 169 | "2018-10-31" | -0.19938469370070605 |
+| 12 | "2020-05-21" | 0.18889318429011337 | 7051 | "2020-05-06" | -0.11442678225622227 |
+| 6 | "2020-08-10" | -0.14594413062338335 | 695 | "2020-08-03" | -0.11442678225622227 |
+| 4 | "2020-11-06" | -0.06058578080447752 | 2005 | "2020-11-03" | -0.11442678225622227 |
+| 38 | "2021-06-15" | 0.18709976583628957 | 31174 | "2021-04-19" | 0.010212773131256125 |
+| 13 | "2021-07-28" | 0.06888142887788251 | 14029 | "2021-07-12" | 0.010212773131256125 |
+| 17 | "2021-09-15" | -0.09739524914025871 | 11166 | "2021-08-24" | 0.010212773131256125 |
+<!-- /digest -->

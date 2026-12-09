@@ -6,3 +6,4 @@
 {"schema": "window_usage/v1", "unit": "R36-P4", "window": "judgment", "tag": "r36_p4_v1", "purpose": "P4 判定窗读数（补登：v0.321 前工具无记录点）", "recorded_at": "2026-10-12T11:13:04+08:00"}
 {"schema": "window_usage/v1", "unit": "R41", "window": "judgment", "tag": "r41_probe", "purpose": "C1~C4 判定窗读数", "recorded_at": "2026-10-13T00:38:51+08:00"}
 {"schema": "window_usage/v1", "unit": "R40", "window": "judgment", "tag": "r40_a1", "purpose": "C1~C4 判定窗读数", "recorded_at": "2026-10-16T23:13:30+08:00"}
+{"schema": "window_usage/v1", "unit": "R54", "window": "judgment_2017_2021", "tag": "r54_v1", "purpose": "判定段只读一次：两日翻多 × B1（R54）", "recorded_at": "2026-12-09T22:37:46+08:00"}

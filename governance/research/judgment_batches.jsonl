@@ -1,0 +1,4 @@
+{"ev": "open", "batch_id": "b1", "opened_at": "2026-12-09T22:34:13+08:00", "candidates": [{"id": "r54_s1", "config_hash": "413d006b760d88e4", "unit": "R54", "note": "两日翻多判定段验证"}], "m": 1}
+{"ev": "claim", "batch_id": "b1", "candidate_id": "r54_s1", "config_hash": "413d006b760d88e4", "tool": "amv_two_day_judgment_study", "claim_at": "2026-12-09T22:34:33+08:00"}
+{"ev": "read", "batch_id": "b1", "candidate_id": "r54_s1", "tool": "amv_two_day_judgment_study", "tag": "r54_v1", "read_at": "2026-12-09T22:37:46+08:00"}
+{"ev": "close", "batch_id": "b1", "closed_at": "2026-12-09T22:37:46+08:00"}
