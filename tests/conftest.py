@@ -113,6 +113,16 @@ def _redirect_plan_shadow_ledger_tmp(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _redirect_us_ai_event_ledger_tmp(monkeypatch, tmp_path):
+    """美股 AI 事件台账改道 tmp（TODO #139，v0.676）——测试不得写真实 data/news/us_ai_event_windows.jsonl。"""
+    from custos.pipeline.close_review import us_ai_event_window
+
+    monkeypatch.setattr(
+        us_ai_event_window, "LEDGER", tmp_path / "us_ai_event_windows.jsonl"
+    )
+
+
+@pytest.fixture(autouse=True)
 def _redirect_pick_practice_ledger_tmp(monkeypatch, tmp_path):
     """选股练习台账改道 tmp（TODO #101）——测试不得写真实 data/trades/pick_practice.jsonl。"""
     from custos.research import pick_practice
@@ -130,6 +140,8 @@ def _skip_trade_counterfactual_subprocess(monkeypatch):
     # v0.455（TODO #120）：月报 holdout 跟踪节同样子进程跑研究 CLI，测试默认跳过；
     # 专测 holdout_tracking 的用例自行 delenv + 注入假 runner
     monkeypatch.setenv("CUSTOS_SKIP_HOLDOUT_TRACKING", "1")
+    # v0.676（TODO #139）：1700 的美股 AI 事件窗口节默认跳过（读全市场日线）；专测 test_us_ai_event_window 自行 delenv
+    monkeypatch.setenv("CUSTOS_SKIP_US_AI_EVENT", "1")
     # v0.447：V0 分落盘缓存测试中默认关（monkeypatch 的假打分不得写进 / 读出真缓存）
     monkeypatch.setenv("CUSTOS_V0_SCORE_CACHE", "off")
     # v0.464：逐笔重放备忘落盘层默认关（专测用例自行设目录）

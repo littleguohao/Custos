@@ -48,6 +48,9 @@ from custos.datasource.news.cls_priority import (  # noqa: E402
 )
 from custos.datasource.news.industry_news import impact_narrative  # noqa: E402
 from custos.datasource.news.us_market_news import render_us_market_news  # noqa: E402
+from custos.pipeline.close_review.us_ai_event_window import (  # noqa: E402  v0.676 TODO #139
+    render_us_ai_event_window,
+)
 from custos.core.contracts import require  # noqa: E402
 from custos.core.exit_rules import LOSS_REDUCTION_PCT  # noqa: E402  L0，−7% 减仓线唯一来源
 from custos.core.trades.position_plans import load_plans  # noqa: E402  L2，持仓计划影子读取
@@ -1311,6 +1314,8 @@ def main():
     )
     render_news(lines, news, evidence=rss_evidence, day=day)
     render_us_market_news(lines, day, session="1700")
+    # v0.676（TODO #139）：美股 AI 事件 × A 股异动窗口（写 append-only 台账；旁路隔离，只展示不影响交易权限）
+    render_us_ai_event_window(lines, day)
 
     render_market(lines, checks, chief, indices, market=market)
 

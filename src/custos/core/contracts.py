@@ -1040,6 +1040,59 @@ SPECS: dict[str, dict] = {
             "recorded_at": {"type": str, "required": True, "non_empty": True},
         },
     },
+    # us_ai_event_window.append_rows（TODO #139，v0.676）—— jsonl 每行一条（append-only 台账）：事件行
+    "us_ai_event_row": {
+        "kind": "object",
+        "fields": {
+            "schema": {"type": str, "required": True, "non_empty": True},
+            "row_type": {"type": str, "required": True, "choices": ("event",)},
+            "message_day": {"type": str, "required": True, "non_empty": True},
+            "event_id": {"type": str, "required": True, "non_empty": True},
+            "published_at": {"type": str, "required": True, "non_empty": True},
+            "title": {"type": str, "required": True, "non_empty": True},
+            "category": {"type": str, "required": True, "choices": ("AI 产业", "AI+")},
+            "domain": {"type": str, "required": True},
+            "entity": {"type": str, "required": True},
+            "news_kind": {"type": str, "required": True},
+            "event_label": {"type": str, "required": True},
+            "source_ids": {"type": list, "required": True},
+            "recorded_at": {"type": str, "required": True, "non_empty": True},
+        },
+    },
+    # 同上：对象行（消息日 × 阶段 × 板块 / 个股；对象按市场选，同一消息日的事件共用）
+    "us_ai_mover_row": {
+        "kind": "object",
+        "fields": {
+            "schema": {"type": str, "required": True, "non_empty": True},
+            "row_type": {"type": str, "required": True, "choices": ("mover",)},
+            "message_day": {"type": str, "required": True, "non_empty": True},
+            "stage": {"type": str, "required": True, "choices": ("pre", "post")},
+            "as_of": {"type": str, "required": True, "non_empty": True},
+            "obj_type": {"type": str, "required": True, "choices": ("sector", "stock")},
+            "code": {"type": str, "required": True, "non_empty": True},
+            "name": {"type": str, "required": True, "non_empty": True},
+            "sectors": {"type": list, "required": True},
+            "rank_days": {"type": list, "required": True},
+            "reaction_kinds": {"type": list, "required": True},
+            "start_date": {"type": str, "required": True, "nullable": True},
+            "start_kinds": {"type": list, "required": True},
+            "lead_bars": {"type": int, "required": True, "nullable": True},
+            "low_date": {"type": str, "required": True, "nullable": True},
+            "ret_pre50": {
+                "type": (int, float),
+                "required": True,
+                "nullable": True,
+                "finite": True,
+            },
+            "ret_window": {
+                "type": (int, float),
+                "required": True,
+                "nullable": True,
+                "finite": True,
+            },
+            "recorded_at": {"type": str, "required": True, "non_empty": True},
+        },
+    },
     # holdout_tracking.section（TODO #120，v0.455）—— holdout 跟踪月报节伴生 JSON
     # （artifacts/reports/monthly/<month>_holdout_tracking.json；月报附录，纯描述）
     "holdout_tracking_monthly": {

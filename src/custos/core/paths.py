@@ -85,6 +85,8 @@ LOGS = ARTIFACT_LOGS
 # 不新增依赖。其他机器必须设置 KIMI_WORK_PYTHON 指向含 agent-gw 的托管 Python；
 # 插件 file_path 统一落在 artifacts/cache/kimiwork，解析直接消费 files[].content。
 KIMI_WORK_CACHE = ARTIFACTS / "cache" / "kimiwork"
+# 美股 AI 事件台账回填时补取的财联社快讯缓存（TODO #139，v0.676）
+US_AI_EVENT_CACHE = ARTIFACTS / "cache" / "us_ai_event"
 KIMI_WORK_PYTHON = Path(
     os.environ.get(
         "KIMI_WORK_PYTHON",
@@ -135,6 +137,10 @@ TRADES_DIR = DATA / "trades"
 # 选股练习台账（TODO #101，append-only；唯一写入口 research.pick_practice.append_picks）
 PICK_PRACTICE_LEDGER = TRADES_DIR / "pick_practice.jsonl"
 SECTORS_DIR = DATA / "sectors"
+# 板块每日涨跌幅榜（pipeline/market_timing/sector_daily_rank 落盘 {date}.json）
+SECTOR_DAILY_RANK_DIR = SECTORS_DIR / "daily_rank"
+# 美股 AI 事件 × A 股异动窗口台账（TODO #139，v0.676，append-only；唯一写入口 close_review/us_ai_event_window.append_rows）
+US_AI_EVENT_LEDGER = NEWS_DIR / "us_ai_event_windows.jsonl"
 # 板块指数日线 CSV（fetch_sector_index_history 落盘，{code}.csv 或 {code}.SH.csv）
 SECTOR_INDEX_DIR = MARKET_DIR / "sector_index"
 # 板块 → 成员股票映射（fetch_sector_index_history --members 落盘）

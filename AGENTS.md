@@ -191,7 +191,7 @@ MACD 背离、涨停、涨跌停幅度、K 线阴阳、大阴线、量比、EMA 
 `scripts/dev/factor_versions.py --bump <因子> --reason ...`，纯重构跑 `--refactor`；用 holdout 期 1800 结果做校准须 `--holdout-use` 登记。
 stock_pool / 研究 provenance / holdout 月报都落当时的版本表。
 
-**append-only 台账**（四本；写入只走各自唯一入口，每日首写前自动快照
+**append-only 台账**（五本；写入只走各自唯一入口，每日首写前自动快照
 `.bak_YYYYMMDD`，**严禁覆盖式写入**——2026-09-21 曾误用 write 工具覆写 0AMV 台账，
 8215 行全历史灭失，靠备份救回）：
 
@@ -201,6 +201,7 @@ stock_pool / 研究 provenance / holdout 月报都落当时的版本表。
 | `data/trades/plan_shadow_observations.jsonl` | `plan_shadow_ledger.append_shadow_safe` | 幂等 (date, code, stage)；现行写入点=final_close_review 重估流程（主批不传 plan）；1445 仅历史行；default 计划视同无计划；**旁路隔离**：任何异常只 WARN，绝不打死主报告 |
 | `governance/research/window_usage.jsonl` | `window_usage.record_use` | **入库**，只由生产机写入提交；注入件非 None ⇒ `synthetic=True` 不写（入口快照判定，生产方向有钉测） |
 | `data/trades/pick_practice.jsonl` | `pick_practice.append_picks` | 选股练习（TODO #101）；同 (date, code) 幂等；live 跟踪不作研究判据 |
+| `data/news/us_ai_event_windows.jsonl` | `us_ai_event_window.append_rows` | 美股 AI 事件 × A 股异动窗口（TODO #139，v0.676）；event 行幂等 (消息日, 事件)、mover 行幂等 (消息日, pre/post, 板块/个股, 代码)；1700 写入，旁路隔离；只展示不进判定 |
 
 ## 5. 研究层约定
 
