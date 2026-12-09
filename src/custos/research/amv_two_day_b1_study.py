@@ -13,6 +13,14 @@
   E 的 A 段 margin > ``criteria_kit.q95``。四态 ``verdict_four_state``。
 
 快照模式没有逐日 0AMV 读数（只有重放好的 S0）⇒ 拒跑（S1 只能在生产机重放）。
+
+v0.672（review 修订，跑数前，判据不变）：
+- 0AMV 台账与上证日历在重放**之前**物理截到挖掘 B 终点（``DATA_END``），run_study 对注入的日历同样做 holdout 校验——
+  as-of 查询本身不读未来，但「holdout 不读」要靠截断保证，不靠查询方式；
+- 「中性」日（台账首个越线前）单列 N 组，不进 D、不进 C4 随机池（预注册 C4 = 随机放开 S0 **空头**日）；E 要求 S0 为空头；
+- ``--count`` 缺省走 ``load_window.resolve_count``；
+- rdd 门（``strategy_grid.rdd_gate_ok``）**不适用**：它是组合层 ret_over_dd 对事先固定参照档的相对门，服务参数网格选格；
+  本单元无网格、无组合层读数，只有 S1 对 S0 的单一分组比较（同 R51 / R52 不接 rdd）。
 """
 
 from __future__ import annotations
@@ -42,7 +50,9 @@ NONINF = 0.05  # 非劣界 δ（A 段 MDE 中值，预注册写死）
 BIG_PCT = 20.0
 LONG = "做多"
 SEGS = {"mining_a": lw.SEG_MINING_A, "mining_b": lw.SEG_MINING_B}
-GROUPS = ("L", "E", "D")
+GROUPS = ("L", "E", "D", "N")
+SHORT = "空头"
+DATA_END = lw.SEG_MINING_B[1]  # 台账 / 日历物理截止（holdout 起点前一日）
 
 #: 逐日汇总列：主读数五项 + 大单 / 止损 / 持有和；副成本五项；副出场（−7%）五项
 COLS = (
@@ -85,14 +95,22 @@ def state_maps(
 def day_groups(
     days: list[str], s0: Callable[[str], str], s1: Callable[[str], str]
 ) -> tuple[dict[str, str], dict[str, int], int]:
-    """逐交易日分组 L / E / D 与段号（同组连续交易日 = 一段）；返回 (组, 段号, S0 做多而 S1 不是的天数)。"""
+    """逐交易日分组与段号（同组连续交易日 = 一段）；返回 (组, 段号, S0 做多而 S1 不是的天数)。
+
+    L = S0 做多；E = S0 空头 ∧ S1 做多；D = S0 空头 ∧ S1 空头；N = 其余（含中性，v0.672 单列，不进 D 与 C4 随机池）。"""
     grp: dict[str, str] = {}
     seg: dict[str, int] = {}
     bad = 0
     sid, prev = -1, None
     for d in days:
-        a, b = s0(d) == LONG, s1(d) == LONG
-        g = "L" if a else ("E" if b else "D")
+        x0, x1 = s0(d), s1(d)
+        a, b = x0 == LONG, x1 == LONG
+        if a:
+            g = "L"
+        elif x0 == SHORT:
+            g = "E" if b else ("D" if x1 == SHORT else "N")
+        else:
+            g = "N"
         bad += int(a and not b)
         if g != prev:
             sid += 1
@@ -317,6 +335,7 @@ def random_arm(
     return {
         "n_segments_traded": len(traded),
         "margin": _m(tot, _BASE) if tot[_IX["n"]] else None,
+        "blocks": blocks,  # 放开的交易日块（审计用：只应来自 D 组）
     }
 
 
@@ -527,11 +546,16 @@ def _production_regime() -> tuple[
         raise RuntimeError(
             "R53 须读 0AMV 台账逐日增量重放 S1；快照模式只有重放好的 S0 序列——请在生产机跑"
         )
-    records = bt._amv_ledger_records("0000-00-00", None)
+    # v0.672：重放前物理截到 DATA_END（holdout 不读）——台账读接口无终点参数，读后立即截
+    records = [
+        r
+        for r in bt._amv_ledger_records("0000-00-00", None)
+        if str(r.get("date", ""))[:10] <= DATA_END
+    ]
     if not records:
         raise RuntimeError("0AMV 台账读不到——不落盘")
     idx = local_tdx_data.get_ohlcv_table(srs.INDEX_CODE, count=100000)
-    calendar = sorted({str(d)[:10] for d in idx["date"]})
+    calendar = sorted({str(d)[:10] for d in idx["date"] if str(d)[:10] <= DATA_END})
     s0, s1 = state_maps(records, calendar)
     return calendar, s0, s1
 
@@ -549,6 +573,7 @@ def _production_stats(args: Any) -> dict[str, dict[str, Any]]:
     )
     codes = bt._resolve_universe(ns, _build_parser())
     args.universe_meta = getattr(ns, "universe_meta", None)
+    args.count = lw.resolve_count(args.count, lw.SEG_MINING_A[0])
     check_reach(args.count, lw.SEG_MINING_A[0])
     parts: dict[str, list[dict[str, Any]]] = {s: [] for s in SEGS}
     procs = int(args.warm_procs or 0)
@@ -587,6 +612,11 @@ def run_study(
         if bad:
             raise RuntimeError(f"amv_two_day_b1_study 窗口校验失败 {nm}: {bad}")
     calendar, s0, s1 = (regime_fn or _production_regime)()
+    bad_h = (
+        lw.forward_holdout_violation(calendar[0], calendar[-1]) if calendar else None
+    )
+    if bad_h:
+        raise RuntimeError(f"amv_two_day_b1_study 日历触及 holdout：{bad_h}")
     stats = (stats_fn or _production_stats)(args)
     if not any((stats.get(s) or {}).get("days") for s in SEGS):
         raise RuntimeError("空结果护栏：两挖掘段 0 笔 B1 交易——不落盘")
@@ -634,7 +664,12 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--universe-local", action="store_true")
     ap.add_argument("--universe-sample", type=int, default=0)
     ap.add_argument("--universe-seed", type=int, default=0)
-    ap.add_argument("--count", type=int, default=100000)
+    ap.add_argument(
+        "--count",
+        type=int,
+        default=None,
+        help="每股加载根数（缺省 = load_window.resolve_count 按挖掘 A 起点推算）",
+    )
     ap.add_argument(
         "--warm-procs",
         type=int,

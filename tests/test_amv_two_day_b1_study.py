@@ -208,5 +208,97 @@ def test_report_shape(tmp_path):
     )
     assert len(rep["perfect_b1_states"]) == 10
     a = rep["windows"]["mining_a"]
-    assert set(a["groups"]) == {"L", "E", "D"} and a["power"]["n_segments"] > 0
+    assert set(a["groups"]) == {"L", "E", "D", "N"} and a["power"]["n_segments"] > 0
     assert a["by_year"] and a["E_minus_L_side_cost"]["point"] is not None
+
+
+# ── v0.672 review 修订 ───────────────────────────────────────────────────────
+
+
+def test_production_regime_cuts_ledger_and_calendar_before_holdout(monkeypatch):
+    """P1：台账与上证日历在重放前物理截到 2026-09-04——冻结期记录不进重放、不进日历。"""
+    from custos.datasource.local_tdx import local_tdx_data
+    from custos.research import backtest_factors as bt
+
+    days = [str(d)[:10] for d in pd.bdate_range("2026-08-24", "2026-09-18")]
+    recs = [
+        {"date": d, "change_pct": (9.0 if d >= "2026-09-05" else -3.0)} for d in days
+    ]
+    monkeypatch.setattr(bt, "is_snapshot_mode", lambda: False)
+    monkeypatch.setattr(bt, "_amv_ledger_records", lambda *a, **k: list(recs))
+    monkeypatch.setattr(
+        local_tdx_data,
+        "get_ohlcv_table",
+        lambda *a, **k: pd.DataFrame({"date": days, "close": 1.0}),
+    )
+    seen = {}
+
+    def spy(records, calendar):
+        seen["r"], seen["c"] = records, calendar
+        return (lambda d: "空头"), (lambda d: "空头")
+
+    monkeypatch.setattr(tds, "state_maps", spy)
+    cal, _s0, _s1 = tds._production_regime()
+    assert max(r["date"] for r in seen["r"]) <= tds.DATA_END == "2026-09-04"
+    assert max(seen["c"]) <= tds.DATA_END and max(cal) <= tds.DATA_END
+
+
+def test_run_study_refuses_calendar_touching_holdout(tmp_path):
+    s0, s1, st = _world(9)
+    cal = CALENDAR + ["2026-09-07"]
+    rc = tds.main(
+        ["--tag", "h", "--out-dir", str(tmp_path)],
+        regime_fn=lambda: (cal, s0, s1),
+        stats_fn=lambda a: st,
+    )
+    assert rc == 2 and not list(tmp_path.iterdir())
+
+
+def test_neutral_days_form_own_group_and_stay_out_of_random_pool():
+    """P2：中性日单列 N，不进 D、不进 C4 随机池；E 要求 S0 为空头。"""
+    days = CAL_A[:400]
+    neutral = set(days[:30])
+
+    def s0(d):
+        return (
+            "中性" if d in neutral else ("做多" if days.index(d) % 40 < 6 else "空头")
+        )
+
+    def s1(d):
+        if d in neutral:
+            return (
+                "做多" if d in days[:5] else "中性"
+            )  # S0 中性而 S1 做多 ⇒ 也归 N，不算 E
+        return "做多" if days.index(d) % 40 < 12 else "空头"
+
+    grp, _seg, _bad = tds.day_groups(days, s0, s1)
+    assert {grp[d] for d in neutral} == {"N"}
+    assert "E" in grp.values() and "D" in grp.values()
+    stats = {d: np.ones(len(tds.COLS)) for d in days}
+    rng = random.Random(1)
+    for _ in range(20):
+        arm = tds.random_arm(days, stats, grp, rng)
+        if arm is None:
+            continue
+        assert all(grp[d] == "D" for b in arm["blocks"] for d in b)
+        assert not neutral & {d for b in arm["blocks"] for d in b}
+
+
+def test_count_defaults_to_resolve_count(monkeypatch):
+    """P3：--count 缺省 None ⇒ 生产路径走 load_window.resolve_count。"""
+    from custos.research import backtest_factors as bt
+    from custos.research import exit_c5_terminal as ect
+
+    args = tds._build_parser().parse_args(["--codes", "600000"])
+    assert args.count is None
+    monkeypatch.setattr(bt, "_resolve_universe", lambda ns, ap: [])
+    seen = {}
+    monkeypatch.setattr(
+        ect, "check_reach", lambda count, start: seen.setdefault("count", count)
+    )
+    tds._production_stats(args)
+    assert (
+        seen["count"]
+        == tds.lw.resolve_count(None, tds.lw.SEG_MINING_A[0])
+        == args.count
+    )

@@ -2,7 +2,7 @@
 
 > **家族**：择时（0AMV 状态机）× B1 交易集（被检验的变量是 0AMV 规则本身，B1 信号与出场钉死）　|
 > **证据等级**：L0（预注册草案，读数未出；工具 ✅ v0.671）　|
-> **状态**：📋 预注册草案（2026-12-08，owner「可以」）+ 工具 ✅（v0.671 `amv_two_day_b1_study`）；⚠️ **开发机功效摸底不过**：A 段 E − L 的实测 MDE 约 0.2~0.3，远大于非劣界 0.05，按纪律跑数前须改问法（待 owner，TODO #140）　|
+> **状态**：📋 预注册草案（2026-12-08，owner「可以」）+ 工具已实现（v0.671 `amv_two_day_b1_study`；v0.672 按 review 补 holdout 截断 / 中性单列 / resolve_count / rdd 豁免）；⚠️ **开发机功效摸底不过**：A 段 E − L 的实测 MDE 约 0.2~0.3，远大于非劣界 0.05，按纪律跑数前须改问法（待 owner，TODO #140）　|
 > **依赖**：上游：R4（0AMV 是主过滤器）R51（⑤ 两日型 vs 单日型：A 段等效两条都过、B 段两日型 7 次判证据不足，并写明「改状态机须另立单元叠 B1 组合读数」）R40 / R45（空头区间做多，问的是全栈 / 仓位，与本单元互补）｜状态机单源 `amv_state.sticky_state`，S1 重放同 `amv_regime_study.replay(records, "S1")`｜出场 `plan_rules_replay.LIVE_PARAMS`（与 R47 / R52 同）｜判据件 `criteria_kit`、功效 `power_mde`｜约束：R11 / R14｜判据纪律：R12、research README「研究纪律」
 > 索引与主图见 [`README.md`](README.md)。
 
@@ -43,7 +43,7 @@ B 段只有 7 次两日型，判证据不足；并写明即便等效，改状态
   与 S1（S0 + 「当日与前一交易日增量均 >0 且两日合计 >4%」⇒ 做多；空头条件不变；两日须为相邻交易日、均为 confirmed）。
   口径与实现同 R51（`amv_regime_study.replay`），不另写一份。两者翻空条件相同 ⇒ S0 做多日 ⊆ S1 做多日，即 S1 做多 = L ∪ E。
 - **信号**：日 J<13（`b1_thresholds.J_LOW_THRESHOLD`，与 live 同源），collect_all（每个信号日一笔）；按信号日状态分三组：
-  L（S0 做多）、E（S1 做多而 S0 空头）、D（S1 下仍空头，只作对照描述）。宇宙 `universe.resolve` 缺省全量。
+  L（S0 做多）、E（S1 做多而 S0 空头）、D（S0、S1 都是空头，只作对照描述）；N（含中性的其余日子，v0.672 单列，只报不判）。宇宙 `universe.resolve` 缺省全量。
 - **出场**：`plan_rules_replay.LIVE_PARAMS`（收盘跌破 −10% 清仓、BBI 上方两根中大阳卖一半、收盘连续 2 日跌破 BBI 清仓），成本 25bp；
   三组同一出场。副读数：`LIVE_ALT_PARAMS`（−7%）与 50bp 成本（`cost_sensitivity.shift_cost`），只报，不入判据。
 - **窗口**：只读挖掘 A（2000~2016）与挖掘 B（2022~2026-09-04），`load_window.mining_violation` 校验，段末隔离带 `clip_entries`；
@@ -88,6 +88,16 @@ B 段只有 7 次两日型，判证据不足；并写明即便等效，改状态
   E 的 A 段 margin > 池的 q95（单候选，m = 1）。B 段随机臂只报。
 - **结局**：`criteria_kit.verdict_four_state`。C1~C4 全过 = candidate ⇒ 入下一批判定段（2017~2021）只读一次，判定段按 C2 同标准判；
   判定段过线后才谈改 live（0AMV 状态机是全链主过滤器，改它是全链语义变更，owner 拍板）。
+
+### 实现修订（v0.672，review 发现，跑数前；判据不变）
+
+- **holdout 物理截断**：0AMV 台账与上证日历在重放之前截到 2026-09-04（`DATA_END`），`run_study` 对注入日历同样调
+  `load_window.forward_holdout_violation`。原实现读全量台账 / 日历，靠 as-of 查询不取未来值——结果不变但不满足「holdout 不读」。
+- **中性单列 N**：原实现把「非做多且非新增做多」都归 D，中性日（台账首个越线前）也进 D 与 C4 随机池，与「随机放开 S0 空头日」不符。
+  现 E 要求 S0 为空头，D = S0 与 S1 都是空头，其余归 N（只报不判、不进随机池）。挖掘段从 2000 年起，台账 1993 年起，正常不会出现中性日。
+- **`--count`**：缺省走 `load_window.resolve_count`（原写死 100000）。
+- **rdd 门不适用**：`strategy_grid.rdd_gate_ok` 是组合层 ret_over_dd 对事先固定参照档的相对门，服务参数网格选格；本单元无网格、无组合层读数，
+  只有 S1 对 S0 的单一分组比较（同 R51 / R52），不接。
 
 ### 写死的风险注记（判读时逐条核对）
 
