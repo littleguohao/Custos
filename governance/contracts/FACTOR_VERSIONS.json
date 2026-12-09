@@ -1146,9 +1146,10 @@
         }
       ]
     },
-    "technical_monitor": {
+    "holding_price_volume": {
       "version": 7,
-      "source_digest": "52d8494d7aecb0635dab",
+      "source_digest": "02331223498e7a97c35d",
+      "migrated_from": "technical_monitor",
       "history": [
         {
           "version": 1,
@@ -1224,6 +1225,11 @@
           "version": 7,
           "date": "2026-12-07",
           "change": "v0.666 反转 K 缩量门改为通达信量比 ≤0.8、不看 20 日量分位（owner 2026-12-07）"
+        },
+        {
+          "version": 7,
+          "date": "2026-12-09",
+          "refactor": "v0.675（TODO #136）持仓量价判定自 pipeline/market_timing/technical_monitor 迁入 core/factors/holding_price_volume；判定逐位不变（40 组合成 + 2910 个快照真实 as-of 点对拍）；technical_monitor 只留读数与拼装、不再跟踪（趋势 / 箱体只作展示）"
         }
       ]
     }

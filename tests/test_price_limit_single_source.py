@@ -81,7 +81,9 @@ class TestDelegation:
 
     def test_technical_monitor_base(self):
         import pandas as pd
-        from custos.pipeline.market_timing import technical_monitor as tm
+        from custos.core.factors import (
+            holding_price_volume as tm,
+        )  # v0.675 持仓量价判定迁入（TODO #136）
 
         quiet = pd.DataFrame({"close": [10.0 + (i % 2) * 0.01 for i in range(25)]})
         assert tm._infer_price_limit("920808", quiet) == 30
@@ -91,7 +93,9 @@ class TestDelegation:
     def test_st_downgrade_still_only_for_ten_percent(self):
         """v0.590：安静窗口不再降级任何品种（ST 只能看名称）；宽幅品种保持前缀。"""
         import pandas as pd
-        from custos.pipeline.market_timing import technical_monitor as tm
+        from custos.core.factors import (
+            holding_price_volume as tm,
+        )  # v0.675 持仓量价判定迁入（TODO #136）
 
         quiet = pd.DataFrame({"close": [10.0 + (i % 2) * 0.01 for i in range(25)]})
         assert tm._infer_price_limit("600000", quiet) == 10

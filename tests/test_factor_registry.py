@@ -548,7 +548,8 @@ class TestStageMatchesReality:
         """
         got = set(factors.released())
         # v0.626：sector_phase 转 debug（v0.529 起 live 不再加载）⇒ 20 → 19
-        assert len(got) == 19, f"已上线因子数变了（{len(got)}）：{sorted(got)}"
+        # v0.675：+ holding_price_volume（持仓量价判定自 technical_monitor 迁入，TODO #136）⇒ 19 → 20
+        assert len(got) == 20, f"已上线因子数变了（{len(got)}）：{sorted(got)}"
 
     def test_debug_factors_are_research_only(self):
         """未上线的因子 live_use 应为 none —— 既没上线又声明可用是自相矛盾。"""
@@ -732,6 +733,7 @@ class TestCharacterizationSnapshot:
         "distribution": "5955dcaa8706",  # v0.594 价格高低点改平台点、背离统一 v2（owner 2026-11-25）
         "entry_patterns": "bb7bfe3d1b65",  # v0.227 更新（ctx 打包门面接管）
         "fundamentals": "ac8fae92afec",
+        "holding_price_volume": "88540a01f381",  # v0.675 自 technical_monitor 迁入（TODO #136，判定逐位不变）
         "ignition": "951e4fd04fe5",
         "j_low_gate": "fa66b2d075d5",  # v0.227 更新（ctx 双形态入口接管）
         "kdj_j": "fc95f211968d",

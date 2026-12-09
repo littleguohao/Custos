@@ -3,7 +3,9 @@
 
 from custos.core import b1_thresholds as thr
 from custos.core.factors import entry_patterns as ep
-from custos.pipeline.market_timing import technical_monitor as tm
+from custos.core.factors import (
+    holding_price_volume as tm,
+)  # v0.675 持仓量价判定迁入（TODO #136）
 
 
 def test_reversal_k_uses_tdx_vol_ratio_not_pctile():

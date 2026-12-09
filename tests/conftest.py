@@ -214,6 +214,8 @@ def reversal_thresholds():
         "custos.core.factors.entry_patterns",
         "custos.core.factors.j_low_gate",
         "custos.pipeline.screening.enrich_candidates",
+        # v0.675（TODO #136）：持仓量价判定迁入因子层，读 REVERSAL_* / change_in_range，须先于 technical_monitor reload
+        "custos.core.factors.holding_price_volume",
         "custos.pipeline.market_timing.technical_monitor",
         "custos.pipeline.holdings.b1_holding_state",
     ]

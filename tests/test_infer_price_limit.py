@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Tests for technical_monitor._infer_price_limit (ST downgrade ordering)."""
+"""Tests for holding_price_volume._infer_price_limit (ST downgrade ordering; v0.675 自 technical_monitor 迁入)."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from custos.pipeline.market_timing.technical_monitor import _infer_price_limit
+from custos.core.factors.holding_price_volume import (
+    _infer_price_limit,
+)  # v0.675 迁入（TODO #136）
 
 
 def _df(pct_changes, start=10.0):

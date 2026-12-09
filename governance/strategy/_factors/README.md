@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 通用技术走势框架 | [technical_trend.md](technical_trend.md) | ⚠️ **未接线** | 无 |
 
-## 因子注册表全量清单（43 个，按角色分组）
+## 因子注册表全量清单（44 个，按角色分组）
 
 > 下表是 `src/custos/core/factors/` 注册表的**人读索引**（2026-10-15 从
 > `_shared/factor_exit_catalog.md` 迁入）：字段级真相以代码为准（注册表强制登记，
@@ -34,6 +34,7 @@
 | `capital_intent` | 资金意图强度 | scorer | 🔄 **v0.529 起不再进分层**（分层改 B1 规则：J<13 ∧ QSX>DKX，owner 2026-11-16），只落盘展示；原为分层第二轴：10 条正向证据（ci_* 分值见 registry），≥5 强 / ≥2 中 / 否则弱 |
 | `distribution` | 主力出货五方式 | gate | 技术分：watch **−10** / high **−20**；hits≥2 封 high；high 否决（D）、watch 只标记（v0.530）；与 wave_type 同为 active 唯二 |
 | `wave_type` | 前置拉升波分类 | gate | 冲刺波 v2（v0.649 定义校准 16/16）只提醒；`cap_rules.sprint_wave` 开时封顶 B（🔄 原「冲刺波首个 B1 禁止买入」） |
+| `holding_price_volume` | 持仓量价判定 | gate | 持仓链：放量中大阴（P1 减仓）、BBI 上方两根中大阳（P2 止盈）、缩量小阴 / 反转 K 候选（P3 观察）；v0.675 自 technical_monitor 迁入（TODO #136，判定逐位不变），不进 1800 技术分 |
 
 配套（非因子注册但影响结果）：技术分组合器与分层矩阵在 `pipeline/screening/score_candidates.py`
 （scorer 的家）；组合奖 `b1_healthy_pullback_pack` +9；趋势腿 adx>60 +5；红肥绿瘦 v2 `red_green` +7（v0.661，`bottom_patterns.detect_red_green`；🔄 阴阳量 volume_yy +7/−5 归零，

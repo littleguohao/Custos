@@ -504,7 +504,9 @@ class TestAmplitudeSingleImplementation:
     def test_all_live_chains_share_the_function(self):
         """三条 live 路径必须是**同一个函数对象**。"""
         from custos.core import indicators
-        from custos.pipeline.market_timing import technical_monitor as tm
+        from custos.core.factors import (
+            holding_price_volume as tm,
+        )  # v0.675 持仓量价判定迁入（TODO #136）
         from custos.pipeline.screening import enrich_candidates as ec
 
         assert ec.amplitude_pct_of is indicators.amplitude_pct

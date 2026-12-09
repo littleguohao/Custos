@@ -145,7 +145,9 @@ class TestPriceLimitInferenceGetsCode:
         return pd.DataFrame(rows)
 
     def test_chinext_not_demoted_to_five_percent(self):
-        from custos.pipeline.market_timing import technical_monitor as tm
+        from custos.core.factors import (
+            holding_price_volume as tm,
+        )  # v0.675 持仓量价判定迁入（TODO #136）
 
         assert tm._infer_price_limit("300750", self._quiet_df()) == 20
         assert tm._infer_price_limit("301029", self._quiet_df()) == 20
@@ -158,7 +160,9 @@ class TestPriceLimitInferenceGetsCode:
 
     def test_missing_code_is_what_broke_it(self):
         """留证：不传 code 时旧行为会把安静窗口判成 5%；v0.590 起无代码只按行情判 10 / 20。"""
-        from custos.pipeline.market_timing import technical_monitor as tm
+        from custos.core.factors import (
+            holding_price_volume as tm,
+        )  # v0.675 持仓量价判定迁入（TODO #136）
 
         assert tm._infer_price_limit("", self._quiet_df()) == 10
 

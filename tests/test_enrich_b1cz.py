@@ -775,10 +775,10 @@ class TestReversalKThresholdSingleSource:
         """
         mods = reversal_thresholds()
         bt = mods["b1_thresholds"]
-        assert mods["technical_monitor"].change_in_range is bt.change_in_range
+        assert mods["holding_price_volume"].change_in_range is bt.change_in_range
         assert mods["entry_patterns"].change_in_range is bt.change_in_range
         assert (
-            mods["technical_monitor"].REVERSAL_AMPLITUDE_PCT
+            mods["holding_price_volume"].REVERSAL_AMPLITUDE_PCT
             == bt.REVERSAL_AMPLITUDE_PCT
         )
         assert mods["b1_holding_state"].J_LOW_THRESHOLD == bt.J_LOW_THRESHOLD
@@ -788,7 +788,7 @@ class TestReversalKThresholdSingleSource:
         mods = reversal_thresholds(B1_REVK_CHG_PCT="1.0")
         assert mods["b1_thresholds"].REVERSAL_CHANGE_MAX_PCT == 1.0
         assert mods["enrich_candidates"].REVERSAL_CHANGE_MAX_PCT == 1.0, "选股链没跟上"
-        assert mods["technical_monitor"].change_in_range(1.5) is False, (
+        assert mods["holding_price_volume"].change_in_range(1.5) is False, (
             "持仓链没跟上（原先就是这里漏了）"
         )
 
