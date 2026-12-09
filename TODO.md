@@ -34,7 +34,6 @@
 | 136 | 持仓量价判定放在择时包：`technical_monitor`（L3 market_timing）的放量中大阴 / 缩量小阴 / 两根中大阳 / 反转 K 驱动持仓信号，版本靠 `EXTRA_TRACKED` 单独登记，holdings 为此惰性导入 market_timing | P3 | coder | 校准主线之后：判定迁到 core/factors（新旧输出逐位对比），technical_monitor 只留读数与拼装，去掉 EXTRA_TRACKED | 2026-11-30 架构 review |
 | 137 | 收盘复盘手拼数据路径 29 处（周报 16、holdout_tracking 7、trade_cf_section 3、月报 3，写法 `base / "data" / ...`），快照改道不跟随；v0.627 只收了持仓 / 0AMV 台账 / 日历三个文件名 | P3 | coder | 校准主线之后：paths 提供按 base 取路径的函数（同 positions_file 写法），四个文件改调，钉测禁 close_review 拼 data / artifacts | 2026-11-30 架构 review |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选择挖掘（owner 2026-12-02：对应由市场选出、原不相关的标的会突然变成对应，且消息常滞后）。每个美股 AI 事件看 A 股个股 / 板块在消息前后一段窗口的表现，含消息前已开始的异动：记异动起点（放量、突破、涨停）相对消息日早几天，落台账，积累后挖掘领先 / 滞后与新出现的对应 | P2 | coder | ① 窗口：消息前 50 根（owner 2026-12-02 定，🔄 原 20 根），消息后暂按 5 根；在 1700 报告展示（owner 2026-12-02），同时落台账 ② coder 核数据：本地日线、板块日榜、财联社盘面电报点名个股、历史新闻存档能回溯多久 ③ 台账 schema 进 contracts；作证据须立研究单元预注册 | owner 2026-12-02 |
-| 140 | R53 0AMV 两日合计 >4% 翻多 × B1 交易质量（探索单元，v0.673 owner 选改探索）：R36 完美 B1 9 个买点日 0AMV 全是空头（2025-04-16~08-15 空头期上证 +13.1%）；工具 `amv_two_day_b1_study` 已落地（v0.673） | P2 | 生产机 | 只读挖掘段跑 `uv run python -m custos.research amv_two_day_b1_study --warm-procs <物理核数-2> --tag r53_v1`，回填 R53；「值得验证」再议验证单元；顺带核对 0AMV 台账 2025-04-16 读数 | owner 2026-12-09；[R53](governance/research/R53_amv_two_day_long_b1.md) |
 
 ## 已闭环索引
 
@@ -161,6 +160,7 @@
 | 127 | 研究标注 live 只留 RD / SB | 2026-11-16 | v0.529 |
 | 130 | 反转 K 判定偏严 | 2026-12-07 | v0.666 |
 | 138 | 港股持仓在 1700 复盘显示不全、无标记时被当同号 A 股 | 2026-12-01 | v0.635 |
+| 140 | R53 0AMV 两日合计 >4% 翻多 × B1 交易质量（探索） | 2026-12-09 | v0.673 工具；R53 探索判毕「值得验证」（L1），results/R53/r53_v1；不入批、不改 live |
 
 ## 维护约定
 

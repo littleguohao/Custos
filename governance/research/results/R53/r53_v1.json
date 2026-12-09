@@ -1,0 +1,548 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "close_margin": 0.05,
+    "criteria_version": "v0.673",
+    "next_step": {
+      "inputs": {
+        "A_E_minus_L": 0.07881342786876333,
+        "A_E_percentile": 0.99,
+        "A_E_segments": 58,
+        "A_pool_n": 200,
+        "B_E_minus_L": 0.20094890176162417
+      },
+      "rule": "判断不了 = A 段 E 有交易的段 <20 或随机池 <50；值得验证 = A、B 两段 E − L 点估计都 >-0.05（B 段无 E 交易则只看 A）且 A 段 E 在随机池分位 ≥0.9；其余 = 不值得。只说明是否值得另立验证单元，不是晋级判决",
+      "value": "值得验证"
+    },
+    "perfect_b1_states": [
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "002074",
+        "date": "2025-08-01"
+      },
+      {
+        "S0": "空头",
+        "S1": "空头",
+        "code": "002812",
+        "date": "2025-09-23"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "002940",
+        "date": "2025-07-11"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "300689",
+        "date": "2025-07-18"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "301076",
+        "date": "2025-08-01"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "600184",
+        "date": "2025-07-10"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "600366",
+        "date": "2025-08-06"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "600601",
+        "date": "2025-07-23"
+      },
+      {
+        "S0": "空头",
+        "S1": "做多",
+        "code": "605378",
+        "date": "2025-07-31"
+      },
+      {
+        "S0": "空头",
+        "S1": "空头",
+        "code": "688321",
+        "date": "2025-06-20"
+      }
+    ],
+    "provenance.cmdline": "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\amv_two_day_b1_study.py --warm-procs 4 --tag r53_v1",
+    "provenance.data_last_date": "2026-06-05",
+    "provenance.git_dirty": false,
+    "provenance.git_sha": "3040fc5c02",
+    "provenance.n_codes": 5588,
+    "provenance.universe_rule": "ashare_full_asof",
+    "provenance.universe_sha256": "0e3e403a688f37f3",
+    "window_usage": {
+      "k": null,
+      "note": "只读挖掘 A∪B——判定段只用于 0AMV 状态延续、不出读数、window_usage 不登记",
+      "window": "not_read"
+    },
+    "windows.mining_a.E_margin_bounds": {
+      "hi": 0.29600550867872116,
+      "lo": -0.05699275541156806,
+      "n_clusters_a": 58,
+      "n_clusters_b": null,
+      "point": 0.14594707551854896,
+      "se": 0.09062189140911005
+    },
+    "windows.mining_a.E_minus_D": {
+      "hi": 0.2747683141287091,
+      "lo": -0.09415315539785515,
+      "n_clusters_a": 58,
+      "n_clusters_b": 176,
+      "point": 0.11324984901230484,
+      "se": 0.09616898930574312
+    },
+    "windows.mining_a.E_minus_L": {
+      "hi": 0.25762459703783663,
+      "lo": -0.14109656030357587,
+      "n_clusters_a": 58,
+      "n_clusters_b": 135,
+      "point": 0.07881342786876333,
+      "se": 0.1011764184013157
+    },
+    "windows.mining_a.E_minus_L_alt_exit": {
+      "hi": 0.24736666421098533,
+      "lo": -0.12777884521884217,
+      "n_clusters_a": 58,
+      "n_clusters_b": 135,
+      "point": 0.07973630436874746,
+      "se": 0.09603834939176159
+    },
+    "windows.mining_a.E_minus_L_side_cost": {
+      "hi": 0.25630587421982215,
+      "lo": -0.13986843387737086,
+      "n_clusters_a": 58,
+      "n_clusters_b": 135,
+      "point": 0.07778648895788404,
+      "se": 0.10102693040407797
+    },
+    "windows.mining_a.by_year": {
+      "2000": {
+        "E_days": 40,
+        "E_margin": -0.01570388313983251,
+        "E_minus_L": -0.06691958610207155,
+        "E_segments": 2,
+        "E_trades": 3193,
+        "L_margin": 0.05121570296223904
+      },
+      "2001": {
+        "E_days": 41,
+        "E_margin": -0.1348332201903522,
+        "E_minus_L": -0.09387574811792249,
+        "E_segments": 4,
+        "E_trades": 5107,
+        "L_margin": -0.040957472072429724
+      },
+      "2002": {
+        "E_days": 12,
+        "E_margin": 0.5756843442388746,
+        "E_minus_L": 1.0136246984166724,
+        "E_segments": 1,
+        "E_trades": 2211,
+        "L_margin": -0.4379403541777978
+      },
+      "2003": {
+        "E_days": 0,
+        "E_margin": null,
+        "E_minus_L": null,
+        "E_segments": 0,
+        "E_trades": 0,
+        "L_margin": 0.02806597626165286
+      },
+      "2004": {
+        "E_days": 10,
+        "E_margin": -0.5318446608085267,
+        "E_minus_L": -0.38726796226430293,
+        "E_segments": 4,
+        "E_trades": 1842,
+        "L_margin": -0.14457669854422373
+      },
+      "2005": {
+        "E_days": 8,
+        "E_margin": 0.45584275141883973,
+        "E_minus_L": 0.6262280938655231,
+        "E_segments": 2,
+        "E_trades": 190,
+        "L_margin": -0.17038534244668335
+      },
+      "2006": {
+        "E_days": 30,
+        "E_margin": 0.6446529703526523,
+        "E_minus_L": 0.3258886378729582,
+        "E_segments": 4,
+        "E_trades": 2421,
+        "L_margin": 0.31876433247969416
+      },
+      "2007": {
+        "E_days": 24,
+        "E_margin": -0.21984791569257134,
+        "E_minus_L": -0.8261832855073755,
+        "E_segments": 6,
+        "E_trades": 1713,
+        "L_margin": 0.6063353698148042
+      },
+      "2008": {
+        "E_days": 1,
+        "E_margin": 0.6713317350544852,
+        "E_minus_L": 0.7877776250069362,
+        "E_segments": 1,
+        "E_trades": 52,
+        "L_margin": -0.11644588995245092
+      },
+      "2009": {
+        "E_days": 50,
+        "E_margin": 0.0913989000105373,
+        "E_minus_L": -0.22119857828305517,
+        "E_segments": 8,
+        "E_trades": 2740,
+        "L_margin": 0.31259747829359247
+      },
+      "2010": {
+        "E_days": 16,
+        "E_margin": -0.2838127303091127,
+        "E_minus_L": -0.32625757484696044,
+        "E_segments": 2,
+        "E_trades": 2619,
+        "L_margin": 0.04244484453784775
+      },
+      "2011": {
+        "E_days": 11,
+        "E_margin": -0.17410566744171524,
+        "E_minus_L": 0.08787548700451103,
+        "E_segments": 3,
+        "E_trades": 450,
+        "L_margin": -0.26198115444622627
+      },
+      "2012": {
+        "E_days": 27,
+        "E_margin": -0.07861319569112213,
+        "E_minus_L": 0.05108427920894637,
+        "E_segments": 3,
+        "E_trades": 6082,
+        "L_margin": -0.1296974749000685
+      },
+      "2013": {
+        "E_days": 67,
+        "E_margin": 0.11311802668986981,
+        "E_minus_L": 0.18092118125023676,
+        "E_segments": 6,
+        "E_trades": 15712,
+        "L_margin": -0.06780315456036695
+      },
+      "2014": {
+        "E_days": 65,
+        "E_margin": 0.40817902684054624,
+        "E_minus_L": 0.23034841804122475,
+        "E_segments": 3,
+        "E_trades": 18569,
+        "L_margin": 0.1778306087993215
+      },
+      "2015": {
+        "E_days": 33,
+        "E_margin": -0.038377284351787944,
+        "E_minus_L": -0.053510325469754705,
+        "E_segments": 7,
+        "E_trades": 5570,
+        "L_margin": 0.015133041117966761
+      },
+      "2016": {
+        "E_days": 13,
+        "E_margin": -0.3580034549507749,
+        "E_minus_L": -0.486497489753496,
+        "E_segments": 2,
+        "E_trades": 1221,
+        "L_margin": 0.1284940348027211
+      }
+    },
+    "windows.mining_a.groups": {
+      "D": {
+        "margin": 0.032697226506244126,
+        "margin_alt_exit": 0.02905828301030472,
+        "margin_side_cost": 0.018204112730832944,
+        "mean_holding": 13.87,
+        "mean_ret": 0.575,
+        "n_days": 2031,
+        "n_segments": 176,
+        "n_segments_traded": 176,
+        "n_trades": 885878,
+        "p_big": 0.063,
+        "payoff": 1.276,
+        "stop_share": 0.243,
+        "win_rate": 0.472
+      },
+      "E": {
+        "margin": 0.14594707551854896,
+        "margin_alt_exit": 0.1460529573187549,
+        "margin_side_cost": 0.12826189632967333,
+        "mean_holding": 14.24,
+        "mean_ret": 2.279,
+        "n_days": 448,
+        "n_segments": 58,
+        "n_segments_traded": 58,
+        "n_trades": 69692,
+        "p_big": 0.0656,
+        "payoff": 1.737,
+        "stop_share": 0.1364,
+        "win_rate": 0.5112
+      },
+      "L": {
+        "margin": 0.06713364764978563,
+        "margin_alt_exit": 0.06631665295000744,
+        "margin_side_cost": 0.050475407371789294,
+        "mean_holding": 13.87,
+        "mean_ret": 1.062,
+        "n_days": 1576,
+        "n_segments": 135,
+        "n_segments_traded": 135,
+        "n_trades": 198763,
+        "p_big": 0.0577,
+        "payoff": 1.589,
+        "stop_share": 0.1721,
+        "win_rate": 0.4533
+      },
+      "N": {
+        "margin": null,
+        "margin_alt_exit": null,
+        "margin_side_cost": null,
+        "mean_holding": null,
+        "mean_ret": null,
+        "n_days": 0,
+        "n_segments": 0,
+        "n_segments_traded": 0,
+        "n_trades": 0,
+        "p_big": null,
+        "payoff": null,
+        "stop_share": null,
+        "win_rate": null
+      }
+    },
+    "windows.mining_a.n_open_end_dropped": 543,
+    "windows.mining_a.power": {
+      "close_margin": 0.05,
+      "mde_E": 0.2537,
+      "mde_E_minus_L": 0.2833,
+      "mde_formula_lower_bound": {
+        "0.0": 0.0075,
+        "0.02": 0.0375,
+        "0.05": 0.0586
+      },
+      "n_segments": 58,
+      "n_trades": 69692,
+      "se_E": 0.09062189140911005,
+      "se_E_minus_L": 0.1011764184013157,
+      "wr": 0.5112
+    },
+    "windows.mining_a.random_pool": {
+      "E_percentile": 0.99,
+      "evaluated": 201,
+      "gate_pass_rate": 0.9950248756218906,
+      "pool_n": 200,
+      "quantiles_p05_p50_p95": [
+        -0.1079,
+        -0.0061,
+        0.1071
+      ]
+    },
+    "windows.mining_a.s0_long_not_s1": 0,
+    "windows.mining_a.span": [
+      "2000-01-04",
+      "2016-09-30"
+    ],
+    "windows.mining_b.E_margin_bounds": {
+      "hi": 0.3761683057136987,
+      "lo": -0.24901880968453838,
+      "n_clusters_a": 6,
+      "n_clusters_b": null,
+      "point": 0.2597836848973559,
+      "se": 0.1734920564049261
+    },
+    "windows.mining_b.E_minus_D": {
+      "hi": 0.41919726825936005,
+      "lo": -0.23438141463272497,
+      "n_clusters_a": 6,
+      "n_clusters_b": 23,
+      "point": 0.2653906616138467,
+      "se": 0.17746115060242465
+    },
+    "windows.mining_b.E_minus_L": {
+      "hi": 0.42549479692711756,
+      "lo": -0.32289708991240296,
+      "n_clusters_a": 6,
+      "n_clusters_b": 21,
+      "point": 0.20094890176162417,
+      "se": 0.19136082166956833
+    },
+    "windows.mining_b.E_minus_L_alt_exit": {
+      "hi": 0.4088291360943931,
+      "lo": -0.3005513933749373,
+      "n_clusters_a": 6,
+      "n_clusters_b": 21,
+      "point": 0.20828300536784333,
+      "se": 0.18774090728254472
+    },
+    "windows.mining_b.E_minus_L_side_cost": {
+      "hi": 0.41656702634092396,
+      "lo": -0.3357657343171292,
+      "n_clusters_a": 6,
+      "n_clusters_b": 21,
+      "point": 0.19213730029065057,
+      "se": 0.187576734533327
+    },
+    "windows.mining_b.by_year": {
+      "2022": {
+        "E_days": 10,
+        "E_margin": 0.06095945436961642,
+        "E_minus_L": -0.09710540270052859,
+        "E_segments": 2,
+        "E_trades": 1542,
+        "L_margin": 0.158064857070145
+      },
+      "2023": {
+        "E_days": 3,
+        "E_margin": 0.5181199346591945,
+        "E_minus_L": 0.6346053121933393,
+        "E_segments": 1,
+        "E_trades": 1603,
+        "L_margin": -0.11648537753414473
+      },
+      "2024": {
+        "E_days": 1,
+        "E_margin": -0.6520295486358219,
+        "E_minus_L": -0.9324501652668409,
+        "E_segments": 1,
+        "E_trades": 1758,
+        "L_margin": 0.2804206166310191
+      },
+      "2025": {
+        "E_days": 45,
+        "E_margin": 0.35164631386515377,
+        "E_minus_L": 0.12227228429460163,
+        "E_segments": 2,
+        "E_trades": 29224,
+        "L_margin": 0.22937402957055214
+      },
+      "2026": {
+        "E_days": 0,
+        "E_margin": null,
+        "E_minus_L": null,
+        "E_segments": 0,
+        "E_trades": 0,
+        "L_margin": -0.2013393792519721
+      }
+    },
+    "windows.mining_b.groups": {
+      "D": {
+        "margin": -0.005606976716490797,
+        "margin_alt_exit": -0.0122877279449628,
+        "margin_side_cost": -0.021671377289377347,
+        "mean_holding": 13.85,
+        "mean_ret": -0.081,
+        "n_days": 570,
+        "n_segments": 23,
+        "n_segments_traded": 23,
+        "n_trades": 843067,
+        "p_big": 0.0455,
+        "payoff": 1.165,
+        "stop_share": 0.2281,
+        "win_rate": 0.4563
+      },
+      "E": {
+        "margin": 0.2597836848973559,
+        "margin_alt_exit": 0.26600617692216627,
+        "margin_side_cost": 0.23453926758250004,
+        "mean_holding": 14.06,
+        "mean_ret": 3.178,
+        "n_days": 59,
+        "n_segments": 6,
+        "n_segments_traded": 6,
+        "n_trades": 34127,
+        "p_big": 0.0608,
+        "payoff": 2.307,
+        "stop_share": 0.0662,
+        "win_rate": 0.5622
+      },
+      "L": {
+        "margin": 0.05883478313573176,
+        "margin_alt_exit": 0.05772317155432294,
+        "margin_side_cost": 0.042401967291849474,
+        "mean_holding": 14.19,
+        "mean_ret": 0.943,
+        "n_days": 440,
+        "n_segments": 21,
+        "n_segments_traded": 21,
+        "n_trades": 402937,
+        "p_big": 0.0616,
+        "payoff": 1.694,
+        "stop_share": 0.1859,
+        "win_rate": 0.4301
+      },
+      "N": {
+        "margin": null,
+        "margin_alt_exit": null,
+        "margin_side_cost": null,
+        "mean_holding": null,
+        "mean_ret": null,
+        "n_days": 0,
+        "n_segments": 0,
+        "n_segments_traded": 0,
+        "n_trades": 0,
+        "p_big": null,
+        "payoff": null,
+        "stop_share": null,
+        "win_rate": null
+      }
+    },
+    "windows.mining_b.n_open_end_dropped": 18,
+    "windows.mining_b.power": {
+      "close_margin": 0.05,
+      "mde_E": 0.4858,
+      "mde_E_minus_L": 0.5358,
+      "mde_formula_lower_bound": {
+        "0.0": 0.0106,
+        "0.02": 0.1139,
+        "0.05": 0.1796
+      },
+      "n_segments": 6,
+      "n_trades": 34127,
+      "se_E": 0.1734920564049261,
+      "se_E_minus_L": 0.19136082166956833,
+      "wr": 0.5622
+    },
+    "windows.mining_b.random_pool": {
+      "E_percentile": 1.0,
+      "evaluated": 200,
+      "gate_pass_rate": 1.0,
+      "pool_n": 200,
+      "quantiles_p05_p50_p95": [
+        -0.2515,
+        -0.052,
+        0.096
+      ]
+    },
+    "windows.mining_b.s0_long_not_s1": 0,
+    "windows.mining_b.span": [
+      "2022-01-04",
+      "2026-06-05"
+    ]
+  },
+  "kind": "r53",
+  "missing": [],
+  "path": "results/R53/r53_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "_amv_two_day_b1__r53_v1.json",
+  "source_sha256": "b8de2ee1ad08655269ff9f49aa739d238cfcf8f48677c43ae03fc46111f010e0",
+  "tag": "r53_v1",
+  "unit": "R53"
+}

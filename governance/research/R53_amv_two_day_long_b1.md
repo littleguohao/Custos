@@ -1,8 +1,8 @@
-# R53 · 0AMV 加「连续 2 日合计 >4%」翻多后，多出来的做多日买 B1 的交易质量（探索，预注册）
+# R53 · 0AMV 加「连续 2 日合计 >4%」翻多后，多出来的做多日买 B1 的交易质量（探索，已判毕）
 
 > **家族**：择时（0AMV 状态机）× B1 交易集（被检验的变量是 0AMV 规则本身，B1 信号与出场钉死）　|
-> **证据等级**：L0（探索单元，读数未出；判毕最高 L1——只描述，不出晋级判决）　|
-> **状态**：📋 探索单元（v0.673 预注册修订，owner 2026-12-09 选「改成探索单元」：功效摸底 A 段 E − L 的 MDE 约 0.2~0.3，原验证判据检测不出 0.05 量级的差别）；工具 ✅（v0.671 实现、v0.672 补合入清单、v0.673 改探索输出）；待生产机跑（TODO #140）　|
+> **证据等级**：L1（生产机 `r53_v1` 探索读数；只描述，不出晋级判决）　|
+> **状态**：✅ 探索判毕（2026-12-09，生产机 `r53_v1`）：下一步 = **值得验证**；工具 ✅（v0.671 实现、v0.672 补合入清单、v0.673 改探索输出）；摘要入库 `results/R53/r53_v1`，TODO #140 闭环　|
 > **依赖**：上游：R4（0AMV 是主过滤器）R51（⑤ 两日型 vs 单日型：A 段等效两条都过、B 段两日型 7 次判证据不足，并写明「改状态机须另立单元叠 B1 组合读数」）R40 / R45（空头区间做多，问的是全栈 / 仓位，与本单元互补）｜状态机单源 `amv_state.sticky_state`，S1 重放同 `amv_regime_study.replay(records, "S1")`｜出场 `plan_rules_replay.LIVE_PARAMS`（与 R47 / R52 同）｜判据件 `criteria_kit`、功效 `power_mde`｜约束：R11 / R14｜判据纪律：R12、research README「研究纪律」
 > 索引与主图见 [`README.md`](README.md)。
 
@@ -28,14 +28,14 @@ B 段只有 7 次两日型，判证据不足；并写明即便等效，改状态
 
 ## 结论
 
-📋 探索单元，读数未出。结论模板（三栏，判毕后填）：
+✅ **探索判毕：值得验证（L1）**。A / B 两段 E 的 margin 点估计都高于 L，且随机池分位分别为 99% / 100%；但段簇区间跨 0、B 段只有 6 个 E 段，不能据此声称 S1 稳定优于 S0。只支持另立验证单元，**不改 live、不入判定段批次**。
 
 | 问题 | 机械判决（下一步规则） | 实质读数（A / B） | 不能读成什么 |
 |---|---|---|---|
-| ① 三组 B1 交易质量（E / L / D） | — | — | 探索读数，不是 S1 好于 S0 的证据；绝对量级受 R11 / R14 约束 |
-| ② E − L、E − D（段簇区间） | — | — | A 段 MDE 约 0.2~0.3：区间跨 0 不等于「差不多」 |
-| ③ E 在随机放开空头日池里的分位 | — | — | 分位高只说明两日条件挑的日子好于随机，不说明单日 4% 阈值合理 |
-| ④ 下一步 | 判断不了 / 值得验证 / 不值得 | — | 「值得验证」不是晋级：改状态机须另立验证单元、过判定段批次，再由 owner 拍板 |
+| ① 三组 B1 交易质量（E / L / D） | 描述 | A margin = 14.59% / 6.71% / 3.27%（E 69,692 笔、58 段）；B = 25.98% / 5.88% / −0.56%（E 34,127 笔、6 段）。50bp 成本与 −7% 副出场下 E margin 均为正 | 探索读数，不是 S1 好于 S0 的证据；绝对量级受 R11 / R14 约束 |
+| ② E − L、E − D（段簇区间） | 描述 | A：E−L +7.88pp〔−14.11,+25.76〕，E−D +11.32pp〔−9.42,+27.48〕；B：E−L +20.09pp〔−32.29,+42.55〕，E−D +26.54pp〔−23.44,+41.92〕 | A 段 E−L 的 MDE 28.33pp、B 段 53.58pp；区间跨 0 不等于「差不多」 |
+| ③ E 在随机放开空头日池里的分位 | 描述 | A 99%（N=200），B 100%（N=200） | 分位高只说明两日条件挑的日子好于随机，不说明单日 4% 阈值合理 |
+| ④ 下一步 | **值得验证** | A 段 E 58 段、随机池 200；A / B 的 E−L 点估计均 >−0.05 且 A 分位 ≥0.90，满足写死规则 | 「值得验证」不是晋级：改状态机须另立验证单元、过判定段批次，再由 owner 拍板 |
 
 ---
 
@@ -139,3 +139,69 @@ B 段只有 7 次两日型，判证据不足；并写明即便等效，改状态
   （不配对段簇区间）。合入清单：窗口校验、`_resolve_universe` + `provenance.build`、副成本 / 副出场读数、`check_reach`、`result_digest.SPECS["r53"]` + 零缺失用例、
   零假设两连测（段级成簇）+ 回归哨兵（`tests/test_amv_two_day_b1_study.py`）。快照模式拒跑（无逐日 0AMV 读数）。
 - 生产机跑数：只读挖掘段，不登记 window_usage；入判定段批次时另走 `judgment_batch`。
+
+### 生产机数据注记（2026-12-09，`r53_v1`）
+
+- 全市场 5588 只，摘要 36 个字段、必需字段零缺失；A / B 段末未平仓分别剔除 543 / 18 笔。B 段入场截止于 2026-06-05（90 自然日隔离带），故本次 E 为 59 天、6 段，不与 R51 全段的 68 天、7 次混用。
+- 2025-04-16 confirmed 0AMV = **−2.31%**，与该轮空头起点口径一致。
+- 7 只票权息获取失败并按未复权参与：`301661`、`688827`、`688845`、`920067`、`920085`、`920309`、`920319`；明细见 `artifacts/logs/amv_two_day_b1/r53_v1.console.log`，作为本次数据限制保留。
+
+### 回填区（跑数摘要）
+
+<!-- digest:results/R53/r53_v1.json -->
+**跑数摘要** `r53_v1`（kind=r53，产物 `_amv_two_day_b1__r53_v1.json` sha256 `b8de2ee1ad086552`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `close_margin` | 0.05 |
+| `criteria_version` | "v0.673" |
+| `next_step` | {"inputs": {"A_E_minus_L": 0.07881342786876333, "A_E_percentile": 0.99, "A_E_segments": 58, "A_pool_n": 200, "B_E_minus_L": 0.20094890176162417}, "rule": "判断不了 = A 段 E 有交易的段 <20 或随机池 <50；值得验证 = A、B 两段 E − L 点估计都 >-0.05（B 段无 E 交易则只看 A）且 A 段 E 在随机池分位 ≥0.9；其余 = 不值得。只说明是否值得另立验证单元，不是晋级判决", "value": "值得验证"} |
+| `perfect_b1_states` | "见子表 perfect_b1_states（10 行）" |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\amv_two_day_b1_study.py --warm-procs 4 --tag r53_v1" |
+| `provenance.data_last_date` | "2026-06-05" |
+| `provenance.git_dirty` | false |
+| `provenance.git_sha` | "3040fc5c02" |
+| `provenance.n_codes` | 5588 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "0e3e403a688f37f3" |
+| `window_usage` | {"k": null, "note": "只读挖掘 A∪B——判定段只用于 0AMV 状态延续、不出读数、window_usage 不登记", "window": "not_read"} |
+| `windows.mining_a.E_margin_bounds` | {"hi": 0.29600550867872116, "lo": -0.05699275541156806, "n_clusters_a": 58, "n_clusters_b": null, "point": 0.14594707551854896, "se": 0.09062189140911005} |
+| `windows.mining_a.E_minus_D` | {"hi": 0.2747683141287091, "lo": -0.09415315539785515, "n_clusters_a": 58, "n_clusters_b": 176, "point": 0.11324984901230484, "se": 0.09616898930574312} |
+| `windows.mining_a.E_minus_L` | {"hi": 0.25762459703783663, "lo": -0.14109656030357587, "n_clusters_a": 58, "n_clusters_b": 135, "point": 0.07881342786876333, "se": 0.1011764184013157} |
+| `windows.mining_a.E_minus_L_alt_exit` | {"hi": 0.24736666421098533, "lo": -0.12777884521884217, "n_clusters_a": 58, "n_clusters_b": 135, "point": 0.07973630436874746, "se": 0.09603834939176159} |
+| `windows.mining_a.E_minus_L_side_cost` | {"hi": 0.25630587421982215, "lo": -0.13986843387737086, "n_clusters_a": 58, "n_clusters_b": 135, "point": 0.07778648895788404, "se": 0.10102693040407797} |
+| `windows.mining_a.by_year` | {"2000": {"E_days": 40, "E_margin": -0.01570388313983251, "E_minus_L": -0.06691958610207155, "E_segments": 2, "E_trades": 3193, "L_margin": 0.05121570296223904}, "2001": {"E_days": 41, "E_margin": -0.1348332201903522, "E_minus_L": -0.09387574811792249, "E_segments": 4, "E_trades": 5107, "L_margin": -0.040957472072429724}, "2002": {"E_days": 12, "E_margin": 0.5756843442388746, "E_minus_L": 1.0136246984166724, "E_segments": 1, "E_trades": 2211, "L_margin": -0.4379403541777978}, "2003": {"E_days": 0, "E_margin": null, "E_minus_L": null, "E_segments": 0, "E_trades": 0, "L_margin": 0.02806597626165286}, "2004": {"E_days": 10, "E_margin": -0.5318446608085267, "E_minus_L": -0.38726796226430293, "E_segments": 4, "E_trades": 1842, "L_margin": -0.14457669854422373}, "2005": {"E_days": 8, "E_margin": 0.45584275141883973, "E_minus_L": 0.6262280938655231, "E_segments": 2, "E_trades": 190, "L_margin": -0.17038534244668335}, "2006": {"E_days": 30, "E_margin": 0.6446529703526523, "E_minus_L": 0.3258886378729582, "E_segments": 4, "E_trades": 2421, "L_margin": 0.31876433247969416}, "2007": {"E_days": 24, "E_margin": -0.21984791569257134, "E_minus_L": -0.8261832855073755, "E_segments": 6, "E_trades": 1713, "L_margin": 0.6063353698148042}, "2008": {"E_days": 1, "E_margin": 0.6713317350544852, "E_minus_L": 0.7877776250069362, "E_segments": 1, "E_trades": 52, "L_margin": -0.11644588995245092}, "2009": {"E_days": 50, "E_margin": 0.0913989000105373, "E_minus_L": -0.22119857828305517, "E_segments": 8, "E_trades": 2740, "L_margin": 0.31259747829359247}, "2010": {"E_days": 16, "E_margin": -0.2838127303091127, "E_minus_L": -0.32625757484696044, "E_segments": 2, "E_trades": 2619, "L_margin": 0.04244484453784775}, "2011": {"E_days": 11, "E_margin": -0.17410566744171524, "E_minus_L": 0.08787548700451103, "E_segments": 3, "E_trades": 450, "L_margin": -0.26198115444622627}, "2012": {"E_days": 27, "E_margin": -0.07861319569112213, "E_minus_L": 0.05108427920894637, "E_segments": 3, "E_trades": 6082, "L_margin": -0.1296974749000685}, "2013": {"E_days": 67, "E_margin": 0.11311802668986981, "E_minus_L": 0.18092118125023676, "E_segments": 6, "E_trades": 15712, "L_margin": -0.06780315456036695}, "2014": {"E_days": 65, "E_margin": 0.40817902684054624, "E_minus_L": 0.23034841804122475, "E_segments": 3, "E_trades": 18569, "L_margin": 0.1778306087993215}, "2015": {"E_days": 33, "E_margin": -0.038377284351787944, "E_minus_L": -0.053510325469754705, "E_segments": 7, "E_trades": 5570, "L_margin": 0.015133041117966761}, "2016": {"E_days": 13, "E_margin": -0.3580034549507749, "E_minus_L": -0.486497489753496, "E_segments": 2, "E_trades": 1221, "L_margin": 0.1284940348027211}} |
+| `windows.mining_a.groups` | {"D": {"margin": 0.032697226506244126, "margin_alt_exit": 0.02905828301030472, "margin_side_cost": 0.018204112730832944, "mean_holding": 13.87, "mean_ret": 0.575, "n_days": 2031, "n_segments": 176, "n_segments_traded": 176, "n_trades": 885878, "p_big": 0.063, "payoff": 1.276, "stop_share": 0.243, "win_rate": 0.472}, "E": {"margin": 0.14594707551854896, "margin_alt_exit": 0.1460529573187549, "margin_side_cost": 0.12826189632967333, "mean_holding": 14.24, "mean_ret": 2.279, "n_days": 448, "n_segments": 58, "n_segments_traded": 58, "n_trades": 69692, "p_big": 0.0656, "payoff": 1.737, "stop_share": 0.1364, "win_rate": 0.5112}, "L": {"margin": 0.06713364764978563, "margin_alt_exit": 0.06631665295000744, "margin_side_cost": 0.050475407371789294, "mean_holding": 13.87, "mean_ret": 1.062, "n_days": 1576, "n_segments": 135, "n_segments_traded": 135, "n_trades": 198763, "p_big": 0.0577, "payoff": 1.589, "stop_share": 0.1721, "win_rate": 0.4533}, "N": {"margin": null, "margin_alt_exit": null, "margin_side_cost": null, "mean_holding": null, "mean_ret": null, "n_days": 0, "n_segments": 0, "n_segments_traded": 0, "n_trades": 0, "p_big": null, "payoff": null, "stop_share": null, "win_rate": null}} |
+| `windows.mining_a.n_open_end_dropped` | 543 |
+| `windows.mining_a.power` | {"close_margin": 0.05, "mde_E": 0.2537, "mde_E_minus_L": 0.2833, "mde_formula_lower_bound": {"0.0": 0.0075, "0.02": 0.0375, "0.05": 0.0586}, "n_segments": 58, "n_trades": 69692, "se_E": 0.09062189140911005, "se_E_minus_L": 0.1011764184013157, "wr": 0.5112} |
+| `windows.mining_a.random_pool` | {"E_percentile": 0.99, "evaluated": 201, "gate_pass_rate": 0.9950248756218906, "pool_n": 200, "quantiles_p05_p50_p95": [-0.1079, -0.0061, 0.1071]} |
+| `windows.mining_a.s0_long_not_s1` | 0 |
+| `windows.mining_a.span` | ["2000-01-04", "2016-09-30"] |
+| `windows.mining_b.E_margin_bounds` | {"hi": 0.3761683057136987, "lo": -0.24901880968453838, "n_clusters_a": 6, "n_clusters_b": null, "point": 0.2597836848973559, "se": 0.1734920564049261} |
+| `windows.mining_b.E_minus_D` | {"hi": 0.41919726825936005, "lo": -0.23438141463272497, "n_clusters_a": 6, "n_clusters_b": 23, "point": 0.2653906616138467, "se": 0.17746115060242465} |
+| `windows.mining_b.E_minus_L` | {"hi": 0.42549479692711756, "lo": -0.32289708991240296, "n_clusters_a": 6, "n_clusters_b": 21, "point": 0.20094890176162417, "se": 0.19136082166956833} |
+| `windows.mining_b.E_minus_L_alt_exit` | {"hi": 0.4088291360943931, "lo": -0.3005513933749373, "n_clusters_a": 6, "n_clusters_b": 21, "point": 0.20828300536784333, "se": 0.18774090728254472} |
+| `windows.mining_b.E_minus_L_side_cost` | {"hi": 0.41656702634092396, "lo": -0.3357657343171292, "n_clusters_a": 6, "n_clusters_b": 21, "point": 0.19213730029065057, "se": 0.187576734533327} |
+| `windows.mining_b.by_year` | {"2022": {"E_days": 10, "E_margin": 0.06095945436961642, "E_minus_L": -0.09710540270052859, "E_segments": 2, "E_trades": 1542, "L_margin": 0.158064857070145}, "2023": {"E_days": 3, "E_margin": 0.5181199346591945, "E_minus_L": 0.6346053121933393, "E_segments": 1, "E_trades": 1603, "L_margin": -0.11648537753414473}, "2024": {"E_days": 1, "E_margin": -0.6520295486358219, "E_minus_L": -0.9324501652668409, "E_segments": 1, "E_trades": 1758, "L_margin": 0.2804206166310191}, "2025": {"E_days": 45, "E_margin": 0.35164631386515377, "E_minus_L": 0.12227228429460163, "E_segments": 2, "E_trades": 29224, "L_margin": 0.22937402957055214}, "2026": {"E_days": 0, "E_margin": null, "E_minus_L": null, "E_segments": 0, "E_trades": 0, "L_margin": -0.2013393792519721}} |
+| `windows.mining_b.groups` | {"D": {"margin": -0.005606976716490797, "margin_alt_exit": -0.0122877279449628, "margin_side_cost": -0.021671377289377347, "mean_holding": 13.85, "mean_ret": -0.081, "n_days": 570, "n_segments": 23, "n_segments_traded": 23, "n_trades": 843067, "p_big": 0.0455, "payoff": 1.165, "stop_share": 0.2281, "win_rate": 0.4563}, "E": {"margin": 0.2597836848973559, "margin_alt_exit": 0.26600617692216627, "margin_side_cost": 0.23453926758250004, "mean_holding": 14.06, "mean_ret": 3.178, "n_days": 59, "n_segments": 6, "n_segments_traded": 6, "n_trades": 34127, "p_big": 0.0608, "payoff": 2.307, "stop_share": 0.0662, "win_rate": 0.5622}, "L": {"margin": 0.05883478313573176, "margin_alt_exit": 0.05772317155432294, "margin_side_cost": 0.042401967291849474, "mean_holding": 14.19, "mean_ret": 0.943, "n_days": 440, "n_segments": 21, "n_segments_traded": 21, "n_trades": 402937, "p_big": 0.0616, "payoff": 1.694, "stop_share": 0.1859, "win_rate": 0.4301}, "N": {"margin": null, "margin_alt_exit": null, "margin_side_cost": null, "mean_holding": null, "mean_ret": null, "n_days": 0, "n_segments": 0, "n_segments_traded": 0, "n_trades": 0, "p_big": null, "payoff": null, "stop_share": null, "win_rate": null}} |
+| `windows.mining_b.n_open_end_dropped` | 18 |
+| `windows.mining_b.power` | {"close_margin": 0.05, "mde_E": 0.4858, "mde_E_minus_L": 0.5358, "mde_formula_lower_bound": {"0.0": 0.0106, "0.02": 0.1139, "0.05": 0.1796}, "n_segments": 6, "n_trades": 34127, "se_E": 0.1734920564049261, "se_E_minus_L": 0.19136082166956833, "wr": 0.5622} |
+| `windows.mining_b.random_pool` | {"E_percentile": 1.0, "evaluated": 200, "gate_pass_rate": 1.0, "pool_n": 200, "quantiles_p05_p50_p95": [-0.2515, -0.052, 0.096]} |
+| `windows.mining_b.s0_long_not_s1` | 0 |
+| `windows.mining_b.span` | ["2022-01-04", "2026-06-05"] |
+
+子表 `perfect_b1_states`：
+
+| date | S0 | S1 | code |
+|---|---|---|---|
+| "2025-08-01" | "空头" | "做多" | "002074" |
+| "2025-09-23" | "空头" | "空头" | "002812" |
+| "2025-07-11" | "空头" | "做多" | "002940" |
+| "2025-07-18" | "空头" | "做多" | "300689" |
+| "2025-08-01" | "空头" | "做多" | "301076" |
+| "2025-07-10" | "空头" | "做多" | "600184" |
+| "2025-08-06" | "空头" | "做多" | "600366" |
+| "2025-07-23" | "空头" | "做多" | "600601" |
+| "2025-07-31" | "空头" | "做多" | "605378" |
+| "2025-06-20" | "空头" | "空头" | "688321" |
+<!-- /digest -->
