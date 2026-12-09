@@ -31,11 +31,12 @@ if hasattr(sys.stderr, "reconfigure"):
 
 from custos.core.paths import ARTIFACT_LOGS, TRADES_DIR
 from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
 
 # 一次性研究产物，归 logs 而非报告链路
 OUTPUT_DIR = ARTIFACT_LOGS / "trade_review"
 
-LEDGER_CSV = TRADES_DIR / "master_trade_ledger.csv"
+LEDGER_CSV = master_ledger_file(TRADES_DIR)
 CLOSED_JSON = TRADES_DIR / "closed_positions.json"
 POSITIONS_JSON = POSITIONS_FILE
 

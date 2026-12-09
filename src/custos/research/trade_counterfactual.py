@@ -38,8 +38,9 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from custos.core.paths import LOGS, POSITION_PLANS_FILE, TRADES_DIR
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
 
-LEDGER = TRADES_DIR / "master_trade_ledger.csv"
+LEDGER = master_ledger_file(TRADES_DIR)
 BUY, SELL = "买入", "卖出"
 #: 只加股数不加成本的入账类别（同 incremental_ledger.SHARE_CREDIT_CATEGORIES 口径；拆股/送转）
 SHARE_CREDIT = ("拆股",)

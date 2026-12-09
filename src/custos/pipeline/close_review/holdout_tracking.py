@@ -67,6 +67,13 @@ from typing import Any, Callable, Optional
 from custos.core.code_utils import code6_of
 from custos.core.contracts import require
 from custos.core.paths import cn_now, iter_jsonl, write_json
+from custos.core.paths import (  # noqa: E402  v0.674 #137 按 base 取路径（单一定义）
+    artifacts_dir,
+    data_dir,
+    master_ledger_file,
+    plan_shadow_ledger_file,
+    trade_counterfactual_dir,
+)
 from custos.pipeline.close_review.weekly_review import fifo_pair, parse_ledger
 from custos.core.paths import read_json_or, read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 
@@ -224,7 +231,7 @@ def _closing_rows(
     反之 ⇒ 新回合开启，其首桶最早配平买入日即回合首笔买入日（FIFO 必配到回合最早
     open lot）。first_buy_date 缺失的桶（match_status none）不切断回合。
     """
-    ledger_path = base / "data" / "trades" / "master_trade_ledger.csv"
+    ledger_path = master_ledger_file(data_dir(base) / "trades")
     trades = parse_ledger(ledger_path)
     if trades is None:
         return [], f"成交台账缺失：{ledger_path}"
@@ -255,7 +262,7 @@ def _b1_flags(base: Path) -> dict[tuple[str, str], Optional[bool]]:
     （0AMV 做多 ∧ J<13，研究侧判定；本模块不 import 研究——只读其落盘 JSON）。
     键 = (code, 回合首笔买入日)；同键多文件以修改时间最新者为准。"""
     out: dict[tuple[str, str], Optional[bool]] = {}
-    d = base / "artifacts" / "logs" / "trade_counterfactual"
+    d = trade_counterfactual_dir(artifacts_dir(base) / "logs")
     if not d.is_dir():
         return out
     for p in sorted(d.glob("*.json"), key=lambda q: q.stat().st_mtime):
@@ -410,7 +417,7 @@ def _run_plan_shadow_review(
 ) -> tuple[Optional[dict], Optional[str]]:
     """子进程跑 ``plan_shadow_review``（holdout 豁免在案 v0.361；0 事件 ⇒ 它按
     空结果护栏退出码 2 不写产物，本函数如实把护栏消息带回去）。"""
-    ledger = base / "data" / "trades" / "plan_shadow_observations.jsonl"
+    ledger = plan_shadow_ledger_file(data_dir(base) / "trades")
     cmd = [
         sys.executable,
         "-m",
@@ -446,7 +453,7 @@ def _plan_shadow_block(
     review_runner: Runner,
     unavailable: list[str],
 ) -> dict[str, Any]:
-    ledger = base / "data" / "trades" / "plan_shadow_observations.jsonl"
+    ledger = plan_shadow_ledger_file(data_dir(base) / "trades")
     rows = _load_jsonl(ledger)
     if not rows:
         unavailable.append(f"plan 影子台账缺失或为空：{ledger}")
@@ -486,7 +493,7 @@ def _plan_shadow_block(
 
 
 def _trade_cf_block(base: Path, stem: str, unavailable: list[str]) -> dict[str, Any]:
-    path = base / "artifacts" / "logs" / "trade_counterfactual" / f"{stem}.json"
+    path = trade_counterfactual_dir(artifacts_dir(base) / "logs") / f"{stem}.json"
     if not path.exists():
         reason = f"trade_cf 产物不存在（{path.name}）——月报主体应先跑 trade_cf_section"
         unavailable.append(reason)
@@ -556,7 +563,7 @@ def build_report(
     base = Path(base)
     unavailable: list[str] = []
     workdir = (
-        base / "artifacts" / "cache" / "holdout_tracking"
+        artifacts_dir(base) / "cache" / "holdout_tracking"
     )  # 中间件落 cache（v0.451）
     workdir.mkdir(parents=True, exist_ok=True)
 
@@ -803,8 +810,7 @@ def section(base: Path, month: str) -> str:
     try:
         rep = build_report(base, month)
         out = (
-            base
-            / "artifacts"
+            artifacts_dir(base)
             / "reports"
             / "monthly"
             / f"{month}_holdout_tracking.json"

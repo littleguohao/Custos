@@ -19,6 +19,7 @@ from custos.core.paths import read_json as load  # noqa: E402
 from custos.core.code_utils import bare_code as bare  # noqa: E402
 from custos.core.contracts import require  # noqa: E402
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.paths import position_confirmations_file  # noqa: E402  v0.674 文件名单一定义
 
 
 def _reconcile_row(
@@ -119,7 +120,7 @@ def _no_trades_confirmation(chief: dict, day: str) -> dict:
 
 def _user_execution_reason(day: str) -> str:
     """用户补录的当日未执行原因（未补录为空串）。"""
-    confirmations = load(DATA / "trades" / "position_confirmations.json", {})
+    confirmations = load(position_confirmations_file(DATA / "trades"), {})
     return str((confirmations.get(day) or {}).get("execution_reason") or "").strip()
 
 

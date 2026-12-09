@@ -16,6 +16,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+from custos.core.paths import (  # v0.674 #137 按 base 取路径（单一定义）
+    artifacts_dir,
+    data_dir,
+    master_ledger_file,
+    position_plans_file,
+    trade_counterfactual_dir,
+)
+
 TIMEOUT_S = 900
 HEADER = "## 🔁 操作反事实：同一笔买入，严格按规则操作 vs 实际"
 
@@ -24,10 +32,10 @@ def section(base: Path, start: str, end: str, stem: str) -> str:
     """返回可直接拼到报告末尾的 markdown 小节（含失败说明）。"""
     if os.environ.get("CUSTOS_SKIP_TRADE_CF") == "1":
         return ""
-    ledger = base / "data" / "trades" / "master_trade_ledger.csv"
+    ledger = master_ledger_file(data_dir(base) / "trades")
     if not ledger.exists():
         return f"\n{HEADER}\n\n> unavailable：成交台账不存在（{ledger.name}）\n"
-    out = base / "artifacts" / "logs" / "trade_counterfactual" / f"{stem}.json"
+    out = trade_counterfactual_dir(artifacts_dir(base) / "logs") / f"{stem}.json"
     cmd = [
         sys.executable,
         "-m",
@@ -36,7 +44,7 @@ def section(base: Path, start: str, end: str, stem: str) -> str:
         "--ledger",
         str(ledger),
         "--plans",
-        str(base / "data" / "trades" / "position_plans.json"),
+        str(position_plans_file(data_dir(base) / "trades")),
         "--period",
         start,
         end,

@@ -15,6 +15,8 @@ from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一�
 from custos.core.paths import CALENDAR_FILE  # noqa: E402  v0.627 单一定义
 from custos.core.paths import calendar_cache_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
+from custos.core.paths import position_confirmations_file  # noqa: E402  v0.674 文件名单一定义
 
 CALENDAR_CONFIG = CALENDAR_FILE
 CALENDAR_CACHE = calendar_cache_file(DATA / "market")
@@ -219,7 +221,7 @@ def ledger_trades_on(day: str) -> list[dict[str, str]]:
     """Buy/sell rows recorded in the master ledger for day (empty if none)."""
     import csv
 
-    ledger = DATA / "trades" / "master_trade_ledger.csv"
+    ledger = master_ledger_file(DATA / "trades")
     if not ledger.exists():
         return []
     rows: list[dict[str, str]] = []
@@ -232,7 +234,7 @@ def ledger_trades_on(day: str) -> list[dict[str, str]]:
 
 def position_freshness_with_confirmation(day: str) -> dict[str, Any]:
     result = position_freshness(day)
-    confirmations = load_json(DATA / "trades" / "position_confirmations.json", {})
+    confirmations = load_json(position_confirmations_file(DATA / "trades"), {})
 
     # 成交台账出现目标日成交时，立即覆盖"沿用无交易"基线
     day_trades = ledger_trades_on(day)
@@ -248,7 +250,7 @@ def position_freshness_with_confirmation(day: str) -> dict[str, Any]:
                 "inherited": False,
                 "ledger_trades": len(day_trades),
                 "reason": f"成交台账记录 {day} 当日交易 {len(day_trades)} 笔，持仓已按增量成交更新：{summary}",
-                "source": str(DATA / "trades" / "master_trade_ledger.csv"),
+                "source": str(master_ledger_file(DATA / "trades")),
             }
         )
         result.pop("assumption", None)

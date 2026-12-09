@@ -807,6 +807,11 @@ _DATA_FILENAMES = {
     "0amv_observations.jsonl",
     "CN_TRADING_CALENDAR.json",
     "CN_TRADING_CALENDAR_CACHE.json",
+    # v0.674（TODO #137）
+    "master_trade_ledger.csv",
+    "position_confirmations.json",
+    "position_plans.json",
+    "plan_shadow_observations.jsonl",
 }
 
 
@@ -827,7 +832,8 @@ def test_data_filenames_defined_once_v0627():
                         ):
                             bad.append(f"{_rel(p)}:{n.lineno} {side.value}")
     assert not bad, (
-        "请用 paths.positions_file / amv_ledger_file / calendar_cache_file / CALENDAR_FILE：\n  "
+        "请用 paths.positions_file / amv_ledger_file / calendar_cache_file / CALENDAR_FILE / master_ledger_file / "
+        "position_confirmations_file / position_plans_file / plan_shadow_ledger_file：\n  "
         + "\n  ".join(bad)
     )
 

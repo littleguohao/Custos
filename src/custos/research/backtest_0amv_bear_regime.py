@@ -59,6 +59,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 from custos.core.paths import ARTIFACT_LOGS, TRADES_DIR, cn_now  # noqa: E402
 from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
 from custos.pipeline.market_timing.amv_state import (  # noqa: E402  v0.628 0AMV 分区唯一实现
     AMV_LONG_PCT,
     AMV_SHORT_PCT,
@@ -67,7 +68,7 @@ from custos.pipeline.market_timing.amv_state import (  # noqa: E402  v0.628 0AMV
 
 REBOUND_SELL_PCT = 0.20  # 反弹日减仓比例
 
-LEDGER_PATH = TRADES_DIR / "master_trade_ledger.csv"
+LEDGER_PATH = master_ledger_file(TRADES_DIR)
 POSITIONS_PATH = POSITIONS_FILE
 REPORT_DIR = ARTIFACT_LOGS / "trade_review"  # 一次性研究产物，归 logs 而非报告链路
 

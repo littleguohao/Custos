@@ -41,6 +41,7 @@ from custos.core.pipeline_kit import (
     propagate_gate_code,
 )
 from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一写法
+from custos.core.paths import position_confirmations_file  # noqa: E402  v0.674 文件名单一定义
 
 REVIEWS = _REVIEWS_ROOT / "daily"
 LOG_DIR = LOGS
@@ -64,7 +65,7 @@ def _no_trades_flag(target: str) -> list[str]:
     旧实现读 _import_meta.json 的 no_trades_confirmed_dates —— 无任何写入方，
     该开关永不生效。持仓快照确认（无 no_trades 键）不算无交易确认。
     """
-    path = TRADES_DIR / "position_confirmations.json"
+    path = position_confirmations_file(TRADES_DIR)
     records = read_json_or(path, None)
     if not isinstance(records, dict):
         return []

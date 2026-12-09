@@ -123,7 +123,8 @@
 | 读 JSON | `paths.read_json_strict` / `read_json` / `read_json_or` | 缺失 / 损坏：抛 / 抛（关键输入）；默认 / 抛（读-改-写的累积文件）；默认 / 默认（旁路、展示、缓存）。编码一律 utf-8-sig（v0.625） |
 | 写 JSON | `paths.write_json` / `write_json_atomic` | allow_nan=False，NaN 当场报错；表格来源（持仓、已清仓、持仓板块映射、选股充实里的财务表字段）传 nan_as_null 写成 null（v0.625） |
 | 写 JSONL | `paths.append_jsonl` / `write_jsonl_atomic` | 追加 / 整份重写（tmp + replace）；allow_nan=False，行尾一律 \n，追加时整批序列化成功才写（v0.627） |
-| 数据文件路径 | `paths.positions_file` / `amv_ledger_file` / `calendar_cache_file`、`CALENDAR_FILE` | 持仓快照、0AMV 台账、交易日历的文件名只在 paths 定义；参数是装文件的目录，测试改道与周 / 月报 base 注入照传（v0.627） |
+| 数据文件路径 | `paths.positions_file` / `amv_ledger_file` / `calendar_cache_file`、`CALENDAR_FILE`；`master_ledger_file` / `position_confirmations_file` / `position_plans_file` / `plan_shadow_ledger_file`（v0.674） | 持仓快照、0AMV 台账、交易日历、成交主台账、交易日确认、持仓计划、影子台账的文件名只在 paths 定义；参数是装文件的目录，测试改道与周 / 月报 base 注入照传（v0.627） |
+| 按 base 取根目录 | `paths.data_dir(base)` / `artifacts_dir(base)`、`trade_counterfactual_dir` | 收盘复盘（周 / 月报、holdout 月报、操作反事实）注入 base 时取根目录；base 是项目根 ⇒ 用 paths 当前的 DATA / ARTIFACTS（快照改道跟随），close_review 包禁拼 `"data"` / `"artifacts"`（v0.674，TODO #137） |
 | 0AMV 台账 confirmed 读取 | `amv_context.ledger_confirmed` | 非 superseded、同日取 recorded_at 最晚；研究 `_amv_ledger_records` 委托它（v0.627） |
 | 0AMV 当日分区 / 粘滞转移 | `amv_state.daily_zone` / `sticky_state` | 当日 >4% 做多、<-2.3% 空头、其余中性；粘滞转移只在做多 / 空头区切换。live 状态机、台账重放、周 / 月报、研究重放共用（v0.628） |
 | 财联社限流识别 | `kimiwork_data.cls_rate_limited` | code=26 / 「访问频率限制」；采集退避与报告缺数提示共用（v0.634） |

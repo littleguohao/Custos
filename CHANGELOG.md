@@ -691,6 +691,7 @@
 | 2026-12-08 | v0.671 | R53 工具 `amv_two_day_b1_study`（owner「写好提交上来」）：S0 / S1 全程重放，J<13 按现行出场逐日汇总、按状态段整段重抽，C1~C4 + 四态；criteria_kit 新增五项和 margin 与不配对段簇区间件；快照模式拒跑。开发机功效摸底：A 段 E − L 的 MDE 约 0.2~0.3 ≫ 非劣界 0.05，暂不跑，待 owner 定改问法 | owner 2026-12-08 | test_amv_two_day_b1_study / test_criteria_kit / test_result_digest |
 | 2026-12-09 | v0.672 | R53 工具按 review 修订（跑数前，判据不变）：0AMV 台账与上证日历在重放前截到 2026-09-04，注入日历触及 holdout 即拒跑；中性日单列 N 组，不进 D 与 C4 随机池；--count 缺省走 resolve_count；rdd 门写明不适用。校准清单 ①② 段与研究索引 R53 行同步现状 | review 2026-12-09 | test_amv_two_day_b1_study |
 | 2026-12-09 | v0.673 | R53 改为探索单元（owner 选「改成探索单元」；功效摸底 A 段 E − L 的 MDE 约 0.2~0.3）：删 C1~C4 与四态判决，改报 E / L / D 三组读数、E − L / E − D 段簇区间、E 在随机放开空头日池的分位，按写死规则给下一步（判断不了 / 值得验证 / 不值得）；不入批、不改 live | owner 2026-12-09 | test_amv_two_day_b1_study |
+| 2026-12-09 | v0.674 | 收盘复盘路径收口（TODO #137）：paths 新增 data_dir / artifacts_dir（base 为项目根时跟随快照与测试改道）、成交主台账 / 交易日确认 / 持仓计划 / 影子台账四个文件名函数与 trade_counterfactual_dir；周报、月报、holdout 月报、操作反事实 29 处手拼路径改调，其余 8 个文件的同名拼接一并改；钉测禁 close_review 拼 data / artifacts。行为不变 | 2026-11-30 架构 review | test_close_review_paths / test_concept_single_source |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

@@ -128,10 +128,10 @@ TRADES_DIR = DATA / "trades"
 # 持仓止盈/止损计划（v0.82，core/trades/position_plans 读写）：买入成交导入时落盘，
 # 补上「选股 stop_loss_ref 买入后丢失」的断裂链；消费方是 Phase C 的影子判定。
 # 🔄 v0.528：stop_loss_ref 已退出 live，计划止损统一 entry×0.93。
-POSITION_PLANS_FILE = TRADES_DIR / "position_plans.json"
+# POSITION_PLANS_FILE 定义在下方文件名函数之后（v0.674，文件名只写一处）
 # 持仓计划影子判定台账（v0.310，pipeline/holdings/plan_shadow_ledger 唯一写
 # 入口径）：append-only + 幂等 (date,code,stage)——#60 并轨判据的证据链。
-PLAN_SHADOW_LEDGER = TRADES_DIR / "plan_shadow_observations.jsonl"
+# PLAN_SHADOW_LEDGER 定义在下方文件名函数之后（v0.674）
 # 选股练习台账（TODO #101，append-only；唯一写入口 research.pick_practice.append_picks）
 PICK_PRACTICE_LEDGER = TRADES_DIR / "pick_practice.jsonl"
 SECTORS_DIR = DATA / "sectors"
@@ -232,7 +232,63 @@ def rss_collection_log_file(day: str, rss_log_dir: Optional[Path] = None) -> Pat
     )
 
 
+# v0.674（TODO #137）：需要注入 base 的调用方（周 / 月报、holdout 月报、操作反事实）按 base 取根目录，
+# 不再自己拼 ``base / "data"`` / ``base / "artifacts"``（钉测：tests/test_close_review_paths.py）。
+def data_dir(base: Optional[Path] = None) -> Path:
+    """数据根 ``data/``：``base`` 缺省或就是项目根 ⇒ 本模块当前的 ``DATA``（快照模式改道、测试改道都跟随）；
+    其他 base（测试注入的 tmp 根）⇒ ``base / "data"``。"""
+    if base is None or Path(base).resolve() == BASE:
+        return Path(DATA)
+    return Path(base) / "data"
+
+
+def artifacts_dir(base: Optional[Path] = None) -> Path:
+    """产物根 ``artifacts/``：``base`` 缺省或就是项目根 ⇒ 本模块当前的 ``ARTIFACTS``；其他 base ⇒ ``base / "artifacts"``。"""
+    if base is None or Path(base).resolve() == BASE:
+        return Path(ARTIFACTS)
+    return Path(base) / "artifacts"
+
+
+def master_ledger_file(trades_dir: Optional[Path] = None) -> Path:
+    """成交主台账 ``master_trade_ledger.csv``（唯一写入口 incremental_ledger）。"""
+    return (
+        Path(trades_dir if trades_dir is not None else TRADES_DIR)
+        / "master_trade_ledger.csv"
+    )
+
+
+def position_confirmations_file(trades_dir: Optional[Path] = None) -> Path:
+    """交易日确认记录 ``position_confirmations.json``（「无交易」确认等）。"""
+    return (
+        Path(trades_dir if trades_dir is not None else TRADES_DIR)
+        / "position_confirmations.json"
+    )
+
+
+def position_plans_file(trades_dir: Optional[Path] = None) -> Path:
+    """持仓止盈止损计划 ``position_plans.json``（core/trades/position_plans 读写）。"""
+    return (
+        Path(trades_dir if trades_dir is not None else TRADES_DIR)
+        / "position_plans.json"
+    )
+
+
+def plan_shadow_ledger_file(trades_dir: Optional[Path] = None) -> Path:
+    """持仓计划影子判定台账 ``plan_shadow_observations.jsonl``（append-only，唯一写入口 plan_shadow_ledger）。"""
+    return (
+        Path(trades_dir if trades_dir is not None else TRADES_DIR)
+        / "plan_shadow_observations.jsonl"
+    )
+
+
+def trade_counterfactual_dir(logs_dir: Optional[Path] = None) -> Path:
+    """操作反事实产物目录 ``logs/trade_counterfactual/``（周 / 月报附录与 holdout 月报读）。"""
+    return Path(logs_dir if logs_dir is not None else LOGS) / "trade_counterfactual"
+
+
 POSITIONS_FILE = positions_file()
+POSITION_PLANS_FILE = position_plans_file()
+PLAN_SHADOW_LEDGER = plan_shadow_ledger_file()
 AMV_LEDGER_FILE = amv_ledger_file()
 CALENDAR_CACHE_FILE = calendar_cache_file()
 

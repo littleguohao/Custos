@@ -36,6 +36,10 @@ from pathlib import Path
 from typing import Any
 
 from custos.core.paths import BASE, REVIEW_MONTHLY_DIR, cn_now, cn_today
+from custos.core.paths import (  # noqa: E402  v0.674 #137 按 base 取路径（单一定义）
+    artifacts_dir,
+    data_dir,
+)
 from custos.pipeline.close_review.loss_streak import format_lines as loss_streak_lines
 from custos.pipeline.close_review.loss_streak import loss_streaks
 from custos.pipeline.close_review.cooldowns import (  # noqa: E402
@@ -220,7 +224,7 @@ def _month_environment(
     base: Path, trading_days: list[str], unavailable: list[str]
 ) -> dict:
     """板块 1：市场环境（0AMV regime 分布）。"""
-    amv_path = amv_ledger_file(base / "data" / "market")
+    amv_path = amv_ledger_file(data_dir(base) / "market")
     regimes = load_amv_regimes(amv_path)
     if regimes is None:
         unavailable.append(f"0AMV 历史缺失：{amv_path}")
@@ -310,7 +314,7 @@ def _month_discipline(
 def _month_concentration(base: Path, rng: dict, unavailable: list[str]) -> dict | None:
     """期末组合集中度（成本口径；current_positions 是当前快照，
     只有复盘「刚结束的当月」时它才约等于期末持仓——更早月份标 unavailable）。"""
-    pos_path = positions_file(base / "data" / "trades")
+    pos_path = positions_file(data_dir(base) / "trades")
     if rng["label"] != month_range(None)["label"]:
         unavailable.append(
             "组合集中度：current_positions 是当前快照，仅复盘上个月时可用"
@@ -639,7 +643,7 @@ def main(argv=None) -> int:
     base = Path(args.base)
 
     review = build_monthly_review(base, args.month)
-    md_dir = base / "artifacts/reports" / "monthly"
+    md_dir = artifacts_dir(base) / "reports" / "monthly"
     md_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{review['month']}_monthly_review"
     json_path = MONTHLY_JSON_DIR / f"{stem}.json"

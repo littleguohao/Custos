@@ -48,12 +48,14 @@ from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一�
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import append_jsonl  # noqa: E402  v0.627 单一定义
 from custos.core.paths import write_json_atomic  # noqa: E402  v0.627 单一定义
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
+from custos.core.paths import position_confirmations_file  # noqa: E402  v0.674 文件名单一定义
 
 TD = TRADES_DIR
-LEDGER = TD / "master_trade_ledger.csv"
+LEDGER = master_ledger_file(TD)
 AUDIT = TD / "ledger_append_audit.jsonl"
 POS = positions_file(TD)
-CONFIRM = TD / "position_confirmations.json"
+CONFIRM = position_confirmations_file(TD)
 STOCK_JSON = TD / "trades_stock.json"
 
 FIELDS = [

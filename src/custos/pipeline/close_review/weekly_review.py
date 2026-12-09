@@ -88,6 +88,12 @@ from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一�
 from custos.core.paths import calendar_cache_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
+from custos.core.paths import (  # noqa: E402  v0.674 #137 按 base 取路径（单一定义）
+    artifacts_dir,
+    data_dir,
+    master_ledger_file,
+    position_confirmations_file,
+)
 
 # 规则阈值
 STOP_LOSS_PCT = -7.0  # b1 短线止损线：已实现亏损超过该值 = 止损偏慢
@@ -336,7 +342,7 @@ def trading_days_of_week(base: Path, days: list[str]) -> dict[str, bool | None]:
     from custos.core.runtime_guards import trading_day_status  # noqa: PLC0415
 
     cfg = base / CALENDAR_RELPATH
-    cache = calendar_cache_file(base / "data" / "market")
+    cache = calendar_cache_file(data_dir(base) / "market")
     return {
         day: trading_day_status(day, config_path=cfg, cache_path=cache)[
             "is_trading_day"
@@ -352,9 +358,9 @@ def _load_daily_review_json(base: Path, day: str):
     标记前）与旧平铺（2026-08-12 目录重构前）依次回退——历史产物不搬，
     prev-day 查找必须兼容，否则搬目录次日读前一交易日预案会断。
     文件不存在返回 None。"""
-    daily = base / "artifacts/reports" / "daily"
+    daily = artifacts_dir(base) / "reports" / "daily"
     for path in (
-        base / "data" / "review" / f"{day}_final_review.json",
+        data_dir(base) / "review" / f"{day}_final_review.json",
         daily / day / f"{day}_1700_final_review.json",
         daily / day / f"{day}_final_review.json",
         daily / f"{day}_final_review.json",
@@ -392,7 +398,7 @@ def find_plan_for_day(
 
 def mfe_index(base: Path) -> list[tuple[str, Path]]:
     """holdings 目录里的 mfe_mae 文件索引 [(date, path), ...] 升序，只 glob 一次。"""
-    holdings_dir = base / "data" / "holdings"
+    holdings_dir = data_dir(base) / "holdings"
     if not holdings_dir.exists():
         return []
     return sorted(
@@ -424,7 +430,7 @@ def load_mfe_after(
 
 def load_holding_quote_closes(base: Path, day: str) -> dict[str, float] | None:
     """holding_quotes.json -> {code: close}；文件缺失返回 None。"""
-    data = load_json(base / "data" / "market" / f"{day}_holding_quotes.json", None)
+    data = load_json(data_dir(base) / "market" / f"{day}_holding_quotes.json", None)
     if not isinstance(data, dict):
         return None
     out = {}
@@ -446,7 +452,9 @@ def sse_daily_map(base: Path, start: str, end: str) -> dict[str, dict]:
     last = date.fromisoformat(end)
     while cursor <= last:
         data = load_json(
-            base / "data" / "market" / f"{cursor.isoformat()}_market_timing_input.json",
+            data_dir(base)
+            / "market"
+            / f"{cursor.isoformat()}_market_timing_input.json",
             None,
         )
         if isinstance(data, dict):
@@ -519,7 +527,7 @@ def _holding_daily_prices(
 def _holding_name_fallbacks(base: Path) -> dict[str, str | None]:
     """名称兜底：current_positions.json 的 {代码: 名称}。"""
     names: dict[str, str | None] = {}
-    for p in load_json(positions_file(base / "data" / "trades"), []) or []:
+    for p in load_json(positions_file(data_dir(base) / "trades"), []) or []:
         if p.get("代码"):
             names[str(p["代码"])] = p.get("名称")
     return names
@@ -596,7 +604,7 @@ def _b1_trajectory(
 ) -> dict[str, list[dict]]:
     """B1 状态轨迹：本周各日 b1_holding_state 的 final_priority/final_action。"""
     b1_files = {
-        d: load_json(base / "data" / "holdings" / f"{d}_b1_holding_state.json", None)
+        d: load_json(data_dir(base) / "holdings" / f"{d}_b1_holding_state.json", None)
         for d in days
     }
     if not any(isinstance(v, list) for v in b1_files.values()):
@@ -637,7 +645,7 @@ def holding_week_performance(
             "持仓周度表现：本周无 revalued_positions 与 holding_quotes 数据"
         )
         if not any(
-            (base / "data" / "holdings" / f"{d}_b1_holding_state.json").exists()
+            (data_dir(base) / "holdings" / f"{d}_b1_holding_state.json").exists()
             for d in days
         ):
             unavailable.append("B1 持仓状态：本周无 b1_holding_state 数据")
@@ -776,7 +784,7 @@ def advice_review(
     rows = []
     for d in trading_days:
         chief = load_json(
-            base / "data" / "decisions" / f"{d}_chief_decision.json", None
+            data_dir(base) / "decisions" / f"{d}_chief_decision.json", None
         )
         if not isinstance(chief, dict):
             rows.append({"date": d, "available": False, "verdict": "unavailable"})
@@ -921,7 +929,7 @@ def _no_trade_confirmations(
     ⚠️ 确认文件本身缺失 ≠ 全部未确认 —— 前者是**数据缺口**（记 unavailable），
     后者是**纪律问题**（记 execution_issues）。两者混淆会让缺文件看起来像违纪。
     """
-    confirm_path = base / "data" / "trades" / "position_confirmations.json"
+    confirm_path = position_confirmations_file(data_dir(base) / "trades")
     confirmations = load_json(confirm_path, None)
     traded_dates = {t["date"] for t in week_trades}
     no_trade_days = [d for d in trading_days if d not in traded_dates]
@@ -1096,7 +1104,7 @@ def _bear_regime_stats(
     ⚠️ 取不到 regime 台账时 `bear_loss_share` 留 None 而不是 0 ——
     「空头期没亏」与「不知道空头是哪几天」必须可区分。
     """
-    amv_path = amv_ledger_file(base / "data" / "market")
+    amv_path = amv_ledger_file(data_dir(base) / "market")
     regimes = load_amv_regimes(amv_path)
     if regimes is None:
         unavailable.append(f"0AMV 历史缺失：{amv_path}")
@@ -1115,19 +1123,21 @@ def _bear_regime_stats(
 def _risk_levels_of_week(base, days):
     """本周各日的风控等级（来自当日 risk_decision）。"""
     risk_days = [
-        d for d in days if (base / "data" / "risk" / f"{d}_risk_decision.json").exists()
+        d
+        for d in days
+        if (data_dir(base) / "risk" / f"{d}_risk_decision.json").exists()
     ]
     risk_levels = {}
     for d in risk_days:
         risk_levels[d] = load_json(
-            base / "data" / "risk" / f"{d}_risk_decision.json", {}
+            data_dir(base) / "risk" / f"{d}_risk_decision.json", {}
         ).get("risk_level")
     return risk_levels
 
 
 def period_trades(base: Path, rng: dict, unavailable: list[str]) -> tuple:
     """台账加载 + 区间成交切分（周报 / 月报共用，v0.621）：(全部成交, 区间成交, 买入, 卖出)。台账缺失记 unavailable、按空表。"""
-    ledger_path = base / "data" / "trades" / "master_trade_ledger.csv"
+    ledger_path = master_ledger_file(data_dir(base) / "trades")
     all_trades = parse_ledger(ledger_path)
     if all_trades is None:
         unavailable.append(f"成交台账缺失：{ledger_path}")
@@ -1847,7 +1857,7 @@ def main() -> None:
     base = Path(args.base)
 
     review = build_weekly_review(base, args.date)
-    md_dir = base / "artifacts/reports" / "weekly"
+    md_dir = artifacts_dir(base) / "reports" / "weekly"
     md_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{review['iso_year']}W{review['iso_week']:02d}_weekly_review"
     json_path = WEEKLY_JSON_DIR / f"{stem}.json"

@@ -24,10 +24,11 @@ import sys
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 from custos.core.paths import POSITIONS_FILE  # noqa: E402  v0.627 单一定义
+from custos.core.paths import master_ledger_file  # noqa: E402  v0.674 文件名单一定义
 from custos.core.code_utils import fnum  # noqa: E402  v0.627 单一定义
 
 POSITIONS = POSITIONS_FILE
-LEDGER = TRADES_DIR / "master_trade_ledger.csv"
+LEDGER = master_ledger_file(TRADES_DIR)
 
 
 def resolve_open_entry_dates(trades: list[dict]) -> dict[str, dict]:
