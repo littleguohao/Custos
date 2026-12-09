@@ -1,16 +1,18 @@
 # -*- coding: utf-8 -*-
-"""R53 0AMV「连续 2 日合计 >4%」翻多 × B1 交易质量（v0.671，预注册见 ``governance/research/R53_amv_two_day_long_b1.md``）。
+"""R53 0AMV「连续 2 日合计 >4%」翻多 × B1 交易质量（探索单元；v0.671 工具，v0.673 改探索；预注册见
+``governance/research/R53_amv_two_day_long_b1.md``）。
 
 - 状态：0AMV 台账 confirmed 逐日增量全程重放 S0（现行）与 S1（+ 两日翻多），口径与实现复用 R51
-  ``amv_regime_study.replay``。S0 做多 ⊆ S1 做多 ⇒ 逐日分三组：L（S0 做多）/ E（S1 做多而 S0 不是）/ D（其余）。
+  ``amv_regime_study.replay``。逐日分组：L（S0 做多）/ E（S0 空头 ∧ S1 做多）/ D（两者都空头）/ N（其余，含中性）。
 - 交易：日 J<13（``bt.j_low_gate``）collect_all，每个信号日一笔，``plan_rules_replay.LIVE_PARAMS`` 出场，成本 25bp；
-  副读数 ``LIVE_ALT_PARAMS``（−7%）与 50bp 成本只报不判。只读挖掘 A / B，K 线截到段末，进场不晚于段末隔离带。
+  副读数 ``LIVE_ALT_PARAMS``（−7%）与 50bp 成本。只读挖掘 A / B，K 线截到段末，进场不晚于段末隔离带。
 - 读数按「状态段」整段重抽（同段交易受同一段行情驱动）：逐日汇总五项和（``criteria_kit.MARGIN_SUM_KEYS``），
   段 = 同组连续交易日；E 的区间与 E − L（不配对）用 ``criteria_kit.cluster_margin_bounds``。
-- 判据（写死）：C1 A 段 E 段数 ≥20 且 L 段数 ≥20；C2 A 段 E margin 下界 >0 且 E − L 下界 > −0.05；
-  C3 B 段 E margin 点估计 >0 且 E − L 点估计 > −0.05（不过 ⇒ 最高 provisional，B 段约 7 段功效不足，不判 falsified）；
-  C4 在同段 D 日里按 E 段长度分布整段随机放开（N=200、上限 10×N、过门 = 放开段里有交易的段数 ≥20），
-  E 的 A 段 margin > ``criteria_kit.q95``。四态 ``verdict_four_state``。
+- 随机对照：在同段 D 日里按 E 段长度整段随机放开（N=200、上限 10×N），报 E 的 margin 在池里的分位。
+- 🔄 v0.673（owner 2026-12-09 选「改成探索单元」）：开发机功效摸底 A 段 E − L 的 MDE 约 0.2~0.3，远大于原非劣界 0.05，
+  原 C1~C4 + 四态判决删除；改为只描述，按写死规则给「下一步」三档（``next_step``）：
+  判断不了 = A 段 E 有交易的段 < 20 或随机池 < 50；值得验证 = A、B 两段 E − L 点估计都 > −0.05（B 段无 E 交易则只看 A）
+  且 A 段 E 在随机池的分位 ≥ 0.90；其余 = 不值得。「值得验证」只说明值得另立验证单元，不是晋级判决。
 
 快照模式没有逐日 0AMV 读数（只有重放好的 S0）⇒ 拒跑（S1 只能在生产机重放）。
 
@@ -39,14 +41,15 @@ from custos.core.paths import LOGS, RESEARCH_DIR
 from custos.research import criteria_kit as kit
 from custos.research import load_window as lw
 
-CRITERIA_VERSION = "v0.671"
+CRITERIA_VERSION = "v0.673"
 COST_BPS = 25.0
 SIDE_BPS = 50.0
 N_RANDOM = 200
-C4_MIN_POOL = 50
+MIN_POOL = 50  # 随机池过少 ⇒ 下一步「判断不了」
+PCTL_WORTH = 0.90  # A 段 E 在随机池的分位门（下一步「值得验证」）
 N_BOOT = 2000
 MIN_SEGS = 20
-NONINF = 0.05  # 非劣界 δ（A 段 MDE 中值，预注册写死）
+NONINF = 0.05  # 「差不多」界：E − L 点估计 > −0.05（v0.673 只用于下一步规则，不作判据）
 BIG_PCT = 20.0
 LONG = "做多"
 SEGS = {"mining_a": lw.SEG_MINING_A, "mining_b": lw.SEG_MINING_B}
@@ -350,7 +353,9 @@ def random_pool(
 
     def evaluate(_i: int) -> Optional[float]:
         r = random_arm(days, stats, grp, rng)
-        if r is None or r["margin"] is None or r["n_segments_traded"] < MIN_SEGS:
+        if (
+            r is None or r["margin"] is None
+        ):  # v0.673：放开的块与 E 段等长等数，不再另设段数门
             return None
         return float(r["margin"])
 
@@ -401,7 +406,7 @@ def _power(
         "mde_E_minus_L": None
         if b_el.get("se") is None
         else round(pm.MDE_K * b_el["se"], 4),
-        "noninferiority_margin": NONINF,
+        "close_margin": NONINF,
     }
     if n and wr is not None and 0 < wr < 1 and k:
         m = n / k
@@ -412,7 +417,47 @@ def _power(
     return out
 
 
-def judge(
+def pool_percentile(pool: list[float], x: Optional[float]) -> Optional[float]:
+    """x 在池里的分位：(池中 < x 的个数 + 0.5 × 相等个数) / 池大小；空池或 x 缺 ⇒ None。"""
+    vals = [v for v in pool if v is not None and v == v]
+    if not vals or x is None:
+        return None
+    return round(
+        (sum(v < x for v in vals) + 0.5 * sum(v == x for v in vals)) / len(vals), 4
+    )
+
+
+def next_step(windows: dict[str, Any]) -> dict[str, Any]:
+    """下一步三档（v0.673 写死，描述性）：判断不了 / 值得验证 / 不值得。"""
+    a, b = windows["mining_a"], windows["mining_b"]
+    seg_a = a["groups"]["E"]["n_segments_traded"]
+    pool_a = a["random_pool"]["pool_n"]
+    pct_a = a["random_pool"]["E_percentile"]
+    d_a, d_b = a["E_minus_L"]["point"], b["E_minus_L"]["point"]
+    inputs = {
+        "A_E_segments": seg_a,
+        "A_pool_n": pool_a,
+        "A_E_percentile": pct_a,
+        "A_E_minus_L": d_a,
+        "B_E_minus_L": d_b,
+    }
+    if seg_a < MIN_SEGS or pool_a < MIN_POOL or d_a is None or pct_a is None:
+        val = "判断不了"
+    elif d_a > -NONINF and (d_b is None or d_b > -NONINF) and pct_a >= PCTL_WORTH:
+        val = "值得验证"
+    else:
+        val = "不值得"
+    return {
+        "value": val,
+        "inputs": inputs,
+        "rule": (
+            f"判断不了 = A 段 E 有交易的段 <{MIN_SEGS} 或随机池 <{MIN_POOL}；值得验证 = A、B 两段 E − L 点估计都 >{-NONINF:g}"
+            f"（B 段无 E 交易则只看 A）且 A 段 E 在随机池分位 ≥{PCTL_WORTH:g}；其余 = 不值得。只说明是否值得另立验证单元，不是晋级判决"
+        ),
+    }
+
+
+def explore(
     calendar: list[str],
     s0: Callable[[str], str],
     s1: Callable[[str], str],
@@ -438,12 +483,12 @@ def judge(
         }
         b_e = _bounds(sums["E"], None, _BASE, seed + 11 * k, n_boot)
         b_el = _bounds(sums["E"], sums["L"], _BASE, seed + 13 * k, n_boot)
+        b_ed = _bounds(sums["E"], sums["D"], _BASE, seed + 29 * k, n_boot)
         b_el_side = _bounds(sums["E"], sums["L"], _SIDE, seed + 17 * k, n_boot)
         b_el_alt = _bounds(sums["E"], sums["L"], _ALT, seed + 19 * k, n_boot)
-        c4p = random_pool(days, stats, grp, n_random, seed + 101 * k)
-        c4_state = kit.c4_state_of(
-            c4p["pool"], min_pool=C4_MIN_POOL, plan_delta=reads["E"]["margin"]
-        )
+        rp = random_pool(days, stats, grp, n_random, seed + 101 * k)
+        pool = rp["pool"]
+        qs = np.quantile(pool, [0.05, 0.5, 0.95]).round(4).tolist() if pool else None
         windows[w] = {
             "span": [days[0], days[-1]] if days else None,
             "n_open_end_dropped": int((stats_by_seg.get(w) or {}).get("n_open_end", 0)),
@@ -451,43 +496,22 @@ def judge(
             "groups": reads,
             "E_margin_bounds": b_e,
             "E_minus_L": b_el,
+            "E_minus_D": b_ed,
             "E_minus_L_side_cost": b_el_side,
             "E_minus_L_alt_exit": b_el_alt,
-            "c4": {
-                "state": c4_state,
-                "threshold": kit.q95(c4p["pool"]),
-                "pool_n": len(c4p["pool"]),
-                "evaluated": c4p["evaluated"],
-                "gate_pass_rate": c4p["gate_pass_rate"],
+            "random_pool": {
+                "pool_n": len(pool),
+                "evaluated": rp["evaluated"],
+                "gate_pass_rate": rp["gate_pass_rate"],
+                "quantiles_p05_p50_p95": qs,
+                "E_percentile": pool_percentile(pool, reads["E"]["margin"]),
             },
             "power": _power(sums["E"], b_e, b_el),
             "by_year": _per_year(
                 days, stats, grp, seg, seed + 23 * k, max(200, n_boot // 5)
             ),
         }
-    a, b = windows["mining_a"], windows["mining_b"]
-    c1 = (
-        a["groups"]["E"]["n_segments_traded"] >= MIN_SEGS
-        and a["groups"]["L"]["n_segments_traded"] >= MIN_SEGS
-    )
-    lo_e, lo_d = a["E_margin_bounds"]["lo"], a["E_minus_L"]["lo"]
-    c2: Optional[bool] = (
-        None if lo_e is None or lo_d is None else bool(lo_e > 0 and lo_d > -NONINF)
-    )
-    pe, pd_ = b["groups"]["E"]["margin"], b["E_minus_L"]["point"]
-    c3 = bool(pe is not None and pd_ is not None and pe > 0 and pd_ > -NONINF)
-    # C3 不过 ⇒ 最高 provisional（预注册：B 段功效不足，不判 falsified）⇒ 传 None 而不是 False
-    verdict = kit.verdict_four_state(
-        c1_ok=c1, c2_ok=c2, c3_ok=True if c3 else None, c4_state=a["c4"]["state"]
-    )
-    return {
-        "windows": windows,
-        "C1": c1,
-        "C2": c2,
-        "C3": c3,
-        "C4": a["c4"]["state"],
-        "verdict": verdict,
-    }
+    return {"windows": windows, "next_step": next_step(windows)}
 
 
 def perfect_b1_states(
@@ -620,7 +644,7 @@ def run_study(
     stats = (stats_fn or _production_stats)(args)
     if not any((stats.get(s) or {}).get("days") for s in SEGS):
         raise RuntimeError("空结果护栏：两挖掘段 0 笔 B1 交易——不落盘")
-    res = judge(
+    res = explore(
         calendar,
         s0,
         s1,
@@ -637,7 +661,7 @@ def run_study(
         "kind": "r53",
         "tag": args.tag,
         "criteria_version": CRITERIA_VERSION,
-        "noninferiority_margin": NONINF,
+        "close_margin": NONINF,
         **res,
         "perfect_b1_states": perfect_b1_states(s0, s1),
         "window_usage": {
@@ -706,9 +730,7 @@ def main(argv: Optional[list[str]] = None, **inj: Any) -> int:
         json.dumps(rep, ensure_ascii=False, indent=2, default=str, allow_nan=True),
         encoding="utf-8",
     )
-    print(
-        f"[R53] C1={rep['C1']} C2={rep['C2']} C3={rep['C3']} C4={rep['C4']} ⇒ {rep['verdict']}"
-    )
+    print(f"[R53] 下一步：{rep['next_step']['value']}  {rep['next_step']['inputs']}")
     print(f"[OK] 写出 {out}")
     return 0
 

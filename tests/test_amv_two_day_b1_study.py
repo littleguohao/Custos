@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""R53 amv_two_day_b1_study：零假设校准两连测（成簇）+ 回归哨兵 + 状态重放分组 + 段末不读 + 护栏。"""
+"""R53 amv_two_day_b1_study（v0.673 探索单元）：零假设两连测（成簇）+ 回归哨兵（下一步规则）+ 状态重放分组 + 段末不读 + 护栏。"""
 
 from __future__ import annotations
 
@@ -62,36 +62,52 @@ def _world(seed, *, boost_e=0.0, per_day=25):
     return s0, s1, stats
 
 
-def _judge(seed, **kw):
+def _explore(seed, **kw):
     s0, s1, st = _world(seed, **kw)
-    return tds.judge(CALENDAR, s0, s1, st, n_random=60, n_boot=400, seed=seed)
+    return tds.explore(CALENDAR, s0, s1, st, n_random=60, n_boot=400, seed=seed)
 
 
-def test_null_calibration_two_runs_no_candidate():
-    """零假设（组与收益无关、段级成簇）：两次独立种子都不出 candidate。"""
+def test_null_calibration_two_runs_not_worth():
+    """零假设（组与收益无关、段级成簇）：两次独立种子下一步都不是「值得验证」。"""
     for seed in (1, 2):
-        r = _judge(seed)
-        assert r["verdict"] != "candidate", (r["C1"], r["C2"], r["C3"], r["C4"])
+        r = _explore(seed)
+        assert r["next_step"]["value"] != "值得验证", r["next_step"]
 
 
-def test_sentinel_true_effect_detected():
-    """回归哨兵：E 日收益系统性 +4pp ⇒ C1~C3 过、C4 confirmed_pass ⇒ candidate。"""
-    r = _judge(3, boost_e=4.0)
-    assert r["C1"] and r["C2"] and r["C3"] and r["C4"] == "confirmed_pass", r[
-        "windows"
-    ]["mining_a"]["c4"]
-    assert r["verdict"] == "candidate"
+def test_sentinel_true_effect_worth_validating():
+    """回归哨兵：E 日收益系统性 +4pp ⇒ A 段 E 在随机池分位 ≥0.9、两段 E − L >−0.05 ⇒「值得验证」。"""
+    r = _explore(3, boost_e=4.0)
+    ns = r["next_step"]
+    assert ns["value"] == "值得验证", ns
     a = r["windows"]["mining_a"]
     assert (
-        a["s0_long_not_s1"] == 0
-        and a["groups"]["E"]["n_segments_traded"] >= tds.MIN_SEGS
+        a["s0_long_not_s1"] == 0 and a["random_pool"]["E_percentile"] >= tds.PCTL_WORTH
     )
+    assert a["E_minus_D"]["point"] > 0
 
 
-def test_negative_effect_falsified():
-    """E 日系统性 −4pp ⇒ A 段 C2 不过 ⇒ falsified（A 段有功效）。"""
-    r = _judge(4, boost_e=-4.0)
-    assert r["C1"] and r["C2"] is False and r["verdict"] == "falsified"
+def test_negative_effect_not_worth():
+    r = _explore(4, boost_e=-4.0)
+    assert r["next_step"]["value"] == "不值得", r["next_step"]
+
+
+def test_too_few_e_segments_cannot_tell():
+    """A 段 E 有交易的段 <20 ⇒「判断不了」。"""
+    s0, s1, st = _world(5)
+    st["mining_a"]["days"] = {
+        d: v for d, v in st["mining_a"]["days"].items() if d >= "2011-06-01"
+    }
+    r = tds.explore(CALENDAR, s0, s1, st, n_random=30, n_boot=200, seed=5)
+    assert r["windows"]["mining_a"]["groups"]["E"]["n_segments_traded"] < tds.MIN_SEGS
+    assert r["next_step"]["value"] == "判断不了"
+
+
+def test_pool_percentile():
+    assert tds.pool_percentile([1.0, 2.0, 3.0, 4.0], 3.0) == 0.625
+    assert (
+        tds.pool_percentile([], 1.0) is None
+        and tds.pool_percentile([1.0], None) is None
+    )
 
 
 def test_state_maps_two_day_flip_makes_E_days():
@@ -200,12 +216,12 @@ def world_report(tmp_path):
 
 def test_report_shape(tmp_path):
     rep = world_report(tmp_path)
-    assert rep["unit"] == "R53" and rep["verdict"] in (
-        "candidate",
-        "provisional",
-        "falsified",
-        "untested",
+    assert rep["unit"] == "R53" and rep["next_step"]["value"] in (
+        "值得验证",
+        "不值得",
+        "判断不了",
     )
+    assert "verdict" not in rep and "C1" not in rep  # v0.673 探索单元不出判决
     assert len(rep["perfect_b1_states"]) == 10
     a = rep["windows"]["mining_a"]
     assert set(a["groups"]) == {"L", "E", "D", "N"} and a["power"]["n_segments"] > 0
