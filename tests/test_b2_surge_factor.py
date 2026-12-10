@@ -187,8 +187,11 @@ class TestSurgeThenB1:
             q *= 0.978
             rows.append((q, 2.6e5))
         df = _mk(rows)
-        r = bs.detect_surge_then_b1(df)
+        r = bs.detect_surge_then_b1(df, legacy=True)  # 原口径（研究 gate 用）
         assert r["hit"] is True and r["surge_hit"] is True and r["in_b1_zone"] is True
+        # v0.680 live 口径：这次异动是横盘后放量突破 +9%，收盘高于前 120 根最高 ×1.02 ⇒ 位置门不算（owner 2026-12-10 选方案 1）
+        live = bs.detect_surge_then_b1(df)
+        assert live["hit"] is False and live["in_b1_zone"] is True
 
     def test_no_hit_without_surge(self):
         df = _mk([(22.0 * (0.997**i), 3.0e5) for i in range(210)])

@@ -183,8 +183,8 @@
       ]
     },
     "b2_surge_factor": {
-      "version": 1,
-      "source_digest": "0753fa9b14e8bc61d60e",
+      "version": 2,
+      "source_digest": "61e3e1a7d92d4bf179f2",
       "history": [
         {
           "version": 1,
@@ -210,6 +210,11 @@
           "version": 1,
           "date": "2026-12-10",
           "refactor": "SB v2 候选（位置门 + 涨幅门 4%）加 v2 开关，缺省关，输出不变"
+        },
+        {
+          "version": 2,
+          "date": "2026-12-10",
+          "change": "v0.680 SB 异动后的 B1 改 v2：近 40 根、涨≥4%、位置 ≤前120根最高×1.02、异动前60根区间宽 ≤50%（owner 2026-12-10）；legacy=True 留给研究 gate"
         }
       ]
     },

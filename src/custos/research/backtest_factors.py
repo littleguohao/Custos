@@ -2052,6 +2052,7 @@ def bottom_surge_strict_gate(
         return False
 
 
+# v0.680：SB live 改 v2 口径（owner 2026-12-10）；以下四个研究 gate 传 legacy=True 钉原口径，复现 R7 / R27 既有读数
 def surge_then_b1_gate(
     df_slice: pd.DataFrame, precomputed: Optional[dict] = None
 ) -> bool:
@@ -2060,7 +2061,9 @@ def surge_then_b1_gate(
         return False
     try:
         return bool(
-            detect_surge_then_b1(df_slice, _arr_pre=_b2pre(precomputed)).get("hit")
+            detect_surge_then_b1(
+                df_slice, _arr_pre=_b2pre(precomputed), legacy=True
+            ).get("hit")
         )
     except Exception:  # noqa: BLE001
         return False
@@ -2075,7 +2078,7 @@ def surge_strict_then_b1_gate(
     try:
         return bool(
             detect_surge_then_b1(
-                df_slice, strict_surge=True, _arr_pre=_b2pre(precomputed)
+                df_slice, strict_surge=True, _arr_pre=_b2pre(precomputed), legacy=True
             ).get("hit")
         )
     except Exception:  # noqa: BLE001
@@ -2098,7 +2101,9 @@ def bottom_surge_j13_gate(
         return False
     try:
         return bool(
-            detect_surge_then_b1(df_slice, _arr_pre=_b2pre(precomputed)).get("hit")
+            detect_surge_then_b1(
+                df_slice, _arr_pre=_b2pre(precomputed), legacy=True
+            ).get("hit")
         )
     except Exception:  # noqa: BLE001
         return False
@@ -2114,7 +2119,7 @@ def bottom_surge_strict_j13_gate(
     try:
         return bool(
             detect_surge_then_b1(
-                df_slice, strict_surge=True, _arr_pre=_b2pre(precomputed)
+                df_slice, strict_surge=True, _arr_pre=_b2pre(precomputed), legacy=True
             ).get("hit")
         )
     except Exception:  # noqa: BLE001

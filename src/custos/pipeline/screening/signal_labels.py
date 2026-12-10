@@ -48,7 +48,7 @@ SIGNAL_META: dict[str, tuple[str, str, int]] = {
     "distribution_risk": ("主力出货形态", "⚠出货", -1),
 }
 #: live 候选表只保留的研究标注（v0.529，owner 2026-11-16，TODO #127）：RD（R21 / R27 跨窗成立）与
-#: SB（异动后的 B1，同时走 #123 定义校准）。其余键的定义与检测器保留，研究侧 ``keys=None`` 仍可全算。
+#: SB（异动后的 B1；v0.680 起 v2 口径，owner 2026-12-10 两轮图集定义校准，见 b2_surge_factor.SB2_*）。其余键的定义与检测器保留，研究侧 ``keys=None`` 仍可全算。
 LIVE_SIGNALS: tuple[str, ...] = ("rsi_deep_oversold", "surge_then_b1")
 POSITIVE = [k for k, v in SIGNAL_META.items() if v[2] > 0]
 NEGATIVE = [k for k, v in SIGNAL_META.items() if v[2] < 0]
