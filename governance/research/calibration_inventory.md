@@ -170,6 +170,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   - 不确定集中在**异动位置**：#6 #7 #16 #17「异动有点远」、#9「横盘震荡的高位」、#19「高位放量可能是出货，只挑横盘和震荡下行的」。这 6 张选中的异动收盘都比前 120 根最高收盘高 4%~14%（离 120 根低点 +35%~+107%）；判对的 9 张都 ≤ 前 120 根最高 × 1.01。按走势三态分不开（判对的 #1 是震荡上涨、#20 是横盘转上涨，不确定的 #9 也是横盘转上涨）；按「离当根几根」也分不开（判对的 #20 在 46 根前，#3 在 59 根前）。
   - 唯一判错 #11（000425 2022-04-22，owner「这个是」）：异动量比 3.28、涨 4.5%，低于涨幅门 5%；位置在底部（前 120 根最高 × 0.87）。#12 #13 #14 量比 2.5~2.6，owner 判「不算」，量比门 3 得到支持。#15「也可以是」量比 2.6~2.9、位置在高位，两条都不满足。
   - 候选口径（未改代码）：异动收盘 ≤ 前 120 根最高收盘 × 1.02，涨幅门 5% → 4%。20 张里判对的 16 张全部保持，判错的 #11 改对，不确定的 6 张高位异动被排除。J<13 抽样命中（估，5.7 万根）：现行 38.8% → 加位置门 31.0% → 再降涨幅门 36.9%。门槛按已标样本定，按规矩要出新图集复验；SB 只展示、不计分，owner 可定直接上 live。
+  - 复验图集（owner 2026-12-10「可以再出 10 个看看」）：`label_sb_v2__mining_v1`（成立 5 + 边界 5，种子 20261219）；候选实现 `b2_surge_factor` 的 `v2` 开关（缺省关，live 不变），图上逐根标异动的量比 / 涨幅 / 距前 120 根最高收盘，写明「算」或哪条不够（量比、涨幅、高位），选中的那次另画前 120 根最高收盘线。
 - RD 是纯数值比较（RSI14 < 25），同日 J 一样可考虑退出人工校准，owner 看图后定。🔄 owner 2026-12-01 定：退出人工校准，钉测 `test_rd_is_rsi14_below_25_v0636` 管边界，`label_rd__mining_v2` 未标即归档。
 
 ### 阴阳量 + 红肥绿瘦合并定义（草案，2026-11-16，待 owner 定）
@@ -595,6 +596,9 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `b2_surge_factor` | `SURGE_NEW_HIGH_DAYS` | 180 | 原文:9 个月新高 ≈ 180 交易日 | needs_work；R7 | 未校准 |
 | `b2_surge_factor` | `SURGE_LOOKBACK` | 60 | 异动回看窗（"异动之后找 B1"的有效期）（待回测） | needs_work；R7 | 未校准 |
 | `b2_surge_factor` | `SURGE_MIN_BARS` | 200 | 需 180 日新高 + 余量 | needs_work；R7 | 未校准 |
+| `b2_surge_factor` | `SB2_POS_LOOKBACK` | 120 | SB v2 候选：位置门回看根数（= 图集根数） | needs_work；R7 | 候选（owner 2026-12-10 `label_sb__mining_v2` 读回；复验图集 `label_sb_v2__mining_v1`） |
+| `b2_surge_factor` | `SB2_POS_MAX` | 1.02 | SB v2 候选：异动收盘 ≤ 前 120 根最高收盘 × 此值（高位异动不算） | needs_work；R7 | 候选（owner 2026-12-10 `label_sb__mining_v2` 读回；复验图集 `label_sb_v2__mining_v1`） |
+| `b2_surge_factor` | `SB2_GAIN_PCT` | 4.0 | SB v2 候选：涨幅门（🔄 现行 SURGE_GAIN_PCT 5%） | needs_work；R7 | 候选（owner 2026-12-10 `label_sb__mining_v2` 读回；复验图集 `label_sb_v2__mining_v1`） |
 | `b2_surge_factor` | `B2_HARD_PTS` | 20.0 | 每条硬条件（B1 先行/涨幅达标/放量/J 达标）分值 | needs_work；R7 | 未校准 |
 | `b2_surge_factor` | `B2_NO_UPPER_SHADOW_PTS` | 20.0 | 无上影线加分 | needs_work；R7 | 未校准 |
 | `bottom_patterns` | `WBOT_TOL_PCT` | 3.0 | 待回测：双底两低点相近容差%（镜像双顶 DIST_DOUBLE_TOP_TOL） | untested；R2 | 未校准 |

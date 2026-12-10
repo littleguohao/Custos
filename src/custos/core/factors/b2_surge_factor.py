@@ -99,6 +99,11 @@ SURGE_MA_CROSS = 60  # 原文:穿越 60 日线
 SURGE_NEW_HIGH_DAYS = 180  # 原文:9 个月新高 ≈ 180 交易日
 SURGE_LOOKBACK = 60  # 异动回看窗（"异动之后找 B1"的有效期）（待回测）
 SURGE_MIN_BARS = 200  # 需 180 日新高 + 余量
+# SB v2 候选（owner 2026-12-10 `label_sb__mining_v2` labels34 读回；缺省关，live 不变，待复验图集 `label_sb_v2`）：
+# 不确定的 6 张都是高位异动（异动收盘比前 120 根最高收盘高 4%~14%），判对的 9 张都 ≤ ×1.01；唯一判错 #11 涨 4.5% 低于 5% 门。
+SB2_POS_LOOKBACK = 120  # 位置门回看根数（= 图集根数）
+SB2_POS_MAX = 1.02  # 异动收盘 ≤ 前 SB2_POS_LOOKBACK 根最高收盘 × 此值（不在高位）
+SB2_GAIN_PCT = 4.0  # 涨幅门（🔄 现行 SURGE_GAIN_PCT 5%）
 
 
 def _arr(df: pd.DataFrame):
@@ -229,8 +234,12 @@ def detect_bottom_surge(
     code: str = "",
     lookback: int = SURGE_LOOKBACK,
     _arr_pre: Optional[dict[str, Any]] = None,
+    *,
+    v2: bool = False,
 ) -> dict[str, Any]:
     """底部异动（巨量点火 + 量能维持 + 穿越 60 日线 + 9 个月新高）。绝不 raise。
+
+    ``v2``（候选，缺省关）：涨幅门改 ``SB2_GAIN_PCT``，并要求异动收盘 ≤ 前 ``SB2_POS_LOOKBACK`` 根最高收盘 × ``SB2_POS_MAX``。
 
     四个维度分开报告，便于回测消融——原文四条的相对重要性未知，不该先合成一个分数。
     """
@@ -259,8 +268,14 @@ def detect_bottom_surge(
             vr = float(vol[t] / prev_ma20)
             gain = float(pct_change(close[t], close[t - 1], digits=None))
             # ① 巨量点火 + 量随价升
-            if not (vr >= SURGE_VOL_MULT and gain >= SURGE_GAIN_PCT):
+            if not (
+                vr >= SURGE_VOL_MULT
+                and gain >= (SB2_GAIN_PCT if v2 else SURGE_GAIN_PCT)
+            ):
                 continue
+            pos = float(close[t] / close[max(0, t - SB2_POS_LOOKBACK) : t].max())
+            if v2 and pos > SB2_POS_MAX:
+                continue  # v2：高位异动不算（owner：高位放量可能是出货，只挑横盘和震荡下行的）
             # ② 点火后 4 天量不低于巨量的一半（不足 4 天则按已有天数判定）
             after = vol[t + 1 : min(n, t + 1 + SURGE_HOLD_DAYS)]
             hold_ok = bool(
@@ -285,6 +300,7 @@ def detect_bottom_surge(
                 "cross_ma60": cross60,
                 "new_high_9m": new_high,
                 "conditions_met": int(hold_ok) + int(cross60) + int(new_high),
+                **({"pos_vs_hi": round(pos, 3)} if v2 else {}),
             }
             # 取"满足条件最多、其次量比最大"的那次异动
             if best is None or (cand["conditions_met"], vr) > (
@@ -316,14 +332,18 @@ def detect_surge_then_b1(
     lookback: int = SURGE_LOOKBACK,
     strict_surge: bool = False,
     _arr_pre: Optional[dict[str, Any]] = None,
+    *,
+    v2: bool = False,
 ) -> dict[str, Any]:
-    """原文「找异动之后的 B1」：回看窗内有底部异动 且 当日在 B1 区间（J<13）。
+    """原文「找异动之后的 B1」：回看窗内有底部异动 且 当日在 B1 区间（J<13）。``v2`` 见 ``detect_bottom_surge``（候选，缺省关）。
 
     ``strict_surge=True`` 要求异动同时满足量能维持 + 穿越60日线 + 9个月新高三条；
     默认只要求"巨量点火 + 量随价升"（宽口径），由回测决定该收多严。
     """
     try:
-        surge = detect_bottom_surge(df, code, lookback=lookback, _arr_pre=_arr_pre)
+        surge = detect_bottom_surge(
+            df, code, lookback=lookback, _arr_pre=_arr_pre, v2=v2
+        )
         if not surge.get("available"):
             return {"available": False, "hit": False, "reason": surge.get("reason")}
         ok_surge = surge.get("strict_hit") if strict_surge else surge.get("hit")

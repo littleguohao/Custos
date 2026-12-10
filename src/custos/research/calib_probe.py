@@ -198,6 +198,14 @@ MODULES: dict[str, dict[str, Any]] = {
         # v0.607（owner 2026-11-27「标记尽量少」）：只抽成立 + 参数边界两类；随机的不成立类几乎都一眼不是，不再出图
         "sample_classes": ["hit", "boundary"],
     },
+    "label_sb_v2": {  # SB 候选（owner 2026-12-10 labels34 读回）：位置门 ≤ 前 120 根最高收盘 ×1.02 + 涨幅门 4%；复验图集
+        "defmod": "custos.core.factors.b2_surge_factor",
+        "eval": "sb_v2",
+        "chart_panes": ["vol"],
+        "fields": ["sb_v2.hit"],
+        "params": ["SB2_POS_MAX", "SB2_GAIN_PCT", "SURGE_VOL_MULT"],
+        "sample_classes": ["hit", "boundary"],
+    },
     "top_bear_v2": {  # 出货 ①② 突破作废（owner 2026-12-08；v0.670 上 live，= live check_top_bear_volume；留给已标图集重跑）
         "defmod": "custos.core.factors.distribution",
         "eval": "top_bear_v2",
@@ -507,6 +515,16 @@ def evaluate(
             )
             for f in fields
         }
+    if spec is not None and spec["eval"] == "sb_v2":
+        from custos.core.factors import b2_surge_factor as b2m  # noqa: PLC0415
+
+        with patched(defmod, overrides):
+            an = {
+                "sb_v2": b2m.detect_surge_then_b1(
+                    df.reset_index(drop=True), code, v2=True
+                )
+            }
+        return {f: field_value(an, f) for f in fields}
     if spec is not None and spec["eval"] == "top_bear_v2":
         from custos.core.factors import distribution as dsm  # noqa: PLC0415
 
@@ -1386,6 +1404,9 @@ FIELD_DEF: dict[str, str] = {
     "weekly_j_low": "周线 KDJ 的 J 值是否处于低位",
     "patterns.bbi_above": "收盘是否站上 BBI 多空线",
     "patterns.relative_strength_strong": "近 20 日涨幅是否明显强于上证指数（相对强势）",
+    "sb_v2.hit": "SB 异动后的 B1（候选，owner 2026-12-10）：近 60 根内有底部异动——量 ≥ 前 20 日均量 3 倍、涨 ≥4%（🔄 原 5%），"
+    "且异动收盘不高于它之前 120 根最高收盘的 1.02 倍（新增：高位放量不算）；当根 J<13。图上标异动 K（量比 / 涨幅 / 距前 120 根最高），"
+    "灰线 = 异动前 120 根最高收盘。请判：前面这次异动是不是底部异动",
     "signal.surge_then_b1": "研究标注 SB（异动后的 B1）：近 60 根内出现过底部异动（巨量点火：量 ≥ 前 20 日均量 3 倍且涨幅 ≥5%，量随价升），且当根在 B1 区间（J<13）",
     "@sshape_suggest": "S_shape 沙漏评分 S**（0-100）的建议档：压缩收敛 + 枢轴邻近 / 突破 + 量能 + 口袋支点 + 上方套牢 + 均线结构 + 催化 − 放量阴线惩罚；≥70 = 可买、60-69 = 观望、<60 = 不买",
     "hourglass_b1.hit": "沙漏后的 B1（只看形态）：近 60 根内出现过「先收敛、后放量突破」——突破日前 10 根相对再前 10 根日均振幅收敛到 ≤0.75 倍、均量缩到 ≤0.8 倍，突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍；当根日 J<13。图上黄线 = 突破的枢轴价（前 20 根最高），标「沙漏突破」",
@@ -2399,7 +2420,14 @@ document.querySelectorAll('div.s').forEach(el => kcObs.observe(el));
 #: 图集上画 MACD 平台线（L1 / L2 / H1 / H2）的模块（v0.507）
 _MARK_MODULES = frozenset({"trend_box"})
 _EXTRA_MARKS = frozenset(
-    {"wave_sprint", "dist_more", "trend_shape", "b1_structure", "top_bear_v2"}
+    {
+        "wave_sprint",
+        "dist_more",
+        "trend_shape",
+        "b1_structure",
+        "top_bear_v2",
+        "label_sb_v2",
+    }
 )
 
 
@@ -2414,7 +2442,72 @@ def _extra_marks(
         return non_one_wave_marks(df) if field == "non_one_wave.status" else []
     if module == "top_bear_v2":
         return top_bear_v2_marks(df)
+    if module == "label_sb_v2":
+        return sb_v2_marks(df, code)
     return dist_more_marks(df, field, code)
+
+
+def sb_v2_marks(df: Any, code: str = "") -> list[dict[str, Any]]:
+    """SB 候选：近 60 根内量比 ≥2.4、涨 ≥3.2%（门槛 0.8 倍内）的异动逐根标「异动 量比 x / 涨 y% / 前120高 ×z」，写明「算」或哪条不够；
+    选中的那次另画一条灰线 = 它之前 120 根最高收盘。"""
+    import numpy as np  # noqa: PLC0415
+
+    from custos.core.factors import b2_surge_factor as b2m  # noqa: PLC0415
+    from custos.core.indicators import pct_change  # noqa: PLC0415
+
+    d0 = df.reset_index(drop=True)
+    ds = [str(x)[:10] for x in d0["date"]]
+    c = d0["close"].astype(float).to_numpy()
+    v = d0["volume"].astype(float).to_numpy()
+    n = len(c)
+    first_i = max(0, n - CHART_BARS)
+    res = b2m.detect_surge_then_b1(d0, code, v2=True)
+    sg = res.get("surge") or {}
+    chosen = n - 1 - int(sg["bars_ago"]) if sg.get("hit") else None
+    out: list[dict[str, Any]] = []
+    for t in range(max(b2m.SURGE_NEW_HIGH_DAYS, n - b2m.SURGE_LOOKBACK), n):
+        m20 = float(v[t - 20 : t].mean())
+        g = pct_change(c[t], c[t - 1], digits=None)
+        if (
+            not m20
+            or g is None
+            or v[t] / m20 < b2m.SURGE_VOL_MULT * 0.8
+            or g < b2m.SB2_GAIN_PCT * 0.8
+            or t < first_i
+        ):
+            continue  # 门槛 0.8 倍内的「差一点」也画（边界图要看见差在哪）
+        hi = float(np.max(c[max(0, t - b2m.SB2_POS_LOOKBACK) : t]))
+        pos = c[t] / hi
+        miss = [
+            w
+            for w, bad in (
+                ("量比不够 3", v[t] / m20 < b2m.SURGE_VOL_MULT),
+                ("涨幅不够 4%", g < b2m.SB2_GAIN_PCT),
+                ("高位", pos > b2m.SB2_POS_MAX),
+            )
+            if bad
+        ]
+        verdict = "算" if not miss else "不算（" + "、".join(miss) + "）"
+        out.append(
+            _mk(
+                ds,
+                c[t],
+                t,
+                t,
+                f"异动 量比{v[t] / m20:.1f} 涨{g:.1f}% 前120高×{pos:.2f}：{verdict}",
+            )
+        )
+        if t == chosen:
+            out.append(
+                _mk(
+                    ds,
+                    hi,
+                    max(first_i, t - b2m.SB2_POS_LOOKBACK),
+                    t,
+                    f"前120根最高收盘 {hi:.2f}",
+                )
+            )
+    return out
 
 
 def top_bear_v2_marks(df: Any) -> list[dict[str, Any]]:

@@ -184,7 +184,7 @@
     },
     "b2_surge_factor": {
       "version": 1,
-      "source_digest": "f3d5df70ca11b5ac9b76",
+      "source_digest": "0753fa9b14e8bc61d60e",
       "history": [
         {
           "version": 1,
@@ -205,6 +205,11 @@
           "version": 1,
           "date": "2026-11-30",
           "refactor": "涨跌幅 / 上穿 / 代码规范化改调唯一写法（新旧对拍 190 根 × 22 项逐位一致；启动长阳条件 2,017,606 根 0 翻转）"
+        },
+        {
+          "version": 1,
+          "date": "2026-12-10",
+          "refactor": "SB v2 候选（位置门 + 涨幅门 4%）加 v2 开关，缺省关，输出不变"
         }
       ]
     },

@@ -696,6 +696,7 @@
 | 2026-12-09 | v0.676 | 1700 新增「美股 AI 事件 × A 股异动」节与 append-only 台账（TODO #139）：消息日 = 15:00 前发布算当天；对象由市场选（板块涨幅榜前 10 + 成分股涨停 / 量比 ≥2 / 60 日新高前 20）；起点 = 前 50 根最低收盘后第一根异动，记早几天；消息日写 pre、第 5 根写 post；可按区间回填。只展示，不影响交易权限 | owner 2026-12-02 / 12-09 | test_us_ai_event_window |
 | 2026-12-09 | v0.677 | R54 工具 `amv_two_day_judgment_study`（owner：动用判定段、单独成批）：R53 冻结口径在判定段只读一次，过批次门、record_use、mark_read；随机臂改整段置换（R53 的 D 内随机放开零假设下过线约 14%，整段置换约 5%，R53 分位只作描述）；runbook 加 R54 四步 | owner 2026-12-09 | test_amv_two_day_judgment_study |
 | 2026-12-10 | v0.678 | 1800「⚡RD」图例压成一句（TODO #132，owner「压缩下」），R21 证据与 12% 宽止损说明移到文末「研究标注」列含义；周 / 月报经子进程调 trade_counterfactual / pick_practice / plan_shadow_review 登记为例外（TODO #135，owner 选 2），架构测试钉死这三处，新增须 owner 拍板 | owner 2026-12-10 | test_candidate_table / test_architecture_layers |
+| 2026-12-10 | v0.679 | SB 异动后的 B1 候选（owner 读回 labels34：判错 1、不确定 6 都是高位异动）：`b2_surge_factor` 加 v2 开关——异动收盘 ≤ 前 120 根最高收盘 ×1.02、涨幅门 5% → 4%；缺省关，live 不变。calib_probe 新模块 `label_sb_v2`，出复验图集 label_sb_v2__mining_v1（10 张）待 owner 标 | owner 2026-12-10 | test_sb_v2_candidate |
 
 ## 写入规范（2026-08-29 v0.144 起）
 
