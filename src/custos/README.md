@@ -85,6 +85,7 @@ src/
 - `datasource/local_tdx/` — 本地通达信数据封装(tq_http 快照、指南针 AMV、板块),详见 `local_tdx/README.md`。
 - `datasource/news/` — `rss_collector`/`rss_filter`/盘前情报 schema/盘后新闻摘要。财联社 code=26 限流按 20s / 40s 退避，每次采集全页共享 2 次重试；0905 / 1700 报告读取采集日志，失败时明示窗口不完整，不把缺数写成无新增。`us_market_news` 复用 normalized 新闻，为两份报告提供「美股重要动态」：聚焦 AI 产业（芯片 / 算力 / 存储 / 云与大模型）与 AI+（机器人 / 自动驾驶 / AI 软件，以及 AI 赋能的医疗医药、生物、科研、能源制造、金融、消费传媒），排除期货、概念股、A 股港股台股与券商目标价；同公司同类消息 30 分钟内跨源合并；不新增网络或 LLM 调用，生成异常只在本节写明。
 - `pipeline/close_review/us_ai_event_window`（v0.676，TODO #139）— 1700「美股 AI 事件 × A 股异动」节与 append-only 台账 `data/news/us_ai_event_windows.jsonl`：读 `us_market_news` 的 AI 产业 / AI+ 候选（最多 50 条）、板块日榜、板块成分与本地日线；`--backfill --start --end [--fetch-cls]` 回填（同一套 run_day，读数只用截至当日的 K 线）。
+- 生产调研究 CLI 的登记例外（v0.678，TODO #135）：`close_review/trade_cf_section`（`trade_counterfactual`）与 `close_review/holdout_tracking`（`pick_practice report`、`plan_shadow_review`）以子进程调用，只服务周 / 月报附录、fail-soft；清单由架构测试钉死，见 AGENTS §2。
 - `pipeline/market_timing/` — 择时评分、AMV/0AMV 状态机、技术监控、主题跟踪等。
 - `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与两份日报（0905 / 1700）分离,TdxW 未运行时干净降级。
 - `pipeline/holdings/` — `b1_holding_state`(持仓状态机)、持仓技术分析、组合复盘报告。

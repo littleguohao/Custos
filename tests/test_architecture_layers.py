@@ -367,6 +367,58 @@ class TestResearchProductionSplit:
         ]
         assert not bad, "生产选股链不得依赖研究脚本：\n  " + "\n  ".join(bad)
 
+    def test_research_subprocess_exceptions_are_the_registered_three_v0678(self):
+        """生产代码经子进程跑研究 CLI 的**登记例外**（TODO #135，owner 2026-12-10 选「登记为例外」）只许这三处：
+
+        周 / 月报「操作反事实」附录 → ``trade_counterfactual``；月报「holdout 跟踪」附录 → ``pick_practice`` / ``plan_shadow_review``。
+        理由：三者都依赖研究侧逐笔重放引擎（``backtest_factors.simulate_b1_trade``），迁到生产层等于搬回测引擎；
+        只在周报 / 月报附录里用，只读台账，失败只写一行提示（fail-soft），不进任何交易判定。
+        新增第四处、换工具或在 18:00 / 17:00 / 09:05 主链里调研究 CLI ⇒ 本测试红，须 owner 拍板后改 AGENTS 与这里。"""
+        import re as _re
+
+        allowed = {
+            ("pipeline/close_review/trade_cf_section.py", "trade_counterfactual"),
+            ("pipeline/close_review/holdout_tracking.py", "pick_practice"),
+            ("pipeline/close_review/holdout_tracking.py", "plan_shadow_review"),
+        }
+        found, stray = set(), []
+        for path in sorted(TOOLS.rglob("*.py")):
+            rel = path.relative_to(TOOLS).as_posix()
+            if rel.startswith("research/") or "__pycache__" in rel:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            docs = {
+                id(n.body[0].value)
+                for n in ast.walk(tree)
+                if isinstance(
+                    n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+                )
+                and n.body
+                and isinstance(n.body[0], ast.Expr)
+                and isinstance(n.body[0].value, ast.Constant)
+            }
+            for n in ast.walk(tree):
+                if isinstance(n, (ast.List, ast.Tuple)):
+                    vals = [
+                        e.value if isinstance(e, ast.Constant) else None for e in n.elts
+                    ]
+                    for i, v in enumerate(vals):
+                        if v == "custos.research":
+                            tool = vals[i + 1] if i + 1 < len(vals) else None
+                            found.add((rel, tool))
+                elif (
+                    isinstance(n, ast.Constant)
+                    and isinstance(n.value, str)
+                    and id(n) not in docs
+                    and n.value != "custos.research"
+                    and _re.search(r"custos[./\\]research", n.value)
+                ):
+                    stray.append(f"{rel}:{n.lineno} {n.value[:60]!r}")
+        assert found == allowed, (
+            f"生产代码调研究 CLI 的例外清单变了：{sorted(found)}（登记：{sorted(allowed)}）"
+        )
+        assert not stray, "生产代码不得以其他写法指向研究模块：" + "；".join(stray)
+
     def test_research_may_import_production(self):
         """反向是允许且实际存在的（`backtest_factors → enrich_candidates`）——
         这条测试确认拆分没把它切断（切断了说明研究脚本已经跑不起来）。"""

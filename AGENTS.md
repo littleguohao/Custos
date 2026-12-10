@@ -104,6 +104,8 @@ L0→L4 单向依赖，下层不得依赖上层；contracts.py **零内部依赖
 豁免集保持为空）。新增按日期命名的 JSON 产物必须在 `core/contracts.py` 建
 schema 并在生产者落盘前 `require()`（豁免要登记理由），否则测试红。
 
+**登记例外（v0.678，TODO #135，owner 2026-12-10）**：生产代码经**子进程**跑研究 CLI 只许三处——周 / 月报「操作反事实」附录调 `trade_counterfactual`，月报「holdout 跟踪」附录调 `pick_practice report` 与 `plan_shadow_review`。三者依赖研究侧逐笔重放引擎，迁到生产层等于搬回测引擎；只在周 / 月报附录里用，只读台账，失败只写一行提示，不进交易判定。清单由 `tests/test_architecture_layers.py` 钉死，新增须 owner 拍板。
+
 两个语义注记（测试管不到、图上已标）：① `runtime_guards.py`（L0）读 L3 产物
 形状——"守卫知道被守卫对象的 schema"是刻意折中；② L3 四包不是互相隔离的，
 同层互 import 合法且已发生（见图注）。

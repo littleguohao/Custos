@@ -294,18 +294,20 @@ def test_rd_no_light_outside_action_zone():
 
 
 def test_rd_legend_cites_r21_and_stop_advisory():
-    """图例行：R21 引用 + 止损 advisory（纯文本提示，零行为变化）。"""
+    """图例行压成一句（v0.678，TODO #132）；R21 引用与止损 advisory 移到文末「研究标注」列说明（纯文本，零行为变化）。"""
     pool = {
         "status": "ok",
         "amv_state": "做多",
         "candidates": [_rd_cand("600000", "甲", rd="hit")],
     }
-    lines = _overview_lines(ct.render_table(pool, "2026-09-14"))
-    legend = next(l for l in lines if l.startswith("> ⚡RD"))
-    assert "R21" in legend and "+26~+42pp" in legend
-    assert "仅提示，不改判定" in legend
-    assert "12% 宽止损" in legend and "−7%/−10%" in legend
-    assert "另行拍板" in legend
+    md = ct.render_table(pool, "2026-09-14")
+    legend = next(l for l in _overview_lines(md) if l.startswith("> ⚡RD"))
+    assert "仅提示，不改判定" in legend and "RSI14 < 25" in legend
+    assert len(legend) < 80 and "R21" not in legend
+    col = dict(ct.COLUMN_LEGEND)["研究标注"]
+    assert "R21" in col and "+26~+42pp" in col
+    assert "12% 宽止损" in col and "−7%/−10%" in col and "另行拍板" in col
+    assert "+26~+42pp" in md  # 文末列含义里仍可查到
 
 
 def test_rd_reminder_bitwise_no_change_to_lists_and_buckets():
