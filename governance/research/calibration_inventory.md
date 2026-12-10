@@ -10,7 +10,8 @@
 
 - **P0H 持仓大形态 13 个**（12 个判定参数 + `QFQ_LOAD_BARS` 加载深度，见下节）；另 248 个模块级数值参数：**P0 88 个**（live 判定模块优先，9 个模块；🔄 原含 4 个只在 calib_probe 对照的 v2 候选，v0.626 已删）、
   **P1 live 展示 96 个**（1800 证据标注，不进判定）、P2 研究 64 个。
-- **定义校准（2026-12-01 按下方参数表「定义校准」列统计）**：253 个参数里已标 15、候选 16、无需 A 类 / 退出人工校准 21、未校准 201。（2026-11-30 为 252 / 15 / 15 / 10 / 212）🔄 原「0 / 248」是 2026-11-03 起点：当时现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
+- **定义校准（2026-12-10，TODO #121 收尾后按参数表统计）**：P0H 13 个、P0 97 个**全部处理完**——P0 已标 61（全部已上 live）、无需 A 类 / 可用性检查 36；P0H 13 个都是展示或加载深度，无需 A 类。P1（1800 展示，不进判定）95 个里已标 5、候选 1、无需 8、未校准 81；P2 研究 64 个未校准。见下方「#121 收尾」。
+- 🔄 原统计（2026-12-01）：253 个参数里已标 15、候选 16、无需 A 类 / 退出人工校准 21、未校准 201。（2026-11-30 为 252 / 15 / 15 / 10 / 212）🔄 原「0 / 248」是 2026-11-03 起点：当时现有研究（R2/R6/R19/R31/R42 等）测的都是**效果**，没有一个检测器做过「是否测对了形态」的核对。
 - **清单未覆盖**（需在逐因子校准时一并核）：①函数体内联常量（KDJ 9/3/3、BBI 周期、20 日相对强度窗口等）；
   ②打分权重与分档（`DEFAULT_TECH_WEIGHTS`、`tech_strong/mid` 60/30、资金意图 `ci_*` 与 `CAP_STRONG/MID`——属打分，R35 终局 A 已收口，
   不在 A 类范围，只在因子定义改动时同步核对）；③出场规则（`EXIT_RULES.json`，R10/R44/R47 测过效果）与 0AMV 状态机（R4），另议。
@@ -119,6 +120,19 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 - 规则：阴线与高点之后任一根收盘 ≥ 高点 × `DIST2_BREAK_CLOSE`（1.0）⇒ 该阴线作废。🔄 v0.669 时是候选（`void_on_break` 开关、缺省关）；v0.670 上 live 后开关已删，`top_bear_bars` 默认就按突破作废判（`keep_void` 只给图集画标记）。J<13 抽样（5.7 万根）：①② 命中 45.2% → 37.1%（作废 17.9% 的命中）；非一波流 confirmed 14.6% 不变、revoked 43.8% → 43.0%。完美 B1 被扣 5 → 2 例。
 - 同问（owner「现在还都是 60 根吗」）：①② 改看 120 根会让完美 B1 被扣 5 → 9 例（多出的阴线在买点前 63~104 根），不改。
 - 图集 `top_bear_v2__mining_v1`（20 张：成立 10 + 边界 10，种子 20261218；边界 = 站上高点的比例 0.8~1.2 附近，含 5 张作废）。🔄 owner 2026-12-08「没问题 上live吧」：v0.670 上 live，去掉开关，突破作废对 ①② 与非一波流撤销同时生效；distribution 升 v9。
+
+### #121 收尾（2026-12-10，owner「1 可以 2 可以 3 可以」）
+
+- **结论**：1800 技术分与门槛用到的 P0 参数全部完成定义校准，TODO #121 闭环；第二批跑数（R47 / R48 / R49 / R52，R50 最后）的前置条件满足。
+- **非一波流确认（+5）保持 v1**：`b1_structure__mining_v5` 对 8 / 错 0 / 不确定 8，不确定的几类用涨幅 / 放量门槛分不开，按 owner 定记为已标。
+- **改标「无需 A 类」的 P0 / P0H（共 32 个，理由写在参数表）**：
+  - 纯数值：J<13 阈值、极致缩量两个阈值（owner 2026-11-15 已定退出，表里漏改）；
+  - 不进打分：五日战法（权重 0）、点火（权重 v0.648 起 0，只喂资金意图）、量能持续（撤退封顶关）、底部巨量（权重 0，并入底部放量）；
+  - 只展示：拉升波分类里的建仓 / 拉升（只进入场理由文字；冲刺波 v0.649 已校准）、持仓趋势均线 8 个（v0.623 起只展示）；
+  - 可用性检查 / 加载深度：CZ 最少 K 线数、出货成交量近零门、持仓加载根数。
+- **反转 K 的涨跌 ±2%、振幅 ≤7%**：两轮盲标里随反转 K 一起验过（J<13 35/37），记已标。
+- **过时标签更新**：底部放量 9 个 `BV_*` 由「已标 · 候选」改「已标 · live（v0.648）」；①② `DIST2_SEG_TAIL` 由「候选」改「已标 · live」。
+- **不在 #121 范围、另行处理**：P1 展示参数（含 SB、沙漏后的 B1 两份待标图集，见 TODO #123）；「走势」「一波流（提醒）」的实盘观察挪到 TODO #142。
 
 ### 纯数值字段统一退出（2026-11-15，owner 拍板）
 
@@ -436,33 +450,33 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `technical_monitor` | `BOX_LOWER_Q` | 0.15 | 箱体下沿 = 窗口最低价分位；纯数值比较 | - | 无需 A 类（owner 2026-11-15） |
 | `technical_monitor` | `BOX_SHORT` | 20 | 短箱体窗口；纯数值比较 | - | 无需 A 类（owner 2026-11-15） |
 | `technical_monitor` | `BOX_LONG` | 60 | 长箱体窗口；纯数值比较 | - | 无需 A 类（owner 2026-11-15） |
-| `technical_monitor` | `TREND_MA_FAST` | 25 | 趋势快线 | - | 未校准 |
-| `technical_monitor` | `TREND_MA_SLOW` | 60 | 趋势慢线 | - | 未校准 |
-| `technical_monitor` | `TREND_MA_LONG1` | 144 | 展示：长期均线 1 | - | 未校准 |
-| `technical_monitor` | `TREND_MA_LONG2` | 240 | 展示：长期均线 2 | - | 未校准 |
-| `technical_monitor` | `TREND_FAST_SLOPE_BARS` | 5 | 快线斜率回看根数（三态判定用） | - | 未校准 |
-| `technical_monitor` | `TREND_SLOW_SLOPE_BARS` | 10 | 慢线斜率回看根数（展示） | - | 未校准 |
-| `technical_monitor` | `TREND_LONG_SLOPE_BARS` | 20 | 长线斜率回看根数（展示） | - | 未校准 |
-| `technical_monitor` | `TREND_MIN_BARS` | 60 | 趋势判定最少 K 线数 | - | 未校准 |
-| `technical_monitor` | `QFQ_LOAD_BARS` | 100000 | - | - | 未校准 |
+| `technical_monitor` | `TREND_MA_FAST` | 25 | 趋势快线 | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_MA_SLOW` | 60 | 趋势慢线 | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_MA_LONG1` | 144 | 展示：长期均线 1 | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_MA_LONG2` | 240 | 展示：长期均线 2 | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_FAST_SLOPE_BARS` | 5 | 快线斜率回看根数（三态判定用） | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_SLOW_SLOPE_BARS` | 10 | 慢线斜率回看根数（展示） | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_LONG_SLOPE_BARS` | 20 | 长线斜率回看根数（展示） | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `TREND_MIN_BARS` | 60 | 趋势判定最少 K 线数 | - | 无需 A 类（v0.623 起趋势只作展示，三态由 MACD 平台 N 结构推出；owner 2026-12-10 #121 收尾） |
+| `technical_monitor` | `QFQ_LOAD_BARS` | 100000 | - | - | 无需人工校准（加载深度；owner 2026-12-10 #121 收尾） |
 
 ### P0（88 个参数）
 
 | 因子 | 参数 | 当前值 | 代码注释 | 因子状态 / 效果证据 | 定义校准 |
 |---|---|---|---|---|---|
-| `b1_thresholds` | `J_LOW_THRESHOLD` | 13.0 | - | - | 未校准 |
-| `b1_thresholds` | `VOL_RATIO_MAX` | 0.5 | 量比 vs MA5 <= 0.5 | - | 未校准 |
-| `b1_thresholds` | `VOL_PCTILE_MAX` | 10.0 | 20 日量分位 <= 10（单位：%） | - | 未校准 |
+| `b1_thresholds` | `J_LOW_THRESHOLD` | 13.0 | - | - | 无需 A 类（纯数值，owner 2026-11-15 退出；owner 2026-12-10 #121 收尾） |
+| `b1_thresholds` | `VOL_RATIO_MAX` | 0.5 | 量比 vs MA5 <= 0.5 | - | 无需 A 类（纯数值，owner 2026-11-15 退出；owner 2026-12-10 #121 收尾） |
+| `b1_thresholds` | `VOL_PCTILE_MAX` | 10.0 | 20 日量分位 <= 10（单位：%） | - | 无需 A 类（纯数值，owner 2026-11-15 退出；owner 2026-12-10 #121 收尾） |
 | `b1_thresholds` | `REVERSAL_VOL_RATIO_MAX` | 0.8 | 反转 K 缩量门：通达信量比上限（v0.666；env B1_REVK_K_VOL_RATIO） | - | 已标 · live（v0.666；J<13 两轮 35/37） |
-| `b1_thresholds` | `REVERSAL_CHANGE_PCT` | 2.0 | - | - | 未校准 |
-| `b1_thresholds` | `REVERSAL_AMPLITUDE_PCT` | 7.0 | - | - | 未校准 |
-| `b1_structure` | `NOW_MILD_VOL_BURST` | 2.0 | 待回测参数：上涨段单日量/段均量上限（温和放量） | candidate | 未校准 |
-| `b1_structure` | `NOW_PULLBACK_VOL_RATIO` | 0.7 | 待回测参数：回调段均量/上涨段均量上限 | candidate | 未校准 |
+| `b1_thresholds` | `REVERSAL_CHANGE_PCT` | 2.0 | - | - | 已标 · live（v0.666 反转 K 两轮盲标 J<13 35/37，阈值未动；owner 2026-12-10 #121 收尾） |
+| `b1_thresholds` | `REVERSAL_AMPLITUDE_PCT` | 7.0 | - | - | 已标 · live（v0.666 反转 K 两轮盲标 J<13 35/37，阈值未动；owner 2026-12-10 #121 收尾） |
+| `b1_structure` | `NOW_MILD_VOL_BURST` | 2.0 | 待回测参数：上涨段单日量/段均量上限（温和放量） | candidate | 已标 · live（非一波流 v1 保持；`b1_structure__mining_v5` 对 8 / 错 0 / 不确定 8；owner 2026-12-10 #121 收尾） |
+| `b1_structure` | `NOW_PULLBACK_VOL_RATIO` | 0.7 | 待回测参数：回调段均量/上涨段均量上限 | candidate | 已标 · live（非一波流 v1 保持；`b1_structure__mining_v5` 对 8 / 错 0 / 不确定 8；owner 2026-12-10 #121 收尾） |
 | `b1_structure` | `REPAIR_J_PREV_MAX` | 20.0 | J 拐头：昨日 J 上限（< 20） | candidate | 无需 A 类（owner 2026-12-07，纯数值，钉测 `test_repair_signals_numeric`） |
 | `b1_structure` | `REPAIR_VOL_SHRINK` | 0.7 | 缩量止跌：量比（当根 / 前 5 根均量）上限 | candidate | 无需 A 类（owner 2026-12-07，纯数值，钉测 `test_repair_signals_numeric`） |
 | `b1_structure` | `REPAIR_CHANGE_PCT` | 2.0 | 缩量止跌：涨跌幅区间 ±% | candidate | 无需 A 类（owner 2026-12-07，纯数值，钉测 `test_repair_signals_numeric`） |
-| `b1_structure` | `FIVE_DAY_SPIKE_RATIO` | 1.45 | 五日战法：近7日巨量倍数（CZ §十六）。原文"前一交易日均量"存歧义，按前一交易日单日量实现（vol[t]/vol[t-1]），待策略 owner 确认 | candidate | 未校准 |
-| `b1_structure` | `FIVE_DAY_SPIKE_WINDOW` | 7 | 五日战法：巨量观察窗口（CZ §十六） | candidate | 未校准 |
+| `b1_structure` | `FIVE_DAY_SPIKE_RATIO` | 1.45 | 五日战法：近7日巨量倍数（CZ §十六）。原文"前一交易日均量"存歧义，按前一交易日单日量实现（vol[t]/vol[t-1]），待策略 owner 确认 | candidate | 无需 A 类（五日战法技术分权重 0，只供 CZ / 证据列；owner 2026-12-10 #121 收尾） |
+| `b1_structure` | `FIVE_DAY_SPIKE_WINDOW` | 7 | 五日战法：巨量观察窗口（CZ §十六） | candidate | 无需 A 类（五日战法技术分权重 0，只供 CZ / 证据列；owner 2026-12-10 #121 收尾） |
 | `b1_structure` | `LIQUIDITY_WIN` | 20 | 近 20 日日均成交额；滚动均值，只作展示 | candidate | 无需 A 类（owner 2026-11-15） |
 | `b1_structure` | `STOP_LOOKBACK` | 10 | 止损参考位：近 10 日最低价；滚动极值，只作展示 | candidate | 无需 A 类（owner 2026-11-15） |
 | `b1_structure` | `OW4_BARS` | 120 | 只看图上显示的 120 根 | candidate | 已标 · live 提示（v0.561） |
@@ -485,7 +499,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST_STAIR_PEAK_WIN` | 20 | ③ v2：顶部须高于它前面 20 根收盘（图左边界上的下跌途中不算顶部） | active；R2 | 已标 · live（v0.652；两份图集 30/30） |
 | `distribution` | `DIST_TOP_WINDOW` | 10 | ⑤ 顶部区间根数 | active；R2 | 已标 · live（v0.658） |
 | `distribution` | `DIST_DOUBLE_TOP_TOL` | 3.0 | ④ 双头两顶相近容差% | active；R2 | 已标 · live（`dist_more__mining_v2` ④ 5/5） |
-| `distribution` | `DIST_MIN_VOL_MA20_FRAC` | 0.05 | 待回测：vol_ma20 低于全序列均量×此比例时视为近零（派发检测器 available=False） | active；R2 | 未校准 |
+| `distribution` | `DIST_MIN_VOL_MA20_FRAC` | 0.05 | 待回测：vol_ma20 低于全序列均量×此比例时视为近零（派发检测器 available=False） | active；R2 | 无需人工校准（可用性检查：成交量近零时检测器不可用；owner 2026-12-10 #121 收尾） |
 | `distribution` | `DIST_WINDMILL_TOP_FRAC` | 0.93 | ⑥ 高位：最高价 ≥ 近 60 根最高 × 0.93 | active；R2 | 已标 · live（v0.658） |
 | `distribution` | `DIST2_LOOKBACK` | 60 | - | active；R2 | 已标 · live 提示（v0.578） |
 | `distribution` | `DIST2_PREV_YANG` | 3 | 阴线量须大于前 3 根里最大的阳线量（owner：只跟前面的阳线比；v0.577 由 5 改 3：#11 600505 06-07 比 4 根前的阳线小、比紧挨着的阳线大，owner 看是大；一字板收 = 开也算阳线） | active；R2 | 已标 · live 提示（v0.578） |
@@ -499,12 +513,12 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `distribution` | `DIST6_VOL_MAX60` | 0.9 | ⑥：大风车 K 量 ≥ 前 60 根最大量 × 0.9（v0.657 由 0.8 改：#16「量也不够」0.81） | active；R2 | 已标 · live（v0.658；⑥ 三轮 26/27） |
 | `distribution` | `DIST6_SHADOW_MIN_PCT` | 2.0 | ⑥：上影、下影各 ≥ 前收 2%（v0.657；#15「没有下影线」1.5%、#16「上影线不够」0.5%） | active；R2 | 已标 · live（v0.658；⑥ 三轮 26/27） |
 | `distribution` | `DIST6_SHADOW_BODY` | 0.5 | ⑥：上影、下影各 ≥ 实体 × 0.5（v0.657；#14 1-21「像是」上影 0.92 倍实体） | active；R2 | 已标 · live（v0.658；⑥ 三轮 26/27） |
-| `distribution` | `DIST2_SEG_TAIL` | 2 | 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49） | active；R2 | 候选（owner 2026-11-25） |
+| `distribution` | `DIST2_SEG_TAIL` | 2 | 阴线在平台顶所在红柱段内，或该段结束后 ≤2 根（v0.594 替代「最高价分型左右 2 根 + 距高点 ≤2 根」；owner 58 张一致数不变 49） | active；R2 | 已标 · live（v0.594 起 ①② 唯一判定，owner 58 张一致数不变 49；v0.670 突破作废；🔄 原「候选」标签过时，2026-12-10 更新） |
 | `entry_patterns` | `RS_STRONG_PP` | 3.0 | 个股20日涨幅 − 上证20日涨幅 >= +3pp；纯数值比较 | candidate | 无需 A 类（owner 2026-11-14） |
 | `ignition` | `ZX_CROSS_RECENT` | 10 | 待回测：知行金叉"近N日"窗口 | candidate | 退出人工校准（v0.636 B1 点火退役，只留给研究） |
-| `ignition` | `IGNITION_WINDOW` | 10 | 待回测：放量点火扫描窗口（日） | candidate | 未校准 |
-| `ignition` | `IGNITION_VOL_RATIO` | 1.5 | 待回测：点火量比（当日量/前5日均量） | candidate | 未校准 |
-| `ignition` | `IGNITION_MIN_GAIN` | 3.0 | 待回测：点火单日涨幅%下限 | candidate | 未校准 |
+| `ignition` | `IGNITION_WINDOW` | 10 | 待回测：放量点火扫描窗口（日） | candidate | 无需 A 类（点火权重 v0.648 起 0，只喂资金意图；资金意图 v0.529 起只落盘；owner 2026-12-10 #121 收尾） |
+| `ignition` | `IGNITION_VOL_RATIO` | 1.5 | 待回测：点火量比（当日量/前5日均量） | candidate | 无需 A 类（点火权重 v0.648 起 0，只喂资金意图；资金意图 v0.529 起只落盘；owner 2026-12-10 #121 收尾） |
+| `ignition` | `IGNITION_MIN_GAIN` | 3.0 | 待回测：点火单日涨幅%下限 | candidate | 无需 A 类（点火权重 v0.648 起 0，只喂资金意图；资金意图 v0.529 起只落盘；owner 2026-12-10 #121 收尾） |
 | `ignition` | `PB2_MIN_DROP` | 3.0 | 距高点回撤 ≥3%（同 v1） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
 | `ignition` | `PB2_DECAY` | 0.75 | 量「一路缩」：回调段末 1/3 均量 ≤ 初 1/3 均量 × 0.75（完美 B1 10 例 0.40~0.71；逐日单调太严，10 例无一满足） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
 | `ignition` | `PB2_YIN_VOL` | 0.9 | 当根是阴线时：量 < 前 5 日均量 × 0.9（owner #40 2.52、#41 0.96 判放量；完美 B1 阴线 0.61~0.89） | candidate | 已标 · live（v0.659；`pullback_v2__mining_v1` 23/24） |
@@ -514,27 +528,27 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `macd_technics` | `MACD2_MARGIN` | 0.0 | 柱子「更短」的门槛：v0.566 起 0（owner 18 张标注上 10% 会漏掉同组内略短的背离） | candidate | 已标 · live（v0.567） |
 | `macd_technics` | `MACD2_WAVE_FRACTAL` | 2 | 同一组柱子里按柱长再切「波」：柱长局部峰（左右各 2 根）各算一个波（owner：同组有多个波峰就在波之间比） | candidate | 已标 · live（v0.567） |
 | `macd_technics` | `MACD2_WAVE_VALLEY` | 0.7 | v0.569：近距矮峰补回须峰间谷底 ≤0.7×较矮峰（v0.568 不限深度，5% 抖动也切波，owner 标注 50→47/51） | candidate | 已标 · live（v0.569） |
-| `volume_detectors` | `VOLUME_SUSTAIN_WINDOW` | 13 | 量能持续性窗口（CZ §14.6：7-13日） | candidate | 未校准 |
-| `volume_detectors` | `VOLUME_SUSTAIN_MIN_POST_DAYS` | 7 | 待回测参数：峰值日后确认主线最少观察日数 | candidate | 未校准 |
-| `volume_detectors` | `VOLUME_SUSTAIN_RATIO` | 0.55 | 峰值55%（CZ §14.6） | candidate | 未校准 |
-| `volume_detectors` | `VOLUME_SUSTAIN_RETREAT_DAYS` | 3 | 连续N日<峰值55%判撤退（CZ §14.6） | candidate | 未校准 |
+| `volume_detectors` | `VOLUME_SUSTAIN_WINDOW` | 13 | 量能持续性窗口（CZ §14.6：7-13日） | candidate | 无需 A 类（量能撤退封顶开关关，只喂资金意图证据；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `VOLUME_SUSTAIN_MIN_POST_DAYS` | 7 | 待回测参数：峰值日后确认主线最少观察日数 | candidate | 无需 A 类（量能撤退封顶开关关，只喂资金意图证据；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `VOLUME_SUSTAIN_RATIO` | 0.55 | 峰值55%（CZ §14.6） | candidate | 无需 A 类（量能撤退封顶开关关，只喂资金意图证据；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `VOLUME_SUSTAIN_RETREAT_DAYS` | 3 | 连续N日<峰值55%判撤退（CZ §14.6） | candidate | 无需 A 类（量能撤退封顶开关关，只喂资金意图证据；owner 2026-12-10 #121 收尾） |
 | `volume_detectors` | `LEADER_VOL_BASE_DAYS` | 20 | 龙头量能：连续 3 根与滚动最低量比较 | candidate | 无需 A 类（owner 2026-11-15） |
 | `volume_detectors` | `LEADER_VOL_RATIO` | 1.7 | 龙头量能倍数；纯数值比较 | candidate | 无需 A 类（owner 2026-11-15） |
 | `volume_detectors` | `THREE_LOWS_DRAWDOWN_PCT` | 40.0 | 三低之低价格（自250日高点回撤%）；纯数值，钉测管（v0.583） | candidate | 退出人工校准（owner 2026-11-25） |
-| `volume_detectors` | `BOTTOM_VOL_RATIO` | 2.0 | 待回测参数：底部巨量（≥250日均量×2，CZ §14.6） | candidate | 未校准 |
-| `volume_detectors` | `BOTTOM_NO_NEW_LOW_DAYS` | 20 | 待回测参数：不再创新低观察窗口 | candidate | 未校准 |
-| `volume_detectors` | `CZ_MIN_BARS` | 250 | CZ 三低/底部巨量最少K线数（不足→available=false） | candidate | 未校准 |
-| `volume_detectors` | `BV_LOOKBACK` | 120 | 底部放量回看根数 = 校准图集显示根数，先在其中找最低收盘定底部（v0.647，owner「图片里有多少根就看多少根」；🔄 停用 BV_WINDOW 20 / BV_BASE_LOW_WIN / BV_PLATFORM_WIN / BV_MAX_ABOVE_LOW） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_SAME_BOTTOM` | 0.1 | 同一个底的平台底 L：价位 ≤ 最低收盘 × (1 + 此值)（v0.647，双底 / 底部横盘的几个 L 都算） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_SETTLE_BARS` | 1 | 最低点须不是当根（还在创新低不算，owner 2026-12-01） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_GIANT_L_GAP` | 5 | ⭐⭐⭐ 巨量与底部 L 相隔 ≤ 此根数（v0.647；v8 判对的 #10 巨量离 L 3 根） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_RUN_MEAN_RATIO` | 1.5 | ⭐⭐ 3 根均量 ≥ 前 20 日均量 × 此值（v0.643，owner v6「底部没有明显放量」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_GIANT_RECENT_RATIO` | 2.0 | ⭐⭐⭐ 还须 ≥ 前 60 日均量 × 此值（v0.643，owner v6「不算是巨量」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_MAX_POS_250` | 0.5 | 放量起点收盘在近 250 根收盘区间的位置上限（v0.643，owner v6「高位横盘」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_L_GAP_MAX` | 1 | ⭐⭐ 那段放量与平台底 L 相隔 ≤ 此根数（v0.646，owner v8 #7「找 L 当根和附近两根有放量的情况」） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `volume_detectors` | `BV_SIDE_MIN_DROP` | 0.2 | 放量前走势没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥20% 才算「下跌后」的横盘（owner 2026-12-01；94 张上加不加相同，待复验） | candidate | 已标 · 候选（`base_volume__mining_v10` 16/16，owner 2026-12-03） |
-| `wave_type` | `WAVE_LOOKBACK` | 60 | 拉升波分析窗口（日） | active；R2 | 未校准 |
-| `wave_type` | `WAVE_MIN_BARS` | 40 | 拉升波分类最少K线数 | active；R2 | 未校准 |
+| `volume_detectors` | `BOTTOM_VOL_RATIO` | 2.0 | 待回测参数：底部巨量（≥250日均量×2，CZ §14.6） | candidate | 无需 A 类（底部巨量权重 v0.648 起 0，并入底部放量；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `BOTTOM_NO_NEW_LOW_DAYS` | 20 | 待回测参数：不再创新低观察窗口 | candidate | 无需 A 类（底部巨量权重 v0.648 起 0，并入底部放量；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `CZ_MIN_BARS` | 250 | CZ 三低/底部巨量最少K线数（不足→available=false） | candidate | 无需人工校准（可用性检查；owner 2026-12-10 #121 收尾） |
+| `volume_detectors` | `BV_LOOKBACK` | 120 | 底部放量回看根数 = 校准图集显示根数，先在其中找最低收盘定底部（v0.647，owner「图片里有多少根就看多少根」；🔄 停用 BV_WINDOW 20 / BV_BASE_LOW_WIN / BV_PLATFORM_WIN / BV_MAX_ABOVE_LOW） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_SAME_BOTTOM` | 0.1 | 同一个底的平台底 L：价位 ≤ 最低收盘 × (1 + 此值)（v0.647，双底 / 底部横盘的几个 L 都算） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_SETTLE_BARS` | 1 | 最低点须不是当根（还在创新低不算，owner 2026-12-01） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_GIANT_L_GAP` | 5 | ⭐⭐⭐ 巨量与底部 L 相隔 ≤ 此根数（v0.647；v8 判对的 #10 巨量离 L 3 根） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_RUN_MEAN_RATIO` | 1.5 | ⭐⭐ 3 根均量 ≥ 前 20 日均量 × 此值（v0.643，owner v6「底部没有明显放量」） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_GIANT_RECENT_RATIO` | 2.0 | ⭐⭐⭐ 还须 ≥ 前 60 日均量 × 此值（v0.643，owner v6「不算是巨量」） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_MAX_POS_250` | 0.5 | 放量起点收盘在近 250 根收盘区间的位置上限（v0.643，owner v6「高位横盘」） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_L_GAP_MAX` | 1 | ⭐⭐ 那段放量与平台底 L 相隔 ≤ 此根数（v0.646，owner v8 #7「找 L 当根和附近两根有放量的情况」） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `volume_detectors` | `BV_SIDE_MIN_DROP` | 0.2 | 放量前走势没有下跌段（横盘震荡 / 上涨转横盘）时，底部低点须比前 250 根最高收盘低 ≥20% 才算「下跌后」的横盘（owner 2026-12-01；94 张上加不加相同，待复验） | candidate | 已标 · live（v0.648 上 live；`base_volume__mining_v10` 16/16，owner 2026-12-03）（🔄 原「候选」标签过时，2026-12-10 更新） |
+| `wave_type` | `WAVE_LOOKBACK` | 60 | 拉升波分析窗口（日） | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
+| `wave_type` | `WAVE_MIN_BARS` | 40 | 拉升波分类最少K线数 | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
 | `wave_type` | `WAVE_SPRINT_MIN_LIMIT_RUN` | 2 | 冲刺波：上涨段内最长连板根数下限（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
 | `wave_type` | `WAVE_ACCEL_10D_GAIN` | 25.0 | 冲刺波：段内最大 10 日涨幅%下限 | active；R2 | 已标 · live（v0.649，只提醒） |
 | `wave_type` | `WAVE_TOP_VOL_NEAR` | 2 | 冲刺波：顶部放量看高点前后各 2 根（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
@@ -542,11 +556,11 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `wave_type` | `WAVE_TOP_VOL_PRE_RATIO` | 2.0 | 冲刺波：顶部最大量 ≥ 段前均量 × 2（1.5 同为 16/16，3 错 1） | active；R2 | 已标 · live（v0.649，只提醒） |
 | `wave_type` | `WAVE_SPRINT_MA_WIN` | 60 | 冲刺波：远离成本区用 60 日收盘均线（v0.649） | active；R2 | 已标 · live（v0.649，只提醒） |
 | `wave_type` | `WAVE_SPRINT_MA_RATIO` | 1.3 | 冲刺波：高点 ≥ 60 日线 × 1.3（1.2 同为 16/16，1.4 错 2） | active；R2 | 已标 · live（v0.649，只提醒） |
-| `wave_type` | `WAVE_BUILDUP_GAIN` | (25.0, 50.0) | 建仓波段涨幅%（B1 §四.0 口径） | active；R2 | 未校准 |
-| `wave_type` | `WAVE_RALLY_GAIN` | (35.0, 50.0) | 拉升波段涨幅%（B1 §四.0 口径） | active；R2 | 未校准 |
-| `wave_type` | `WAVE_START_CANDLE_PCT` | 5.0 | 待回测参数：启动段长阳单日涨幅% | active；R2 | 未校准 |
-| `wave_type` | `WAVE_START_CANDLE_VOL` | 1.5 | 待回测参数：启动段放量倍数 | active；R2 | 未校准 |
-| `wave_type` | `WAVE_SECOND_START_GAIN` | 15.0 | 待回测参数：二次启动（前一段摆动幅度%下限） | active；R2 | 未校准 |
+| `wave_type` | `WAVE_BUILDUP_GAIN` | (25.0, 50.0) | 建仓波段涨幅%（B1 §四.0 口径） | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
+| `wave_type` | `WAVE_RALLY_GAIN` | (35.0, 50.0) | 拉升波段涨幅%（B1 §四.0 口径） | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
+| `wave_type` | `WAVE_START_CANDLE_PCT` | 5.0 | 待回测参数：启动段长阳单日涨幅% | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
+| `wave_type` | `WAVE_START_CANDLE_VOL` | 1.5 | 待回测参数：启动段放量倍数 | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
+| `wave_type` | `WAVE_SECOND_START_GAIN` | 15.0 | 待回测参数：二次启动（前一段摆动幅度%下限） | active；R2 | 无需 A 类（建仓 / 拉升分类只进入场理由文字；冲刺波 v0.649 已校准；owner 2026-12-10 #121 收尾） |
 
 ### P1（96 个参数）
 

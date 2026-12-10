@@ -17,14 +17,13 @@
 | 111 | 格子进程内化（性能，最大一块）：score_evolution/strategy_grid 每格一个 backtest_factors 子进程、每格重载全宇宙（m2 实测 s3000 加载 45~53s/格）；改为进程内共享已加载 bars + 信号缓存逐格重打分（同 v0-lattice collect/score 拆分）。须金样逐位钉测、内存账重估 | P3 | 挂起 | R46 已改进程内实现、不再依赖；剩余受益者 = strategy_grid / R36 冻结读数 50 臂 / evolution_loop，等出现大规模格子跑数需求再做 | 性能排查 v0.401~0.403 |
 | 117 | 组合层新方向（单元待立，编号届时分配；R49 已用于逆向画像）：选股无区分力 + 收益靠右尾 ⇒ 铺宽还是集中（top-N / 持仓数 / 单票仓位）× 0AMV 状态化仓位（含 #86 ④盈亏比排序服务仓位）；R3「召回瓶颈未研究」的接续 | P2 | 挂起 | 第二批（R47/R48/R49）读完后起草预注册；工具准备已做（v0.460：`exposure_fn` 状态化仓位 + `scan_portfolio_grid` 网格与平分区间），能力盘点与局限见准备文档 | owner 2026-10-21 方向盘点；[R3](governance/research/R3_selection_discriminability_recall.md)；[准备文档](governance/research/portfolio_layer_prep.md) |
 | 80 | LLM 转岗：从「提数值表达式」改为「读失败模式、提机制假设」（证据：表达式提案不比随机好，Phase 1 诊断是机制级洞察）；原落点 R43 已 falsified | P3 | 挂起 | 落点改为 R49 线索清单 / R50 漏斗与兑现表（owner 2026-10-26）：两者出读数后由 LLM 读 `a_only`/漏斗流失段提机制假设、不碰数值，假设须另行预注册 | owner 2026-10-14 / 2026-10-26 |
-| 114 | R47 挖掘段扫描：工具已落地 v0.434（`plan_rules_replay --scan-protect`）；第一批判定段读完后跑，命令见 runbook「第二批预告」 | P2 | 生产机 | 排在 #121 定义校准（P0 选股因子升版）之后跑（owner 2026-11-04：校准先于第二批，免重跑）；之后 r47_scan + 摘要入库 | [R47](governance/research/R47_profit_protection_breakeven_trail.md) |
-| 115 | R48 挖掘段跑数：工具已落地 v0.439（`tail_feature_study`）；与 R47 同排第二批，命令见 runbook「第二批预告」 | P2 | 生产机 | 排在 #121 定义校准之后（owner 2026-11-04）；之后 r48_v1（随 R49 `--r48-tag` 同次落）+ 摘要入库 | [R48](governance/research/R48_tail_entry_features.md) |
-| 118 | R49 逆向画像跑数：工具已落地 v0.443（`tail_explore_study`）；与 R47/R48 同排第二批，命令见 runbook「第二批预告」；线索两窗复现 + 过 q95 者另行预注册 | P2 | 生产机 | 排在 #121 定义校准之后（owner 2026-11-04）；之后 r49_v1 + 摘要入库 | [R49](governance/research/R49_tail_reverse_profile.md) |
-| 119 | R50 ≥20% 波段逆向匹配工具 `swing_recall_study`（ZigZag 波段 + B1 L1~L4 / QN 12 门召回、精度 lift、提前量、漏斗、兑现）；排期在第二批之后最后跑 | P3 | 生产机 | 排在第二批之后（#121 校准后），用 v0.469+ 代码跑 r50_v1（`swing_recall_study --tag r50_v1`）+ 摘要入库 | [R50](governance/research/R50_swing_winner_recall.md) |
+| 114 | R47 挖掘段扫描：工具已落地 v0.434（`plan_rules_replay --scan-protect`）；第一批判定段读完后跑，命令见 runbook「第二批预告」 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；按 `batch1_runbook.md`「第二批」第 1 步跑 `plan_rules_replay --scan-protect --tag r47_scan` + 摘要入库 | [R47](governance/research/R47_profit_protection_breakeven_trail.md) |
+| 115 | R48 挖掘段跑数：工具已落地 v0.439（`tail_feature_study`）；与 R47 同排第二批，命令见 runbook「第二批预告」 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；随 R49 同次跑（runbook「第二批」第 2 步 `tail_explore_study --tag r49_v1 --r48-tag r48_v1`），不要单独跑 | [R48](governance/research/R48_tail_entry_features.md) |
+| 118 | R49 逆向画像跑数：工具已落地 v0.443（`tail_explore_study`）；与 R47/R48 同排第二批，命令见 runbook「第二批预告」；线索两窗复现 + 过 q95 者另行预注册 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；runbook「第二批」第 2 步，与 R48 同一条命令，跑完两条摘要入库 | [R49](governance/research/R49_tail_reverse_profile.md) |
+| 119 | R50 ≥20% 波段逆向匹配工具 `swing_recall_study`（ZigZag 波段 + B1 L1~L4 / QN 12 门召回、精度 lift、提前量、漏斗、兑现）；排期在第二批之后最后跑 | P3 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；第二批前三步读完后最后跑（runbook「第二批」第 4 步 `swing_recall_study --tag r50_v1`）+ 摘要入库 | [R50](governance/research/R50_swing_winner_recall.md) |
 | 120 | holdout 跟踪月报：汇总选股练习台账 / plan 影子台账 / trade_counterfactual，按月报现行规则在 2026-09-05 后的表现（大单率 / 大亏率 / 胜率 / 盈亏比 / 与回测分布对照）；纯描述、不作判据、不改规则 | P2 | 生产机 | 工具已落地 v0.455（月报附录 + 伴生 JSON，契约已登记）；生产机月度节点跑 `monthly_review` 自动生成，首月（2026-10）复核格式与读数 | owner 2026-10-26 |
-| 121 | 信号参数**定义校准**（A 类：检测器是否测对形态，不拿收益寻优；B 类效果校准待 A 全部完成再议）：P0 74 个参数 / 9 个模块优先，逐模块抽检图 + owner 标注 + 敏感性描述；定义改动按清单登记受影响 R 重跑 | P0 | owner | 一波流 v4 / 走势三态 v4 已进 live 只作展示（v0.561）；① 观察候选表「走势」「一波流（提醒）」实盘读数；② 其余按 #123 标 → ingest → 评 owner 判断正确率 → 定 v(n+1)（持仓 N 结构 v0.619 已删） | [清单](governance/research/calibration_inventory.md) |
 | 123 | 定义校准扩展批（A 类，owner 2026-11-16）：①macd_technics（最需对齐，mining_v1 已有 120 张）②阴阳量 + 红肥绿瘦合并为一个定义（窗口 / 底部判定 / 实体与量比较口径待 owner 定）后校准、拟进打分 ③RD、SB（live 保留的两项研究标注）定义校准 ④s_shape、perfect_b1_fit 重新校准 | P1 | owner | 已上 live：背离 v2、底部放量、冲刺波 v2（只提醒）、出货 ③~⑥（v0.652 / v0.658）；回调缩量 v2（v0.659）；RD、perfect_b1_fit 退出人工校准；红肥绿瘦 v2（v0.661）；①② 突破作废（v0.670）；待标：SB / 沙漏后的 B1 | owner 2026-11-16 |
-| 129 | R52 owner 批语入场规则（等条件再进 / 风险过滤，8 臂）：工具 `remark_entry_study` 已落地 v0.536；开发机 200 票摸底 8 臂均未见正向（描述） | P2 | 生产机 | 等全部定义校准完再跑（owner 2026-12-01），之后与第二批同排：`uv run python -m custos.research remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，回填 R52 | owner 2026-11-13；[R52](governance/research/R52_remark_entry_rules.md) |
+| 129 | R52 owner 批语入场规则（等条件再进 / 风险过滤，8 臂）：工具 `remark_entry_study` 已落地 v0.536；开发机 200 票摸底 8 臂均未见正向（描述） | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；runbook「第二批」第 3 步 `remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，回填 R52 | owner 2026-11-13；[R52](governance/research/R52_remark_entry_rules.md) |
 | 131 | 已补过仓的持仓止损迁移：v0.547 起补仓后止损 = 摊薄成本 × 0.93，此前补过仓的计划仍存旧止损价 | P2 | 生产机 | 工具已就绪（v0.550）：生产机先跑 `uv run python scripts/dev/restop_averaged_plans.py` 预览，owner 看过再加 `--apply` | v0.547 |
 | 132 | 1800 报告「⚡RD 说明」行过长且每日重复 | P3 | owner | owner 定是否压成「⚡RD = RSI 深水区，仅提示」，详细说明移到文末列含义 | 2026-11-18 1800 布局调整 |
 | 133 | 候选表 s_shape 展示替换为「沙漏后的 B1」 | P3 | 观察中 | 等 `hourglass_b1__mining_v1` 标注通过（#123）后替换证据标记列里的 S反转 | v0.535 |
@@ -32,6 +31,7 @@
 | 128 | 五日战法作持仓离场规则（收盘守 5 日线 7.5% 内持有，跌破减半）与现行 BBI 跌破 2 根止盈对照 | P3 | 挂起 | 第二批（R47 等出场研究）之后再议，届时预注册 | owner 2026-11-16 |
 | 135 | 生产报告经子进程调研究工具，绕开「生产不 import 研究」：周 / 月报 `trade_cf_section` 调 `trade_counterfactual`，`holdout_tracking` 调 `pick_practice report` 与 `plan_shadow_review` | P2 | owner | owner 定：把用到的计算迁到 close_review / core/trades；或在 AGENTS 登记为例外并写明理由 | 2026-11-30 架构 review |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
+| 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
 
 ## 已闭环索引
 
@@ -151,6 +151,7 @@
 | 112 | 加载侧提速 `--load-workers` | 2026-10-21 | v0.441（五入口接线，产物逐位一致钉测） |
 | 113 | R34/R36 P2 选中子集重判——owner 选 B：维持「未检验」，打分增量交 R46 | 2026-10-16 | commit 2449c64（R34/R36 头部注记） |
 | 116 | 开发机挖掘段数据快照 | 2026-10-29 | v0.453 导出+快照模式+硬闸；验收三轮后 owner 选 (b) 接受 tick 级微差，v0.468 容差口径对拍通过（严格 0 / 翻转 0 / 缺 0）；正式读数仍以生产机为准 |
+| 121 | 信号参数定义校准（P0） | 2026-12-10 | v0.677 口径收尾（calibration_inventory「#121 收尾」）；观察项挪 #142 |
 | 122 | R51 0AMV 状态机行为（探索） | 2026-11-11 | v0.511 工具；R51 判毕（①~④ 描述在案，⑤ 证据不足），results/R51/r51_v1 |
 | 124 | B1 打分 / 分层收口 | 2026-11-16 | v0.529 |
 | 125 | 板块热度（热门细分行业标注） | 2026-11-16 | v0.529 |

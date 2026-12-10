@@ -194,7 +194,14 @@ git commit -m "batch b1 reads" && git push
    `git add governance/research/results/ governance/research/*.md governance/research/window_usage.jsonl governance/research/judgment_batches.jsonl && git commit && git push`
    单元头部状态与 TODO #141 闭环留给复核。
 
-## 第二批预告（不在第一批，第一批判定段读完后再跑）
+## 第二批（前置已满足：#121 定义校准 2026-12-10 闭环）
+
+> 🔄 原标题「第二批预告（不在第一批，第一批判定段读完后再跑）」。第一批原定候选均已撤出或在挖掘段判否；R54 单独成批 `b1` 已读完关批（2026-12-09）。
+> 第二批四个单元都**只读挖掘 A∪B**，不碰判定段、不开批。跑前 `git pull`；按下面四步顺序跑，每步跑完立刻回填摘要并提交：
+>
+> 1. R47 浮盈保护扫描；2. R48 + R49 一条命令；3. R52 批语入场规则；4. R50 ≥20% 波段逆向匹配（最后）。
+>
+> 产物 provenance 的 `factor_versions` 应包含 v0.677 时的版本（distribution v9、b1_structure v12、holding_price_volume v7 等），即校准后的口径。
 
 > **R52（v0.536 起同排第二批，只读挖掘段）**：`uv run python -m custos.research remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，产物 `artifacts/logs/remark_entry/_remark_entry__r52_v1.json`，回填 `result_digest r52`。
 
@@ -206,10 +213,14 @@ git commit -m "batch b1 reads" && git push
 > **顺序（owner 2026-11-04）**：R40 跑完 → **#121 定义校准**（持仓 N 结构 → `b1_thresholds` → 其余 P0 选股因子，升版后）→ 第二批 R47/R48/R49 → R50。🔄 持仓 N 结构已于 v0.619 停用删除（owner 2026-11-30「持仓只看 BBI / 均线」），这一步不再校准。
 > 第二批读数对应校准后的因子版本（provenance `factor_versions` 可查），免先跑后重跑。
 
-- R47 浮盈保护扫描（只读挖掘 A∪B）：`uv run python -m custos.research plan_rules_replay --scan-protect --trade-dist --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r47_scan`，
+- **第 1 步** R47 浮盈保护扫描（只读挖掘 A∪B）：`uv run python -m custos.research plan_rules_replay --scan-protect --trade-dist --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r47_scan`，
   然后 `result_digest r47_scan <产物>/_plan_protect_scan__r47_scan.json --tag r47_scan --write --backfill`（报告自动生成）。
-- R48 + R49 一条命令（只读挖掘 A∪B；v0.444：R49 内部完整跑一遍 R48 含 200 臂池，同次落 R48 产物，读数与单独跑一致——**不要再单独跑 R48**，否则全宇宙加载 + 重放重复一次）：
+- **第 2 步** R48 + R49 一条命令（只读挖掘 A∪B；v0.444：R49 内部完整跑一遍 R48 含 200 臂池，同次落 R48 产物，读数与单独跑一致——**不要再单独跑 R48**，否则全宇宙加载 + 重放重复一次）：
   `uv run python -m custos.research tail_explore_study --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r49_v1 --r48-tag r48_v1`，然后两条摘要：
   `result_digest r48 artifacts/logs/tail_feature/_tail_feature__r48_v1.json --tag r48_v1 --write --backfill`；
   `result_digest r49 artifacts/logs/tail_feature/_tail_explore__r49_v1.json --tag r49_v1 --write --backfill`。
   （只要 R48 时：`tail_feature_study --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r48_v1`。）
+- **第 3 步** R52 批语入场规则（只读挖掘 A∪B）：`uv run python -m custos.research remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，
+  然后 `result_digest r52 artifacts/logs/remark_entry/_remark_entry__r52_v1.json --tag r52_v1 --write --backfill`。
+- **第 4 步** R50 ≥20% 波段逆向匹配（最后跑，只读挖掘 A∪B）：`uv run python -m custos.research swing_recall_study --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r50_v1`，
+  然后 `result_digest r50 artifacts/logs/swing_recall/_swing_recall__r50_v1.json --tag r50_v1 --write --backfill`。
