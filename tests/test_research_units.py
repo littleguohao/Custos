@@ -55,8 +55,9 @@ def test_units_exist():
     # 2026-11-17：+R52（owner 批语入场规则，预注册草案）
     # 2026-12-08：+R53（0AMV 两日合计 >4% 翻多 × B1 交易质量，预注册草案）
     # 2026-12-09：+R54（R53 判定段验证，预注册草案）
-    assert len(UNITS) == 53, (
-        f"预期 53 个研究单元，实际 {len(UNITS)}：{[p.name for p in UNITS]}"
+    # 2026-12-11：+R55（右侧入场 60 分钟 BBI + 底仓 / 加仓两段出场，预注册草案）
+    assert len(UNITS) == 54, (
+        f"预期 54 个研究单元，实际 {len(UNITS)}：{[p.name for p in UNITS]}"
     )
 
 
