@@ -17,7 +17,6 @@
 | 111 | 格子进程内化（性能，最大一块）：score_evolution/strategy_grid 每格一个 backtest_factors 子进程、每格重载全宇宙（m2 实测 s3000 加载 45~53s/格）；改为进程内共享已加载 bars + 信号缓存逐格重打分（同 v0-lattice collect/score 拆分）。须金样逐位钉测、内存账重估 | P3 | 挂起 | R46 已改进程内实现、不再依赖；剩余受益者 = strategy_grid / R36 冻结读数 50 臂 / evolution_loop，等出现大规模格子跑数需求再做 | 性能排查 v0.401~0.403 |
 | 117 | 组合层新方向（单元待立，编号届时分配；R49 已用于逆向画像）：选股无区分力 + 收益靠右尾 ⇒ 铺宽还是集中（top-N / 持仓数 / 单票仓位）× 0AMV 状态化仓位（含 #86 ④盈亏比排序服务仓位）；R3「召回瓶颈未研究」的接续 | P2 | 挂起 | 第二批（R47/R48/R49）读完后起草预注册；工具准备已做（v0.460：`exposure_fn` 状态化仓位 + `scan_portfolio_grid` 网格与平分区间），能力盘点与局限见准备文档 | owner 2026-10-21 方向盘点；[R3](governance/research/R3_selection_discriminability_recall.md)；[准备文档](governance/research/portfolio_layer_prep.md) |
 | 80 | LLM 转岗：从「提数值表达式」改为「读失败模式、提机制假设」（证据：表达式提案不比随机好，Phase 1 诊断是机制级洞察）；原落点 R43 已 falsified | P3 | 挂起 | 落点改为 R49 线索清单 / R50 漏斗与兑现表（owner 2026-10-26）：两者出读数后由 LLM 读 `a_only`/漏斗流失段提机制假设、不碰数值，假设须另行预注册 | owner 2026-10-14 / 2026-10-26 |
-| 114 | R47 挖掘段扫描：工具已落地 v0.434（`plan_rules_replay --scan-protect`）；第一批判定段读完后跑，命令见 runbook「第二批预告」 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；按 `batch1_runbook.md`「第二批」第 1 步跑 `plan_rules_replay --scan-protect --tag r47_scan` + 摘要入库 | [R47](governance/research/R47_profit_protection_breakeven_trail.md) |
 | 115 | R48 挖掘段跑数：工具已落地 v0.439（`tail_feature_study`）；与 R47 同排第二批，命令见 runbook「第二批预告」 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；随 R49 同次跑（runbook「第二批」第 2 步 `tail_explore_study --tag r49_v1 --r48-tag r48_v1`），不要单独跑 | [R48](governance/research/R48_tail_entry_features.md) |
 | 118 | R49 逆向画像跑数：工具已落地 v0.443（`tail_explore_study`）；与 R47/R48 同排第二批，命令见 runbook「第二批预告」；线索两窗复现 + 过 q95 者另行预注册 | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；runbook「第二批」第 2 步，与 R48 同一条命令，跑完两条摘要入库 | [R49](governance/research/R49_tail_reverse_profile.md) |
 | 119 | R50 ≥20% 波段逆向匹配工具 `swing_recall_study`（ZigZag 波段 + B1 L1~L4 / QN 12 门召回、精度 lift、提前量、漏斗、兑现）；排期在第二批之后最后跑 | P3 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；第二批前三步读完后最后跑（runbook「第二批」第 4 步 `swing_recall_study --tag r50_v1`）+ 摘要入库 | [R50](governance/research/R50_swing_winner_recall.md) |
@@ -147,6 +146,7 @@
 | 110 | R46 工具 family_lattice_study（729 格矩阵化 + 簇级置换零假设 + 判定段攒批） | 2026-10-16 | v0.404 |
 | 112 | 加载侧提速 `--load-workers` | 2026-10-21 | v0.441（五入口接线，产物逐位一致钉测） |
 | 113 | R34/R36 P2 选中子集重判——owner 选 B：维持「未检验」，打分增量交 R46 | 2026-10-16 | commit 2449c64（R34/R36 头部注记） |
+| 114 | R47 浮盈保护（保本 × 移动止损） | 2026-12-12 | v0.434 工具 / v0.501 判据；`r47_scan` falsified（L2）：所有非参照格 margin 均未超过现行出场，C2 / C3 不过；results/R47/r47_scan；不进入判定段、不改 live |
 | 116 | 开发机挖掘段数据快照 | 2026-10-29 | v0.453 导出+快照模式+硬闸；验收三轮后 owner 选 (b) 接受 tick 级微差，v0.468 容差口径对拍通过（严格 0 / 翻转 0 / 缺 0）；正式读数仍以生产机为准 |
 | 121 | 信号参数定义校准（P0） | 2026-12-10 | v0.677 口径收尾（calibration_inventory「#121 收尾」）；观察项挪 #142 |
 | 122 | R51 0AMV 状态机行为（探索） | 2026-11-11 | v0.511 工具；R51 判毕（①~④ 描述在案，⑤ 证据不足），results/R51/r51_v1 |

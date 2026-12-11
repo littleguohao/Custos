@@ -1,9 +1,8 @@
-# R47 · B1 出场的浮盈保护：保本止损 × 移动止损（叠加在现行出场之上）（预注册）
+# R47 · B1 出场的浮盈保护：保本止损 × 移动止损（叠加在现行出场之上）（已判毕）
 
 > **家族**：交易管理（出场）　|
-> **证据等级**：L2（预注册；4×4 参数网格 + 双挖掘段选格 + 判定段攒批只读一次）　|
-> **状态**：**v0.501 跑数前修订在案**（质量门 + 近年逐年稳定，owner 2026-11-09）；📋 **预注册定稿（2026-10-20，owner 确认网格 / 右尾阈值 / 排期）**，判据跑数前写死；功效节已按 R44 同信号集回填；工具 ✅（v0.434 `plan_rules_replay --scan-protect`，TODO #114）；
-> **不入第一批**（第一批候选已定，入批会抬高同批 m），过 C1~C4 后入第二批　|
+> **证据等级**：L2（生产机 `r47_scan`：4×4 网格 + 双挖掘段，全量 as-of 但含幸存者偏差）　|
+> **状态**：❌ **判毕 falsified**（2026-12-12，生产机 `r47_scan`）：C1 过，C2 / C3 不过，C4 按 early-stop 规则跳过；两段挖掘窗所有非参照格 margin 均未超过现行出场，**不产生判定段候选、不改 live**，TODO #114 闭环　|
 > **依赖**：上游：R44（同基底 0AMV 做多 + J<13 信号集、随机参数臂构造、现行 pct10 参照档）R10（旧窗 be_05 / trail
 > 累计 R 为正，但口径与宇宙已过时）R37（出场轴进化 top 基因组 breakeven=off、trail=0.08，基准是 pct5_trail08 而非现行版）
 > R41（现行出场忠实口径 LIVE_PARAMS）｜动机来源（**不是证据**）：`trade_counterfactual` 实盘复盘（v0.432）｜
@@ -29,14 +28,14 @@
 
 ## 结论
 
-**📋 预注册定稿，尚无读数。**
+❌ **判毕 falsified（L2）**：在当前 16 格与双挖掘段上，现行出场 `be0_tr0` 不需要替换。所有非参照格在挖掘 A / B 的 margin 都低于参照格；合并候选 `be0_tr15` 也未通过 C2、C3。**不进入判定段，不启用保本或移动止损。**
 
-- **机械判决**：待读数（`criteria_kit.verdict_four_state` 四态：C1 不过 ⇒ untested；C2 不过 ⇒ falsified；
-  C3 不过 ⇒ 最高 provisional；C4 池未满 ⇒ provisional）。
-- **实质读数**：暂无。
-- **不能读成什么**：①最优格只在**现行止损宽度 / 止盈规则 / B1 入场**下成立，换入场或换止盈要重测；②保本止损在引擎里
-  是**盘中触发**（B1 材料「回到成本价拍掉，盘中关注」），live 若改为收盘触发须另测；③margin 读全候选交易、rdd 读组合，
-  两批交易不同（v2.1 注记）；④绝对收益不代表实盘（R11 / R14）。
+| 问题 | 机械判决 | 实质读数 | 不能读成什么 |
+|---|---|---|---|
+| ① 存在更优格（C2） | **不过** | 合并参照 margin = 5.71pp；g* = `be0_tr15` 4.83pp，Δ = −0.88pp。A / B 参照分别为 6.30pp / 5.40pp，所有非参照格均更低；g* 在 B 的 Δ 为 −1.31pp，2024 显著反向 | 不是「差一点就晋级」，也不能把合并候选当作可用方案 |
+| ② 平滑与右尾（C3） | **不过** | 两个相邻格中正 Δ 数 = 0 / 2，未达 ≥2/3；右尾通过：A 10,889 / 10,879 = 100.09%，B 22,573 / 22,886 = 98.63% | 右尾保留不能抵消主判据与平滑失败；也不能说保护机制必然砍掉大单 |
+| ③ 随机参数臂（C4） | **indeterminate** | C1~C3 已定 falsified，按预注册 early-stop 跳过，池 0 / 200 | 未跑随机臂不是证据不足，更不能改判为 provisional 或 candidate |
+| ④ 结局 | **falsified** | C1 通过：A / B 信号簇 74,790 / 114,305（n_taken 886 / 237）；C2、C3 不过 | 结论只覆盖当前网格、信号集与窗口；不证明其他触发阈值或其他入场规则永远无效 |
 
 ---
 
@@ -115,4 +114,465 @@
 - **C1**：🔄 「两窗参照格 n_taken ≥100」→ **两窗参照格已实现交易的信号簇数 ≥30**（n_taken 保留为描述）。
 - **C2**：🔄 「g* 两窗各自 Δmargin >0」→ **两窗各自 Δmargin 的配对簇 bootstrap 95% 下界 >0**（同批信号按簇整簇重抽、g* 与参照共用权重，抵消信号侧方差）∧ rdd 门 ∧ **挖掘 B 2022~2025 逐年 Δmargin 稳定**（同向 = >0）。C3 / C4 不变（C4 臂统计量仍是合并 Δmargin 的 max，C2 收严只会让候选更难过，不影响校准方向）。工具 `criteria_version` 升 v0.501。
 
+### 生产机执行注记（2026-12-12，`r47_scan`）
+
+- 全市场 5588 只、16 格完整重放，耗时约 9 小时 18 分；挖掘 A / B 的 warm 分别 7548s / 14150s。`git_dirty=false`，代码冻结 HEAD `295c2e6f`、digest `1c32a08ae400eae6`。
+- 实际纳入交易数：A 190,703 / B 380,980；段末隔离剔除 A 20,763 / B 11,231。判定段不读、批次门不触发；C1~C3 已定 falsified 后按 early-stop 跳过 C4，未强行补臂。
+- 7 只票权息异常并按未复权参与：`301661`、`688827`、`688845`、`920067`、`920085`、`920309`、`920319`；详见 `artifacts/logs/plan_protect/r47_scan.console.log`。
+
 ### 回填区（逐 Phase 填）
+
+<!-- digest:results/R47/r47_scan.json -->
+**跑数摘要** `r47_scan`（kind=r47_scan，产物 `_plan_protect_scan__r47_scan.json` sha256 `2470dd81bd11edb7`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `accounting` | {"mining_a": {"anchor": "signal_low", "n_anchor_ge_entry": 8895, "n_clipped": 20763, "n_missing": 0, "n_score_missing": 0, "n_signals": 199598, "n_subset": 190703, "x_pct": 0.0}, "mining_b": {"anchor": "signal_low", "n_anchor_ge_entry": 22240, "n_clipped": 11231, "n_missing": 0, "n_score_missing": 0, "n_signals": 403220, "n_subset": 380980, "x_pct": 0.0}} |
+| `criteria.C1` | {"n_clusters": {"mining_a": 74790, "mining_b": 114305}, "n_taken": {"mining_a": 886, "mining_b": 237}, "ok": true, "rule": "两窗参照格已实现交易的信号簇数 ≥ 30（v0.501；不过=untested）"} |
+| `criteria.C2` | {"cell": [0.0, 0.15], "g_star": "be0_tr15", "merged_delta_margin": -0.008809716247031918, "ok": false, "passing_rdd_merged": ["be0_tr15"], "rule": "g*=合并 margin 最高且过 rdd 门的非参照格；两窗各自 Δmargin 配对簇 95% 下界>0 且过门；挖掘 B 2022~2025 逐年稳定（v0.501）", "windows": {"mining_a": {"delta_hi95": 0.0016132728842873337, "delta_lo95": -0.00169918944330269, "delta_margin": -0.00020000000000003348, "n_clusters": 74791, "ok": false, "rdd_gate": false}, "mining_b": {"delta_hi95": -0.011210373191704833, "delta_lo95": -0.01515934582876866, "delta_margin": -0.013144185124625007, "n_clusters": 114305, "ok": false, "rdd_gate": true}}, "yearly": {"agree": 3, "evidence": "judged", "judged": 4, "ok": false, "reversed_years": [2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": 0.0033465598309056323, "judged": true, "lo": 0.00020655605825345847, "n_clusters": 22119, "point": 0.00198836808240771, "same_direction": true, "significantly_reversed": false}, "2023": {"hi": 0.005380582588369893, "judged": true, "lo": -0.0006808065132536983, "n_clusters": 37754, "point": 0.0025547353648679993, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -0.02727377537230428, "judged": true, "lo": -0.03475466494828754, "n_clusters": 26023, "point": -0.030634485398504663, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": 0.003740268947476261, "judged": true, "lo": -0.00013512030420455843, "n_clusters": 11659, "point": 0.0017531122185732717, "same_direction": true, "significantly_reversed": false}}}} |
+| `criteria.C3` | {"neighbors": ["be5_tr15", "be0_tr12"], "neighbors_positive": [], "ok": false, "rule": "①相邻格（参照格不计）≥2/3 两窗 Δmargin>0；②两窗 ≥+20% 笔数 ≥ 参照 ×0.8", "smooth_ok": false, "tail": {"mining_a": {"g_star": 10889, "ref": 10879}, "mining_b": {"g_star": 22573, "ref": 22886}}, "tail_ok": true} |
+| `criteria.C4` | {"arm_draws": 15, "early_stop": {"reason": "C1~C3 已定结局 falsified", "skipped": true}, "evaluated": 0, "gate_pass": 0, "gate_pass_rate": null, "max_arms": 2000, "min_pool": 20, "note": "随机参数臂：每组一个固定 (be~U[3%,15%], trail~U[5%,20%]) 作用于全部信号，每臂 15 组取 max", "plan_delta_merged": -0.008809716247031918, "pool_size": 0, "q95": null, "state": "indeterminate", "target_pool": 200} |
+| `grid` | {"breakeven_trigger": [0.0, 0.05, 0.08, 0.12], "ref": "be0_tr0", "trail_pct": [0.0, 0.08, 0.12, 0.15]} |
+| `merged.be0_tr0.margin` | 0.05711212121212117 |
+| `merged.be0_tr0.n_big_win` | 33765 |
+| `merged.be0_tr0.n_taken` | 1123 |
+| `merged.be0_tr0.payoff_ratio` | 1.64 |
+| `merged.be0_tr0.rdd_gate` | true |
+| `merged.be0_tr0.stop_share` | 0.17116129043543363 |
+| `merged.be0_tr0.win_rate` | 0.4359 |
+| `merged.be0_tr12.margin` | 0.047152811167119 |
+| `merged.be0_tr12.n_big_win` | 33049 |
+| `merged.be0_tr12.n_taken` | 1176 |
+| `merged.be0_tr12.payoff_ratio` | 1.579 |
+| `merged.be0_tr12.rdd_gate` | false |
+| `merged.be0_tr12.stop_share` | 0.11820361983826701 |
+| `merged.be0_tr12.win_rate` | 0.4349 |
+| `merged.be0_tr15.margin` | 0.04830240496508925 |
+| `merged.be0_tr15.n_big_win` | 33462 |
+| `merged.be0_tr15.n_taken` | 1131 |
+| `merged.be0_tr15.payoff_ratio` | 1.578 |
+| `merged.be0_tr15.rdd_gate` | true |
+| `merged.be0_tr15.stop_share` | 0.16209507716689145 |
+| `merged.be0_tr15.win_rate` | 0.4362 |
+| `merged.be0_tr8.margin` | 0.04336547842401506 |
+| `merged.be0_tr8.n_big_win` | 28705 |
+| `merged.be0_tr8.n_taken` | 1383 |
+| `merged.be0_tr8.payoff_ratio` | 1.665 |
+| `merged.be0_tr8.rdd_gate` | false |
+| `merged.be0_tr8.stop_share` | 0.0 |
+| `merged.be0_tr8.win_rate` | 0.4186 |
+| `merged.be12_tr0.margin` | 0.05582307127112418 |
+| `merged.be12_tr0.n_big_win` | 33470 |
+| `merged.be12_tr0.n_taken` | 1131 |
+| `merged.be12_tr0.payoff_ratio` | 1.722 |
+| `merged.be12_tr0.rdd_gate` | false |
+| `merged.be12_tr0.stop_share` | 0.17031641661550195 |
+| `merged.be12_tr0.win_rate` | 0.4232 |
+| `merged.be12_tr12.margin` | 0.04663248750480581 |
+| `merged.be12_tr12.n_big_win` | 32943 |
+| `merged.be12_tr12.n_taken` | 1180 |
+| `merged.be12_tr12.payoff_ratio` | 1.601 |
+| `merged.be12_tr12.rdd_gate` | false |
+| `merged.be12_tr12.stop_share` | 0.11820361983826701 |
+| `merged.be12_tr12.win_rate` | 0.4311 |
+| `merged.be12_tr15.margin` | 0.04740508925180403 |
+| `merged.be12_tr15.n_big_win` | 33232 |
+| `merged.be12_tr15.n_taken` | 1141 |
+| `merged.be12_tr15.payoff_ratio` | 1.633 |
+| `merged.be12_tr15.rdd_gate` | false |
+| `merged.be12_tr15.stop_share` | 0.16209507716689145 |
+| `merged.be12_tr15.win_rate` | 0.4272 |
+| `merged.be12_tr8.margin` | 0.04336547842401506 |
+| `merged.be12_tr8.n_big_win` | 28705 |
+| `merged.be12_tr8.n_taken` | 1383 |
+| `merged.be12_tr8.payoff_ratio` | 1.665 |
+| `merged.be12_tr8.rdd_gate` | false |
+| `merged.be12_tr8.stop_share` | 0.0 |
+| `merged.be12_tr8.win_rate` | 0.4186 |
+| `merged.be5_tr0.margin` | 0.0513019417475728 |
+| `merged.be5_tr0.n_big_win` | 30313 |
+| `merged.be5_tr0.n_taken` | 1230 |
+| `merged.be5_tr0.payoff_ratio` | 2.296 |
+| `merged.be5_tr0.rdd_gate` | false |
+| `merged.be5_tr0.stop_share` | 0.1575610959220407 |
+| `merged.be5_tr0.win_rate` | 0.3547 |
+| `merged.be5_tr12.margin` | 0.042281590763309784 |
+| `merged.be5_tr12.n_big_win` | 29974 |
+| `merged.be5_tr12.n_taken` | 1256 |
+| `merged.be5_tr12.payoff_ratio` | 2.118 |
+| `merged.be5_tr12.rdd_gate` | false |
+| `merged.be5_tr12.stop_share` | 0.11820361983826701 |
+| `merged.be5_tr12.win_rate` | 0.363 |
+| `merged.be5_tr15.margin` | 0.042940844626536356 |
+| `merged.be5_tr15.n_big_win` | 30028 |
+| `merged.be5_tr15.n_taken` | 1261 |
+| `merged.be5_tr15.payoff_ratio` | 2.173 |
+| `merged.be5_tr15.rdd_gate` | false |
+| `merged.be5_tr15.stop_share` | 0.1575610959220407 |
+| `merged.be5_tr15.win_rate` | 0.3581 |
+| `merged.be5_tr8.margin` | 0.040344912164401725 |
+| `merged.be5_tr8.n_big_win` | 27086 |
+| `merged.be5_tr8.n_taken` | 1470 |
+| `merged.be5_tr8.payoff_ratio` | 2.017 |
+| `merged.be5_tr8.rdd_gate` | false |
+| `merged.be5_tr8.stop_share` | 0.0 |
+| `merged.be5_tr8.win_rate` | 0.3718 |
+| `merged.be8_tr0.margin` | 0.05437923875432521 |
+| `merged.be8_tr0.n_big_win` | 32589 |
+| `merged.be8_tr0.n_taken` | 1157 |
+| `merged.be8_tr0.payoff_ratio` | 1.89 |
+| `merged.be8_tr0.rdd_gate` | false |
+| `merged.be8_tr0.stop_share` | 0.1673689789621171 |
+| `merged.be8_tr0.win_rate` | 0.4004 |
+| `merged.be8_tr12.margin` | 0.04493135685703897 |
+| `merged.be8_tr12.n_big_win` | 32142 |
+| `merged.be8_tr12.n_taken` | 1209 |
+| `merged.be8_tr12.payoff_ratio` | 1.749 |
+| `merged.be8_tr12.rdd_gate` | false |
+| `merged.be8_tr12.stop_share` | 0.11820361983826701 |
+| `merged.be8_tr12.win_rate` | 0.4087 |
+| `merged.be8_tr15.margin` | 0.045748547866618805 |
+| `merged.be8_tr15.n_big_win` | 32353 |
+| `merged.be8_tr15.n_taken` | 1163 |
+| `merged.be8_tr15.payoff_ratio` | 1.789 |
+| `merged.be8_tr15.rdd_gate` | false |
+| `merged.be8_tr15.stop_share` | 0.16209507716689145 |
+| `merged.be8_tr15.win_rate` | 0.4043 |
+| `merged.be8_tr8.margin` | 0.043017649239896205 |
+| `merged.be8_tr8.n_big_win` | 28570 |
+| `merged.be8_tr8.n_taken` | 1386 |
+| `merged.be8_tr8.payoff_ratio` | 1.697 |
+| `merged.be8_tr8.rdd_gate` | false |
+| `merged.be8_tr8.stop_share` | 0.0 |
+| `merged.be8_tr8.win_rate` | 0.4138 |
+| `provenance.cmdline` | "--scan-protect --trade-dist --warm-procs 4 --score-workers 4 --tag r47_scan --out-dir artifacts/logs/plan_protect" |
+| `provenance.data_last_date` | null |
+| `provenance.git_dirty` | false |
+| `provenance.git_sha` | "295c2e6ffe" |
+| `provenance.n_codes` | 5588 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "0e3e403a688f37f3" |
+| `readings.mining_a.be0_tr0.avg_holding` | 14.3 |
+| `readings.mining_a.be0_tr0.cagr` | 0.0211 |
+| `readings.mining_a.be0_tr0.expectancy` | 0.01 |
+| `readings.mining_a.be0_tr0.give_back_share` | 0.13280716678744342 |
+| `readings.mining_a.be0_tr0.margin` | 0.06299190031152652 |
+| `readings.mining_a.be0_tr0.max_drawdown` | 0.4131 |
+| `readings.mining_a.be0_tr0.n_big_win` | 10879 |
+| `readings.mining_a.be0_tr0.payoff_ratio` | 1.568 |
+| `readings.mining_a.be0_tr0.rdd_gate` | true |
+| `readings.mining_a.be0_tr0.win_rate` | 0.4524 |
+| `readings.mining_a.be0_tr12.avg_holding` | 13.6 |
+| `readings.mining_a.be0_tr12.cagr` | 0.0101 |
+| `readings.mining_a.be0_tr12.expectancy` | 0.0087 |
+| `readings.mining_a.be0_tr12.give_back_share` | 0.13397779901492318 |
+| `readings.mining_a.be0_tr12.margin` | 0.056481232822928884 |
+| `readings.mining_a.be0_tr12.max_drawdown` | 0.4263 |
+| `readings.mining_a.be0_tr12.n_big_win` | 10589 |
+| `readings.mining_a.be0_tr12.payoff_ratio` | 1.547 |
+| `readings.mining_a.be0_tr12.rdd_gate` | false |
+| `readings.mining_a.be0_tr12.win_rate` | 0.4491 |
+| `readings.mining_a.be0_tr15.avg_holding` | 14.1 |
+| `readings.mining_a.be0_tr15.cagr` | 0.0211 |
+| `readings.mining_a.be0_tr15.expectancy` | 0.0099 |
+| `readings.mining_a.be0_tr15.give_back_share` | 0.13302106744523096 |
+| `readings.mining_a.be0_tr15.margin` | 0.06279190031152648 |
+| `readings.mining_a.be0_tr15.max_drawdown` | 0.4181 |
+| `readings.mining_a.be0_tr15.n_big_win` | 10889 |
+| `readings.mining_a.be0_tr15.payoff_ratio` | 1.568 |
+| `readings.mining_a.be0_tr15.rdd_gate` | false |
+| `readings.mining_a.be0_tr15.win_rate` | 0.4522 |
+| `readings.mining_a.be0_tr8.avg_holding` | 11.3 |
+| `readings.mining_a.be0_tr8.cagr` | -0.0036 |
+| `readings.mining_a.be0_tr8.expectancy` | 0.0057 |
+| `readings.mining_a.be0_tr8.give_back_share` | 0.12212016658001565 |
+| `readings.mining_a.be0_tr8.margin` | 0.04088123282292888 |
+| `readings.mining_a.be0_tr8.max_drawdown` | 0.3998 |
+| `readings.mining_a.be0_tr8.n_big_win` | 8646 |
+| `readings.mining_a.be0_tr8.payoff_ratio` | 1.547 |
+| `readings.mining_a.be0_tr8.rdd_gate` | false |
+| `readings.mining_a.be0_tr8.win_rate` | 0.4335 |
+| `readings.mining_a.be12_tr0.avg_holding` | 14.2 |
+| `readings.mining_a.be12_tr0.cagr` | 0.0119 |
+| `readings.mining_a.be12_tr0.expectancy` | 0.0095 |
+| `readings.mining_a.be12_tr0.give_back_share` | 0.1479042607937658 |
+| `readings.mining_a.be12_tr0.margin` | 0.05994150943396226 |
+| `readings.mining_a.be12_tr0.max_drawdown` | 0.4222 |
+| `readings.mining_a.be12_tr0.n_big_win` | 10730 |
+| `readings.mining_a.be12_tr0.payoff_ratio` | 1.65 |
+| `readings.mining_a.be12_tr0.rdd_gate` | false |
+| `readings.mining_a.be12_tr0.win_rate` | 0.4373 |
+| `readings.mining_a.be12_tr12.avg_holding` | 13.6 |
+| `readings.mining_a.be12_tr12.cagr` | 0.0054 |
+| `readings.mining_a.be12_tr12.expectancy` | 0.0086 |
+| `readings.mining_a.be12_tr12.give_back_share` | 0.13849886054546792 |
+| `readings.mining_a.be12_tr12.margin` | 0.05549494163424129 |
+| `readings.mining_a.be12_tr12.max_drawdown` | 0.4298 |
+| `readings.mining_a.be12_tr12.n_big_win` | 10535 |
+| `readings.mining_a.be12_tr12.payoff_ratio` | 1.57 |
+| `readings.mining_a.be12_tr12.rdd_gate` | false |
+| `readings.mining_a.be12_tr12.win_rate` | 0.4446 |
+| `readings.mining_a.be12_tr15.avg_holding` | 14.1 |
+| `readings.mining_a.be12_tr15.cagr` | 0.0127 |
+| `readings.mining_a.be12_tr15.expectancy` | 0.0095 |
+| `readings.mining_a.be12_tr15.give_back_share` | 0.14426368963851371 |
+| `readings.mining_a.be12_tr15.margin` | 0.060482496194824986 |
+| `readings.mining_a.be12_tr15.max_drawdown` | 0.42 |
+| `readings.mining_a.be12_tr15.n_big_win` | 10758 |
+| `readings.mining_a.be12_tr15.payoff_ratio` | 1.628 |
+| `readings.mining_a.be12_tr15.rdd_gate` | false |
+| `readings.mining_a.be12_tr15.win_rate` | 0.441 |
+| `readings.mining_a.be12_tr8.avg_holding` | 11.3 |
+| `readings.mining_a.be12_tr8.cagr` | -0.0036 |
+| `readings.mining_a.be12_tr8.expectancy` | 0.0057 |
+| `readings.mining_a.be12_tr8.give_back_share` | 0.12212016658001565 |
+| `readings.mining_a.be12_tr8.margin` | 0.04088123282292888 |
+| `readings.mining_a.be12_tr8.max_drawdown` | 0.3998 |
+| `readings.mining_a.be12_tr8.n_big_win` | 8646 |
+| `readings.mining_a.be12_tr8.payoff_ratio` | 1.547 |
+| `readings.mining_a.be12_tr8.rdd_gate` | false |
+| `readings.mining_a.be12_tr8.win_rate` | 0.4335 |
+| `readings.mining_a.be5_tr0.avg_holding` | 13.2 |
+| `readings.mining_a.be5_tr0.cagr` | -0.0074 |
+| `readings.mining_a.be5_tr0.expectancy` | 0.0076 |
+| `readings.mining_a.be5_tr0.give_back_share` | 0.22982041587901703 |
+| `readings.mining_a.be5_tr0.margin` | 0.049589602446483194 |
+| `readings.mining_a.be5_tr0.max_drawdown` | 0.5169 |
+| `readings.mining_a.be5_tr0.n_big_win` | 9404 |
+| `readings.mining_a.be5_tr0.payoff_ratio` | 2.27 |
+| `readings.mining_a.be5_tr0.rdd_gate` | false |
+| `readings.mining_a.be5_tr0.win_rate` | 0.3554 |
+| `readings.mining_a.be5_tr12.avg_holding` | 12.8 |
+| `readings.mining_a.be5_tr12.cagr` | -0.0191 |
+| `readings.mining_a.be5_tr12.expectancy` | 0.0069 |
+| `readings.mining_a.be5_tr12.give_back_share` | 0.21918959080479083 |
+| `readings.mining_a.be5_tr12.margin` | 0.04643968253968256 |
+| `readings.mining_a.be5_tr12.max_drawdown` | 0.5222 |
+| `readings.mining_a.be5_tr12.n_big_win` | 9345 |
+| `readings.mining_a.be5_tr12.payoff_ratio` | 2.15 |
+| `readings.mining_a.be5_tr12.rdd_gate` | false |
+| `readings.mining_a.be5_tr12.win_rate` | 0.3639 |
+| `readings.mining_a.be5_tr15.avg_holding` | 13.1 |
+| `readings.mining_a.be5_tr15.cagr` | -0.0111 |
+| `readings.mining_a.be5_tr15.expectancy` | 0.0076 |
+| `readings.mining_a.be5_tr15.give_back_share` | 0.22666218586236228 |
+| `readings.mining_a.be5_tr15.margin` | 0.05024353993216152 |
+| `readings.mining_a.be5_tr15.max_drawdown` | 0.5104 |
+| `readings.mining_a.be5_tr15.n_big_win` | 9450 |
+| `readings.mining_a.be5_tr15.payoff_ratio` | 2.243 |
+| `readings.mining_a.be5_tr15.rdd_gate` | false |
+| `readings.mining_a.be5_tr15.win_rate` | 0.3586 |
+| `readings.mining_a.be5_tr8.avg_holding` | 10.8 |
+| `readings.mining_a.be5_tr8.cagr` | -0.0189 |
+| `readings.mining_a.be5_tr8.expectancy` | 0.0049 |
+| `readings.mining_a.be5_tr8.give_back_share` | 0.17736675436799898 |
+| `readings.mining_a.be5_tr8.margin` | 0.03630273597811218 |
+| `readings.mining_a.be5_tr8.max_drawdown` | 0.5193 |
+| `readings.mining_a.be5_tr8.n_big_win` | 8024 |
+| `readings.mining_a.be5_tr8.payoff_ratio` | 1.924 |
+| `readings.mining_a.be5_tr8.rdd_gate` | false |
+| `readings.mining_a.be5_tr8.win_rate` | 0.3783 |
+| `readings.mining_a.be8_tr0.avg_holding` | 14.0 |
+| `readings.mining_a.be8_tr0.cagr` | 0.0116 |
+| `readings.mining_a.be8_tr0.expectancy` | 0.0089 |
+| `readings.mining_a.be8_tr0.give_back_share` | 0.17532491401265524 |
+| `readings.mining_a.be8_tr0.margin` | 0.056792655367231604 |
+| `readings.mining_a.be8_tr0.max_drawdown` | 0.428 |
+| `readings.mining_a.be8_tr0.n_big_win` | 10351 |
+| `readings.mining_a.be8_tr0.payoff_ratio` | 1.832 |
+| `readings.mining_a.be8_tr0.rdd_gate` | false |
+| `readings.mining_a.be8_tr0.win_rate` | 0.4099 |
+| `readings.mining_a.be8_tr12.avg_holding` | 13.4 |
+| `readings.mining_a.be8_tr12.cagr` | 0.0035 |
+| `readings.mining_a.be8_tr12.expectancy` | 0.008 |
+| `readings.mining_a.be8_tr12.give_back_share` | 0.16524104325178662 |
+| `readings.mining_a.be8_tr12.margin` | 0.052269287020109745 |
+| `readings.mining_a.be8_tr12.max_drawdown` | 0.4311 |
+| `readings.mining_a.be8_tr12.n_big_win` | 10199 |
+| `readings.mining_a.be8_tr12.payoff_ratio` | 1.735 |
+| `readings.mining_a.be8_tr12.rdd_gate` | false |
+| `readings.mining_a.be8_tr12.win_rate` | 0.4179 |
+| `readings.mining_a.be8_tr15.avg_holding` | 13.8 |
+| `readings.mining_a.be8_tr15.cagr` | 0.0137 |
+| `readings.mining_a.be8_tr15.expectancy` | 0.0089 |
+| `readings.mining_a.be8_tr15.give_back_share` | 0.17165781859617615 |
+| `readings.mining_a.be8_tr15.margin` | 0.05747464387464385 |
+| `readings.mining_a.be8_tr15.max_drawdown` | 0.4203 |
+| `readings.mining_a.be8_tr15.n_big_win` | 10392 |
+| `readings.mining_a.be8_tr15.payoff_ratio` | 1.808 |
+| `readings.mining_a.be8_tr15.rdd_gate` | false |
+| `readings.mining_a.be8_tr15.win_rate` | 0.4136 |
+| `readings.mining_a.be8_tr8.avg_holding` | 11.2 |
+| `readings.mining_a.be8_tr8.cagr` | -0.0077 |
+| `readings.mining_a.be8_tr8.expectancy` | 0.0056 |
+| `readings.mining_a.be8_tr8.give_back_share` | 0.12786539158382304 |
+| `readings.mining_a.be8_tr8.margin` | 0.04050333075135554 |
+| `readings.mining_a.be8_tr8.max_drawdown` | 0.4075 |
+| `readings.mining_a.be8_tr8.n_big_win` | 8588 |
+| `readings.mining_a.be8_tr8.payoff_ratio` | 1.582 |
+| `readings.mining_a.be8_tr8.rdd_gate` | false |
+| `readings.mining_a.be8_tr8.win_rate` | 0.4278 |
+| `readings.mining_b.be0_tr0.avg_holding` | 14.1 |
+| `readings.mining_b.be0_tr0.cagr` | -0.0053 |
+| `readings.mining_b.be0_tr0.expectancy` | 0.0086 |
+| `readings.mining_b.be0_tr0.give_back_share` | 0.12790932690768111 |
+| `readings.mining_b.be0_tr0.margin` | 0.054047515875980556 |
+| `readings.mining_b.be0_tr0.max_drawdown` | 0.2892 |
+| `readings.mining_b.be0_tr0.n_big_win` | 22886 |
+| `readings.mining_b.be0_tr0.payoff_ratio` | 1.677 |
+| `readings.mining_b.be0_tr0.rdd_gate` | true |
+| `readings.mining_b.be0_tr0.win_rate` | 0.4276 |
+| `readings.mining_b.be0_tr12.avg_holding` | 13.0 |
+| `readings.mining_b.be0_tr12.cagr` | -0.0023 |
+| `readings.mining_b.be0_tr12.expectancy` | 0.0064 |
+| `readings.mining_b.be0_tr12.give_back_share` | 0.12621891840104155 |
+| `readings.mining_b.be0_tr12.margin` | 0.04244354527938343 |
+| `readings.mining_b.be0_tr12.max_drawdown` | 0.2431 |
+| `readings.mining_b.be0_tr12.n_big_win` | 22460 |
+| `readings.mining_b.be0_tr12.payoff_ratio` | 1.595 |
+| `readings.mining_b.be0_tr12.rdd_gate` | true |
+| `readings.mining_b.be0_tr12.win_rate` | 0.4278 |
+| `readings.mining_b.be0_tr15.avg_holding` | 13.5 |
+| `readings.mining_b.be0_tr15.cagr` | -0.0054 |
+| `readings.mining_b.be0_tr15.expectancy` | 0.0063 |
+| `readings.mining_b.be0_tr15.give_back_share` | 0.12730035986802216 |
+| `readings.mining_b.be0_tr15.margin` | 0.04090333075135555 |
+| `readings.mining_b.be0_tr15.max_drawdown` | 0.2623 |
+| `readings.mining_b.be0_tr15.n_big_win` | 22573 |
+| `readings.mining_b.be0_tr15.payoff_ratio` | 1.582 |
+| `readings.mining_b.be0_tr15.rdd_gate` | true |
+| `readings.mining_b.be0_tr15.win_rate` | 0.4282 |
+| `readings.mining_b.be0_tr8.avg_holding` | 10.6 |
+| `readings.mining_b.be0_tr8.cagr` | -0.013 |
+| `readings.mining_b.be0_tr8.expectancy` | 0.0062 |
+| `readings.mining_b.be0_tr8.give_back_share` | 0.1116214974735875 |
+| `readings.mining_b.be0_tr8.margin` | 0.04439666299963335 |
+| `readings.mining_b.be0_tr8.max_drawdown` | 0.2776 |
+| `readings.mining_b.be0_tr8.n_big_win` | 20059 |
+| `readings.mining_b.be0_tr8.payoff_ratio` | 1.727 |
+| `readings.mining_b.be0_tr8.rdd_gate` | false |
+| `readings.mining_b.be0_tr8.win_rate` | 0.4111 |
+| `readings.mining_b.be12_tr0.avg_holding` | 14.1 |
+| `readings.mining_b.be12_tr0.cagr` | -0.0038 |
+| `readings.mining_b.be12_tr0.expectancy` | 0.0085 |
+| `readings.mining_b.be12_tr0.give_back_share` | 0.13946132665569477 |
+| `readings.mining_b.be12_tr0.margin` | 0.053781159420289826 |
+| `readings.mining_b.be12_tr0.max_drawdown` | 0.2948 |
+| `readings.mining_b.be12_tr0.n_big_win` | 22740 |
+| `readings.mining_b.be12_tr0.payoff_ratio` | 1.76 |
+| `readings.mining_b.be12_tr0.rdd_gate` | true |
+| `readings.mining_b.be12_tr0.win_rate` | 0.4161 |
+| `readings.mining_b.be12_tr12.avg_holding` | 13.0 |
+| `readings.mining_b.be12_tr12.cagr` | -0.0015 |
+| `readings.mining_b.be12_tr12.expectancy` | 0.0064 |
+| `readings.mining_b.be12_tr12.give_back_share` | 0.1296233591356868 |
+| `readings.mining_b.be12_tr12.margin` | 0.04228307222009936 |
+| `readings.mining_b.be12_tr12.max_drawdown` | 0.2384 |
+| `readings.mining_b.be12_tr12.n_big_win` | 22408 |
+| `readings.mining_b.be12_tr12.payoff_ratio` | 1.617 |
+| `readings.mining_b.be12_tr12.rdd_gate` | true |
+| `readings.mining_b.be12_tr12.win_rate` | 0.4244 |
+| `readings.mining_b.be12_tr15.avg_holding` | 13.4 |
+| `readings.mining_b.be12_tr15.cagr` | -0.0051 |
+| `readings.mining_b.be12_tr15.expectancy` | 0.0062 |
+| `readings.mining_b.be12_tr15.give_back_share` | 0.1352746782580393 |
+| `readings.mining_b.be12_tr15.margin` | 0.04079335863377609 |
+| `readings.mining_b.be12_tr15.max_drawdown` | 0.2681 |
+| `readings.mining_b.be12_tr15.n_big_win` | 22474 |
+| `readings.mining_b.be12_tr15.payoff_ratio` | 1.635 |
+| `readings.mining_b.be12_tr15.rdd_gate` | true |
+| `readings.mining_b.be12_tr15.win_rate` | 0.4203 |
+| `readings.mining_b.be12_tr8.avg_holding` | 10.6 |
+| `readings.mining_b.be12_tr8.cagr` | -0.013 |
+| `readings.mining_b.be12_tr8.expectancy` | 0.0062 |
+| `readings.mining_b.be12_tr8.give_back_share` | 0.1116214974735875 |
+| `readings.mining_b.be12_tr8.margin` | 0.04439666299963335 |
+| `readings.mining_b.be12_tr8.max_drawdown` | 0.2776 |
+| `readings.mining_b.be12_tr8.n_big_win` | 20059 |
+| `readings.mining_b.be12_tr8.payoff_ratio` | 1.727 |
+| `readings.mining_b.be12_tr8.rdd_gate` | false |
+| `readings.mining_b.be12_tr8.win_rate` | 0.4111 |
+| `readings.mining_b.be5_tr0.avg_holding` | 13.2 |
+| `readings.mining_b.be5_tr0.cagr` | -0.0257 |
+| `readings.mining_b.be5_tr0.expectancy` | 0.0081 |
+| `readings.mining_b.be5_tr0.give_back_share` | 0.2011523065817967 |
+| `readings.mining_b.be5_tr0.margin` | 0.05219389543668784 |
+| `readings.mining_b.be5_tr0.max_drawdown` | 0.2095 |
+| `readings.mining_b.be5_tr0.n_big_win` | 20909 |
+| `readings.mining_b.be5_tr0.payoff_ratio` | 2.309 |
+| `readings.mining_b.be5_tr0.rdd_gate` | false |
+| `readings.mining_b.be5_tr0.win_rate` | 0.3544 |
+| `readings.mining_b.be5_tr12.avg_holding` | 12.3 |
+| `readings.mining_b.be5_tr12.cagr` | 0.0016 |
+| `readings.mining_b.be5_tr12.expectancy` | 0.0059 |
+| `readings.mining_b.be5_tr12.give_back_share` | 0.19151650370759235 |
+| `readings.mining_b.be5_tr12.margin` | 0.040231227844021944 |
+| `readings.mining_b.be5_tr12.max_drawdown` | 0.1985 |
+| `readings.mining_b.be5_tr12.n_big_win` | 20629 |
+| `readings.mining_b.be5_tr12.payoff_ratio` | 2.103 |
+| `readings.mining_b.be5_tr12.rdd_gate` | true |
+| `readings.mining_b.be5_tr12.win_rate` | 0.3625 |
+| `readings.mining_b.be5_tr15.avg_holding` | 12.7 |
+| `readings.mining_b.be5_tr15.cagr` | 0.0011 |
+| `readings.mining_b.be5_tr15.expectancy` | 0.0058 |
+| `readings.mining_b.be5_tr15.give_back_share` | 0.19769013714810682 |
+| `readings.mining_b.be5_tr15.margin` | 0.03932866242038219 |
+| `readings.mining_b.be5_tr15.max_drawdown` | 0.1765 |
+| `readings.mining_b.be5_tr15.n_big_win` | 20578 |
+| `readings.mining_b.be5_tr15.payoff_ratio` | 2.14 |
+| `readings.mining_b.be5_tr15.rdd_gate` | true |
+| `readings.mining_b.be5_tr15.win_rate` | 0.3578 |
+| `readings.mining_b.be5_tr8.avg_holding` | 10.2 |
+| `readings.mining_b.be5_tr8.cagr` | -0.0135 |
+| `readings.mining_b.be5_tr8.expectancy` | 0.0059 |
+| `readings.mining_b.be5_tr8.give_back_share` | 0.15412034910427194 |
+| `readings.mining_b.be5_tr8.margin` | 0.04233572593800977 |
+| `readings.mining_b.be5_tr8.max_drawdown` | 0.2514 |
+| `readings.mining_b.be5_tr8.n_big_win` | 19062 |
+| `readings.mining_b.be5_tr8.payoff_ratio` | 2.065 |
+| `readings.mining_b.be5_tr8.rdd_gate` | false |
+| `readings.mining_b.be5_tr8.win_rate` | 0.3686 |
+| `readings.mining_b.be8_tr0.avg_holding` | 13.9 |
+| `readings.mining_b.be8_tr0.cagr` | -0.0545 |
+| `readings.mining_b.be8_tr0.expectancy` | 0.0084 |
+| `readings.mining_b.be8_tr0.give_back_share` | 0.1598354739049749 |
+| `readings.mining_b.be8_tr0.margin` | 0.05323424657534248 |
+| `readings.mining_b.be8_tr0.max_drawdown` | 0.3288 |
+| `readings.mining_b.be8_tr0.n_big_win` | 22238 |
+| `readings.mining_b.be8_tr0.payoff_ratio` | 1.92 |
+| `readings.mining_b.be8_tr0.rdd_gate` | false |
+| `readings.mining_b.be8_tr0.win_rate` | 0.3957 |
+| `readings.mining_b.be8_tr12.avg_holding` | 12.8 |
+| `readings.mining_b.be8_tr12.cagr` | -0.0288 |
+| `readings.mining_b.be8_tr12.expectancy` | 0.0062 |
+| `readings.mining_b.be8_tr12.give_back_share` | 0.14992663522086866 |
+| `readings.mining_b.be8_tr12.margin` | 0.041255297532656054 |
+| `readings.mining_b.be8_tr12.max_drawdown` | 0.3022 |
+| `readings.mining_b.be8_tr12.n_big_win` | 21943 |
+| `readings.mining_b.be8_tr12.payoff_ratio` | 1.756 |
+| `readings.mining_b.be8_tr12.rdd_gate` | false |
+| `readings.mining_b.be8_tr12.win_rate` | 0.4041 |
+| `readings.mining_b.be8_tr15.avg_holding` | 13.3 |
+| `readings.mining_b.be8_tr15.cagr` | -0.0386 |
+| `readings.mining_b.be8_tr15.expectancy` | 0.006 |
+| `readings.mining_b.be8_tr15.give_back_share` | 0.15586931357340283 |
+| `readings.mining_b.be8_tr15.margin` | 0.03998776978417268 |
+| `readings.mining_b.be8_tr15.max_drawdown` | 0.3262 |
+| `readings.mining_b.be8_tr15.n_big_win` | 21961 |
+| `readings.mining_b.be8_tr15.payoff_ratio` | 1.78 |
+| `readings.mining_b.be8_tr15.rdd_gate` | false |
+| `readings.mining_b.be8_tr15.win_rate` | 0.3997 |
+| `readings.mining_b.be8_tr8.avg_holding` | 10.5 |
+| `readings.mining_b.be8_tr8.cagr` | -0.0068 |
+| `readings.mining_b.be8_tr8.expectancy` | 0.0062 |
+| `readings.mining_b.be8_tr8.give_back_share` | 0.1159761139182361 |
+| `readings.mining_b.be8_tr8.margin` | 0.044218419144307464 |
+| `readings.mining_b.be8_tr8.max_drawdown` | 0.2713 |
+| `readings.mining_b.be8_tr8.n_big_win` | 19982 |
+| `readings.mining_b.be8_tr8.payoff_ratio` | 1.758 |
+| `readings.mining_b.be8_tr8.rdd_gate` | false |
+| `readings.mining_b.be8_tr8.win_rate` | 0.4068 |
+| `verdict` | "falsified" |
+| `window_usage` | {"k": null, "note": "扫描模式只读挖掘 A∪B——判定段不读、批次门不触发", "window": "not_read"} |
+| `windows` | {"mining_a": ["2000-01-01", "2016-12-31"], "mining_b": ["2022-01-01", "2026-09-04"]} |
+<!-- /digest -->
