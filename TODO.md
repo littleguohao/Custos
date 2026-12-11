@@ -23,12 +23,12 @@
 | 119 | R50 ≥20% 波段逆向匹配工具 `swing_recall_study`（ZigZag 波段 + B1 L1~L4 / QN 12 门召回、精度 lift、提前量、漏斗、兑现）；排期在第二批之后最后跑 | P3 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；第二批前三步读完后最后跑（runbook「第二批」第 4 步 `swing_recall_study --tag r50_v1`）+ 摘要入库 | [R50](governance/research/R50_swing_winner_recall.md) |
 | 120 | holdout 跟踪月报：汇总选股练习台账 / plan 影子台账 / trade_counterfactual，按月报现行规则在 2026-09-05 后的表现（大单率 / 大亏率 / 胜率 / 盈亏比 / 与回测分布对照）；纯描述、不作判据、不改规则 | P2 | 生产机 | 工具已落地 v0.455（月报附录 + 伴生 JSON，契约已登记）；生产机月度节点跑 `monthly_review` 自动生成，首月（2026-10）复核格式与读数 | owner 2026-10-26 |
 | 129 | R52 owner 批语入场规则（等条件再进 / 风险过滤，8 臂）：工具 `remark_entry_study` 已落地 v0.536；开发机 200 票摸底 8 臂均未见正向（描述） | P2 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；runbook「第二批」第 3 步 `remark_entry_study --warm-procs <物理核数-2> --tag r52_v1`，回填 R52 | owner 2026-11-13；[R52](governance/research/R52_remark_entry_rules.md) |
-| 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机探测前复权 60 分钟线与历史深度（备选 .lc5 合成）；② 与 #144 一起定用途与盘中执行 | owner 2026-11-30 |
+| 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机跑 `data_coverage_probe --tdx-root <通达信根> --minute --out artifacts/logs/data_coverage_probe_minute.json`（v0.684，看分钟线首日与覆盖段）；② 与 #144 一起定用途与盘中执行 | owner 2026-11-30 |
 | 128 | 五日战法作持仓离场规则（收盘守 5 日线 7.5% 内持有，跌破减半）与现行 BBI 跌破 2 根止盈对照 | P3 | 挂起 | 第二批（R47 等出场研究）之后再议，届时预注册 | owner 2026-11-16 |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
 | 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
 | 143 | 第二批跑完后清 core 侧旧实现：position_plans 同步不再在补仓后重算止损（v0.547）、删 `restop_averaged` 与 `scripts/dev/restop_averaged_plans.py`、改模块 docstring | P2 | coder | 等第二批四步跑完再改（改 `core/**` 会让 V0 分缓存整体失效）；v0.682 判定侧已按首次买入止损价判，计划里的摊薄止损价不再被读 | owner 2026-12-11 |
-| 144 | 右侧入场 + 底仓 1/2 慢出场 + 另 1/2 按 60 分钟 KDJ / BBI 高抛低吸（owner 2026-12-11「赢家拿不住」） | P1 | owner | 先定口径：企稳定义与最长等待、止损锚、底仓出场、做 T 买卖点与仓位上限、盘中执行；研究顺序 R52 读数（日线版等企稳）→ 分批出场新单元（日线全历史）→ #134 探到 60 分钟数据深度后再立做 T 单元 | owner 2026-12-11 |
+| 144 | 右侧入场 + 底仓 1/2 慢出场 + 另 1/2 按 60 分钟 KDJ / BBI 高抛低吸（owner 2026-12-11「赢家拿不住」） | P1 | owner | 已定：日线 J<13 后看能否站稳 60 分钟 BBI，上穿进、BBI 成压力就放弃；止损=盈转亏或亏 7%~10%；底仓跌破 N 型前低出；另 1/2 在 60 分钟 J 低位反弹加、J 高位后跌破 BBI 2 根出；先回测。待定：J 看日线还是 60 分钟、压力判据、盈转亏门槛、N 型前低口径、加仓是否要底仓盈利；先等 #134 探分钟线深度 | owner 2026-12-11 |
 
 ## 已闭环索引
 

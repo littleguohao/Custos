@@ -276,3 +276,77 @@ class TestSectorIndexCsvBlock:
         blk = dcp.sector_index_csv_block(tmp_path / "nope")
         assert blk is None
         assert "WARN" in capsys.readouterr().err
+
+
+# ---- v0.684 分钟线普查（TODO #134 / #144）----
+
+
+def _lc_word(day: str) -> int:
+    y, m, d = (int(x) for x in day.split("-"))
+    return (y - 2004) * 2048 + m * 100 + d
+
+
+def _write_lc(path: Path, days: list[str]) -> None:
+    import struct
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as fh:
+        for day in days:
+            fh.write(
+                struct.pack(
+                    "<HHfffffII",
+                    _lc_word(day),
+                    575,
+                    10.0,
+                    10.1,
+                    9.9,
+                    10.0,
+                    1e6,
+                    1000,
+                    0,
+                )
+            )
+
+
+class TestMinuteCoverage:
+    def test_scan_minute_first_dates_and_spans(self, tmp_path):
+        root = tmp_path / "tdx"
+        _write_lc(root / "vipdoc/sh/fzline/sh600000.lc5", ["2016-12-30", "2026-09-30"])
+        _write_lc(root / "vipdoc/sz/fzline/sz000001.lc5", ["2021-06-01", "2026-08-31"])
+        _write_lc(root / "vipdoc/sz/fzline/sz399001.lc5", ["2010-01-04"])  # 指数：不计
+        (root / "vipdoc/sz/fzline/sz300001.lc5").write_bytes(b"\x00" * 10)  # 残文件：坏
+        _write_lc(root / "vipdoc/sh/minline/sh600000.lc1", ["2026-03-02"])
+        m = dcp.scan_minute(root)
+        f = m["fzline"]
+        assert f["n_files"] == 2 and f["n_bad"] == 1 and f["by_market"]["sh"] == 1
+        assert f["first_date_min"] == "2016-12-30"
+        assert f["n_cover_span"] == {"judgment_2017_2021": 1, "mining_b_2022": 2}
+        assert f["n_last_beyond_holdout_cap"] == 1 and f["bars_median"] == 2
+        assert (
+            m["minline"]["n_files"] == 1
+            and m["minline"]["n_cover_span"]["mining_b_2022"] == 0
+        )
+
+    def test_lc_date_decode(self):
+        assert (
+            dcp._lc_date(_lc_word("2024-02-29").to_bytes(2, "little")) == "2024-02-29"
+        )
+        assert dcp._lc_date(b"\x00\x00") is None
+
+    def test_cli_minute_flag_adds_block(self, vipdoc_root, tmp_path):
+        _write_lc(vipdoc_root / "vipdoc/sh/fzline/sh600000.lc5", ["2015-01-05"])
+        out = tmp_path / "probe_min.json"
+        argv = [
+            "--tdx-root",
+            str(vipdoc_root),
+            "--amv-ledger",
+            str(tmp_path / "none.jsonl"),
+            "--out",
+            str(out),
+        ]
+        assert dcp.main(argv + ["--minute"]) == 0
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        assert payload["minute"]["fzline"]["n_files"] == 1
+        assert dcp.main(argv) == 0 and "minute" not in json.loads(
+            out.read_text(encoding="utf-8")
+        )

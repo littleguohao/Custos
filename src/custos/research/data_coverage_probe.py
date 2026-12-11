@@ -168,6 +168,79 @@ def _yearly(rows: list[dict[str, Any]], *, cap_year: int) -> list[dict[str, int]
     ]
 
 
+#: 分钟线（v0.684，TODO #134 / #144：右侧入场 + 60 分钟 BBI / KDJ 要先知道分钟线历史有多深）。
+#: vipdoc/{mkt}/fzline/*.lc5（5 分钟）与 minline/*.lc1（1 分钟），每根 32 字节 <HHfffffII：
+#: date = (年 − 2004) × 2048 + 月 × 100 + 日，time = 当日分钟数。只读**首尾两条记录的日期**，不读价格。
+MINUTE_DIRS = {"fzline": ".lc5", "minline": ".lc1"}
+#: 判定段 / 挖掘 B 段首个交易日：分钟线从这天前开始才覆盖整段
+MINUTE_SPAN_STARTS = {"judgment_2017_2021": "2017-01-03", "mining_b_2022": "2022-01-04"}
+
+
+def _lc_date(raw: bytes) -> Optional[str]:
+    """分钟线记录前 2 字节的日期 → 'YYYY-MM-DD'；解不出合法日期返回 None。"""
+    if len(raw) < 2:
+        return None
+    v = int.from_bytes(raw[:2], "little")
+    y, m, d = v // 2048 + 2004, (v % 2048) // 100, (v % 2048) % 100
+    try:
+        return _date(y, m, d).isoformat()
+    except ValueError:
+        return None
+
+
+def scan_minute(root: Path, *, holdout_cap: str = HOLDOUT_CAP) -> dict[str, Any]:
+    """普查个股分钟线覆盖：每种目录的文件数（按市场）、首日分位、首日早于各段起点的只数、末条到达 holdout 的只数、坏文件数。"""
+    from custos.datasource.local_tdx import local_tdx_data  # noqa: PLC0415
+
+    out: dict[str, Any] = {}
+    for sub, ext in MINUTE_DIRS.items():
+        firsts: list[str] = []
+        by_mkt = {m: 0 for m in _MARKETS}
+        n_bad = n_reach = 0
+        bars: list[int] = []
+        for mkt in _MARKETS:
+            d = root / "vipdoc" / mkt / sub
+            if not d.is_dir():
+                continue
+            for p in sorted(d.glob(f"{mkt}*{ext}")):
+                code6 = p.stem[len(mkt) :]
+                if not (
+                    len(code6) == 6
+                    and code6.isdigit()
+                    and local_tdx_data._is_ashare_stock_file(mkt, code6)
+                ):
+                    continue
+                size = p.stat().st_size
+                if size < 32:
+                    n_bad += 1
+                    continue
+                with p.open("rb") as fh:
+                    first = _lc_date(fh.read(2))
+                    fh.seek((size // 32 - 1) * 32)
+                    last = _lc_date(fh.read(2))
+                if first is None or last is None:
+                    n_bad += 1
+                    continue
+                by_mkt[mkt] += 1
+                firsts.append(min(first, holdout_cap))
+                bars.append(size // 32)
+                n_reach += last > holdout_cap
+        out[sub] = {
+            "ext": ext,
+            "n_files": len(firsts),
+            "by_market": by_mkt,
+            "n_bad": n_bad,
+            "first_date_min": min(firsts) if firsts else None,
+            "first_date_pct": _percentile_dates(firsts),
+            "n_cover_span": {
+                k: sum(f <= v for f in firsts) for k, v in MINUTE_SPAN_STARTS.items()
+            },
+            "n_last_beyond_holdout_cap": n_reach,
+            "bars_median": int(np.median(bars)) if bars else None,
+        }
+    return out
+
+
 def _percentile_dates(first_dates: list[str]) -> dict[str, Optional[str]]:
     """first_date 列表的 p10/p50/p90（按 ordinal 插值取整；空列表 ⇒ 全 None）。"""
     if not first_dates:
@@ -366,6 +439,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "与 universe.UNIVERSE_MIN_BARS 同源）",
     )
     ap.add_argument(
+        "--minute",
+        action="store_true",
+        help="另普查个股分钟线（vipdoc fzline .lc5 / minline .lc1）覆盖，产物多 minute 块（TODO #134 / #144）",
+    )
+    ap.add_argument(
         "--out",
         default=str(LOGS / "data_coverage_probe.json"),
         help="JSON 产物路径（默认 artifacts/logs/data_coverage_probe.json）",
@@ -413,12 +491,21 @@ def main(argv: Optional[list[str]] = None) -> int:
         "sector_index_vipdoc": aggregate_sector_index(idx_rows, cap_year=cap_year),
         "sector_index_csv": sector_index_csv_block(Path(args.sector_index_dir)),
     }
+    if args.minute:
+        payload["minute"] = scan_minute(root)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as fh:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
     print(f"[OK] 写出 {out}")
     _print_report(payload)
+    for sub, m in (payload.get("minute") or {}).items():
+        pct = m["first_date_pct"]
+        print(
+            f"分钟线 {sub}（{m['ext']}）：{m['n_files']} 只（坏 {m['n_bad']}），首日 p10/p50/p90 = "
+            f"{pct['p10']} / {pct['p50']} / {pct['p90']}；覆盖判定段 {m['n_cover_span']['judgment_2017_2021']} 只、"
+            f"覆盖挖掘 B {m['n_cover_span']['mining_b_2022']} 只；每只中位 {m['bars_median']} 根"
+        )
     return 0
 
 

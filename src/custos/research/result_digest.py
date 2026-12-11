@@ -74,6 +74,7 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             "stocks",
             "sector_index_vipdoc",
             "sector_index_csv?",
+            "minute?",
         ],
     ),
     "baseline": (
