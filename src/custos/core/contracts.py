@@ -771,6 +771,10 @@ SPECS: dict[str, dict] = {
                     # （spec 只钉 5 个核心键）。
                     "adx25": {"type": bool, "required": False},
                     "s_reversal": {"type": dict, "required": False},
+                    "hourglass_b1": {
+                        "type": dict,
+                        "required": False,
+                    },  # v0.681 沙漏后的 B1
                 },
             },
             # v0.89：门槛外观察区（watchlist_outside_gate）已移除——门外异动票

@@ -272,11 +272,16 @@ def _evidence_cell(c: dict) -> str:
     sr = (c.get("s_reversal") or {}).get("s_reversal")
     pp = (c.get("platform_pullback") or {}).get("platform_high")
     sw = (c.get("swing_state") or {}).get("state")
+    hg = c.get("hourglass_b1") or {}
+    hg_ago = (hg.get("event") or {}).get("bars_ago") if hg.get("hit") else None
     tags = [
         sw or "",  # v0.561 走势三态 v4（只展示，后段约 2/3 准确）
         f"贴合{fit}" if fit else "",
         "ADX25" if c.get("adx25") else "",
         f"S反转{sr}" if sr is not None else "",
+        f"沙漏后B1(前{hg_ago}根)"
+        if hg_ago is not None
+        else "",  # v0.681，owner 2026-12-11
         "W底" if (c.get("w_bottom") or {}).get("hit") else "",
         # v0.661：红肥绿瘦改看 v2（技术分 +7）；🔄 原近 10 根底部区的旧红肥绿瘦（red_fat_green_thin）不再展示
         "红肥绿瘦" if (c.get("red_green") or {}).get("status") == "red_fat" else "",
@@ -313,7 +318,7 @@ COLUMN_LEGEND = [
     ),
     (
         "证据标记",
-        "只标注不进判定：开头的走势（如「上涨转下跌」）=B1 前 120 根最近 1~2 段（震荡上涨 / 横盘震荡 / 震荡下跌，有转折记 X转Y；未校准完，约 2/3 准确）；贴合=完美 B1 贴合分；ADX25；S反转=S 型反转分；W底；红肥绿瘦（v0.661 起为 120 根底部之后阳多量大、无放量阴，技术分 +7）；平台回踩✓@平台高（平台高即自然止损位）",
+        "只标注不进判定：开头的走势（如「上涨转下跌」）=B1 前 120 根最近 1~2 段（震荡上涨 / 横盘震荡 / 震荡下跌，有转折记 X转Y；未校准完，约 2/3 准确）；贴合=完美 B1 贴合分；ADX25；S反转=S 型反转分；沙漏后B1(前N根)=N 根前出现过「先收敛、后放量突破」（突破前 10 根振幅、均量比再前 10 根缩到 0.75 倍、0.8 倍以内，突破日收盘站上前 20 根最高价、量 ≥20 日均量 1.2 倍），只看近 40 根，当根 J<13；W底；红肥绿瘦（v0.661 起为 120 根底部之后阳多量大、无放量阴，技术分 +7）；平台回踩✓@平台高（平台高即自然止损位）",
     ),
     (
         "研究标注",

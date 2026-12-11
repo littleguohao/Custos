@@ -906,8 +906,8 @@
       ]
     },
     "s_shape": {
-      "version": 3,
-      "source_digest": "a702a05c19609b87e223",
+      "version": 4,
+      "source_digest": "b3074591d07691f52cb5",
       "history": [
         {
           "version": 1,
@@ -963,6 +963,11 @@
           "version": 3,
           "date": "2026-11-30",
           "refactor": "v0.626 删无引用代码（输出逐位不变）"
+        },
+        {
+          "version": 4,
+          "date": "2026-12-11",
+          "change": "v0.681 沙漏后的 B1 回看 60→40 根并上 live 证据标记（owner 2026-12-11 labels36「不要识别太远的」）"
         }
       ]
     },

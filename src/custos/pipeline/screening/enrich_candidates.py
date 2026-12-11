@@ -814,6 +814,8 @@ def _assemble_metrics(
         # 无网络/IO），18:00 链每票 +1 次评分调用，可忽略 ⇒ 不设开关。
         # 严格证据层：不进技术分/分层/gate。
         "s_reversal": s_shape_mod.compute_s_reversal(df, code),
+        # v0.681（owner 2026-12-11）：沙漏后的 B1——近 40 根内「先收敛、后放量突破」且当根 J<13；证据标记列只展示。
+        "hourglass_b1": s_shape_mod.detect_hourglass_then_b1(df),
         # v0.51（#37 阶段 B）：adx25 证据列（R2 三窗全改善的入场过滤，
         # 证据层观察一季）。adx 数值一并落盘供展示。
         "adx": ev["adx_last"],

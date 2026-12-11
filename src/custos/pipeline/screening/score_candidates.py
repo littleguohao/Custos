@@ -1095,6 +1095,7 @@ def _indicator_passthrough(cand: dict) -> dict:
         "s_star": s_shape.get("s_star"),
         "suggestion": s_shape.get("suggestion"),
         "s_reversal": cand.get("s_reversal") or {},
+        "hourglass_b1": cand.get("hourglass_b1") or {},  # v0.681 证据列，只展示
         "adx": cand.get("adx"),
         "adx25": bool(cand.get("adx25")),
         # 正交因子（方向A）：流动性 + 资金流向

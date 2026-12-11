@@ -446,6 +446,25 @@ def test_evidence_and_trigger_cells():
     assert r["600000"][7] == "KDJ_J_LOW · 低J"  # v0.576 五日不再显示
 
 
+def test_evidence_hourglass_b1_v0681():
+    """v0.681（owner 2026-12-11）：沙漏后的 B1 命中才在证据标记列显示「沙漏后B1(前N根)」，S反转保留。"""
+    c = _cand("600000", "甲", "半导体", "C", "优", 3, False)
+    c.update(
+        {
+            "s_reversal": {"s_reversal": 66.5},
+            "hourglass_b1": {"hit": True, "event": {"t": 80, "bars_ago": 18}},
+        }
+    )
+    c2 = _cand("000002", "乙", "AI", "D", "差", 1, False)
+    c2["hourglass_b1"] = {
+        "hit": False,
+        "event": {"t": 80, "bars_ago": 18},
+    }  # 有事件但当根 J 不低 ⇒ 不显示
+    r = _rows(ct.render_table({"status": "ok", "candidates": [c, c2]}, "2026-11-03"))
+    assert "沙漏后B1(前18根)" in r["600000"][8] and "S反转66.5" in r["600000"][8]
+    assert "沙漏" not in r["000002"][8]
+
+
 def test_industry_preferred_over_theme_sector():
     c = _cand("601939", "建设银行", "船舶/军工/高端装备", "A", "优", 4, True)
     c["industry"] = "全国性银行"

@@ -208,6 +208,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
   （突破日前 10 根相对再前 10 根日均振幅 ≤0.75 倍、均量 ≤0.8 倍；突破日收盘站上前 20 根最高价且量 ≥ 前 20 根均量 1.2 倍——阈值沿用 S_shape 的 VCP / 枢轴 / 放量常量），
   当根日 J<13。J<13 池命中 11.5%（S** 总分口径近 60 根 ≥70 为 61%，太宽）。图集 `hourglass_b1__mining_v1`（36 张，图上标突破枢轴线）。校准通过后替换候选表的 S_shape 展示。
   - **读回 `hourglass_b1__mining_v2`（owner 2026-12-11 labels36.csv，20 张）**：判对 16、不确定 4、判错 0；owner：「这个图形我也不太懂，最好不要识别太远的」。owner 认为是的 11 张，最近一次突破离当根 7~37 根（最远 #1 300192 37 根）；不确定的 #16 #19 在 44、56 根前，#3（「感觉突破不明显」）#18 在 33、31 根前、最近一次突破只高出枢轴 0.1%。突破力度分不开（判是的 #9 两次突破只高出 0.3% / 0.4%）。按回看根数：60 根（现行）是 11 / 不确定 4；40 根 11 / 2；30 根 10 / 0（漏 #1）；J<13 抽样命中（估）60 根 9.9%、40 根 6.5%、30 根 4.8%、20 根 3.2%。
+  - 🔄 **上 live（v0.681，owner 2026-12-11「1 可以 2 放到证据标记吧」）**：回看改 40 根，1800 候选表证据标记列显示「沙漏后B1(前N根)」，只展示不计分。live 函数复核 20 张：判是 11 全中、判不是 5 全不中、不确定 4 中 2（#3 #18）。🔄 TODO #133 原写「替换证据标记列里的 S反转」是 coder 记错：2026-11-17 判「在 B1 候选上没有可校准信息」的是 S_shape 突破分（S**，候选表 v0.478 起就不展示），S反转是同模块另一项反转分（超跌 + 缩量企稳 + 反转确认），从没评估过要撤，保留。
 ### b1_thresholds（owner 上周末标注，2026-11-17 读回；`labels_owner_20261117.csv`）
 
 - 周 J（36 条，错 15）：图集只有日 J 副图、无周线 J，owner 按日 J 判（「这个 J 都 95 了怎么处于低位」）——**这批不作证据**，与 v0.523「周 J 退出人工校准」一致，只留档。
@@ -674,7 +675,7 @@ uv run python -m custos.research calib_probe --module <模块> --mode sensitivit
 | `s_shape` | `PEN_FRONTHIGH_PCT` | 5.0 | 前高距收盘 ≤此% → 惩罚减半 | needs_work；R2 | 未校准 |
 | `s_shape` | `SSTAR_STRONG` | 65.0 | - | needs_work；R2 | 未校准 |
 | `s_shape` | `SSTAR_MID` | 40.0 | - | needs_work；R2 | 未校准 |
-| `s_shape` | `HOURGLASS_LOOKBACK` | 60 | 沙漏事件回看根数（同 SB 异动后的 B1） | needs_work；R2 | 候选（owner 2026-11-17，抽检图集 `hourglass_b1__mining_v1`） |
+| `s_shape` | `HOURGLASS_LOOKBACK` | 40 | 沙漏事件回看根数（🔄 原 60；同 SB 异动后的 B1 40 根） | needs_work；R2 | 已标 · live（v0.681；labels36 判对 16 错 0，owner「不要识别太远的」） |
 | `sector_phase` | `PHASE_LOOKBACK` | 60 | 顶背离/三打回看窗口(交易日) | active；R4 | 未校准 |
 
 ### P2（64 个参数）

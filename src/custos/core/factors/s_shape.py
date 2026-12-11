@@ -32,7 +32,8 @@ FACTOR: dict[str, Any] = {
     #   原「已知矛盾」（R2 说无 alpha、live 主路径却用它分层）已按 R2 结论消解——
     #   `score_candidates.technical_score` 的 s_shape 主路径**已删除**，技术分层
     #   统一为 patterns 累加路径（60/30）。本因子降为**展示/证据列**
-    #   （s_star/s_shape 仍随候选落盘、candidate_table 有 S** 列），
+    #   （s_star/s_shape 仍随候选落盘；🔄 candidate_table 自 v0.478 起不展示 S**，
+    #   同模块的 S反转（compute_s_reversal）与沙漏后的 B1（v0.681）在证据标记列展示），
     #   不驱动分层/排序/可见性。
     "live_use": "evidence_only",  # v0.50 定案：展示/证据列，见上方定案记录
     "stage": "release",
@@ -428,8 +429,9 @@ def compute_s_shape(df, code: str = "") -> dict[str, Any]:
         }
 
 
-# ---- 沙漏后的 B1（v0.535 候选，owner 2026-11-17：只看沙漏形态本身；未接 live）----
-HOURGLASS_LOOKBACK = 60  # 沙漏事件回看根数（同 SB 异动后的 B1）
+# ---- 沙漏后的 B1（owner 2026-11-17：只看沙漏形态本身；v0.681 上 live，1800 证据标记列只展示）----
+# owner 2026-12-11 labels36 读回「最好不要识别太远的」：判是的 11 张最近一次突破在 7~37 根前，不确定的有 44、56 根前 ⇒ 40 根。
+HOURGLASS_LOOKBACK = 40  # 沙漏事件回看根数（🔄 原 60；与 SB 异动后的 B1 同为 40 根）
 
 
 def hourglass_events(df) -> list[dict[str, Any]]:

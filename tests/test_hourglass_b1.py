@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""沙漏后的 B1 候选（owner 2026-11-17：只看沙漏形态；未接 live）。"""
+"""沙漏后的 B1（owner 2026-11-17：只看沙漏形态；v0.681 回看 40 根，上 live 证据标记）。"""
 
 from __future__ import annotations
 
@@ -61,5 +61,27 @@ def test_asof_prefix_consistent():
     assert pre == {t for t in full if t < 85}
 
 
-def test_not_wired_into_live():
-    assert "hourglass" not in inspect.getsource(ss.compute_s_shape)
+def test_not_part_of_s_shape_score():
+    assert "hourglass" not in inspect.getsource(
+        ss.compute_s_shape
+    )  # 独立检测器，不进 S** 总分
+
+
+def test_lookback_40_v0681():
+    """owner 2026-12-11「最好不要识别太远的」：只看近 40 根（🔄 原 60）。"""
+    assert ss.HOURGLASS_LOOKBACK == 40
+    df = _world()  # 突破在 t=80，当根前 15 根
+    assert ss.detect_hourglass_then_b1(df)["event"]["bars_ago"] == 15
+    far = ss.detect_hourglass_then_b1(df, lookback=10)
+    assert far["event"] is None and far["hit"] is False
+
+
+def test_enrich_and_passthrough_carry_hourglass():
+    from custos.pipeline.screening import (
+        enrich_candidates as ec,
+        score_candidates as sc,
+    )
+
+    assert "detect_hourglass_then_b1(df)" in inspect.getsource(ec)
+    hg = {"hit": True, "event": {"bars_ago": 5}}
+    assert sc._indicator_passthrough({"hourglass_b1": hg})["hourglass_b1"] == hg
