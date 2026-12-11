@@ -21,7 +21,7 @@
 | L2 | 控制短线试错密度 | 2026-06 亏损集中 | ⚠️ 未记录（仅「2026-06」） | `仅人工约束` | 无「单周开仓次数上限」类机制；「密度过高」没有阈值 | E1 |
 | L3 | 短持有期亏损要被看见 | 持有 20 天以内的交易贡献主要亏损 | ⚠️ 未记录 | `已成机制`（仅检测） | `close_review/weekly_review.py::_loss_structure` 算 `short_loss_share`，记 `rule="short_hold_loss_profile"`；只报告不阻断 | E1 |
 | L4 | 同票连亏要冷却 | 九丰能源等：同一标的连续亏损 | ⚠️ 未记录（「等案例」，几笔不明） | `已成机制`（仅提示） | `close_review/loss_streak.py`（连亏名单）+ `close_review/cooldowns.py`（止损线 −7%、冷却 10 个交易日），日/周/月报各出一节；自动链无买入决策可拦，只提示不拦截（v0.48） | E1 |
-| L5 | 亏损单要处理快（问题不在卖飞） | 卖出后 20 日平均收益为负 | ⚠️ 未记录 | `已成机制`（两侧检测） | 卖飞 `close_review/weekly_review.py::_sell_fly_review`（`rule="sell_fly"`，必报 coverage）；慢止损 `close_review/weekly_review.py::_slow_stops`（`rule="slow_stop_loss"`） | E1 |
+| L5 | 亏损单要处理快（问题不在卖飞） | 卖出后 20 日平均收益为负 | ⚠️ 未记录 | `已成机制`（两侧检测） | 卖飞 `close_review/weekly_review.py::_sell_fly_review`（`rule="sell_fly"`，必报 coverage）；慢止损 `close_review/weekly_review.py::_slow_stops`（`rule="slow_stop_loss"`）；补仓不动止损 `holdings/b1_holding_state.py::_averaged_stop_signals`；向下补仓点名 `close_review/final_close_review.py::_down_add_hits`；月报 R 倍数 `close_review/monthly_review.py::_r_multiples` | E1、E4 |
 | L6 | 风控权重高于买入 | —（原则性） | — | `已成机制` | `market_timing/chief_decision_report.py` 高优先风险覆盖 B1 动作；`holdings/b1_holding_state.py` 的 `allow_signal_override_hard_risk = False` | E1 |
 | L7 | 「止损偏慢」读作亏损深度超线，不代表拖得久 | 读 `_slow_stops` 源码：判据只有 `pnl_pct <= -7%`，不看 `hold_days` | 不适用（代码核对） | `已成机制` | `close_review/weekly_review.py::_slow_stops`；口径钉在 `tests/test_extracted_units.py::test_slow_stops_judges_loss_depth_only` | E2 |
 
@@ -109,3 +109,12 @@
 - **约束变化**：无。
 - **下月关注**：连亏名单 7 只（任何买入前先查连亏节）；10 月若有新增平仓，
   验证「右尾兑现」是否可持续（样本攒到 n≥10 再谈结论）。
+
+### E4 · 2026-12-11 · 补仓后止损跟着下移，与 L5 相反
+
+- **观察**：整体 review 时核对 v0.547（2026-11-18）：补仓后计划止损改为摊薄成本 × 0.93；live 的 −7% / −10% 本来就用券商摊薄成本算。
+- **事实**：向下补仓一次，止损线就随成本下移——从首次买入看，亏损单被允许拖得更久，正是 L5「亏损单处理偏慢」。单票 ≤20% 只保证按补仓后成本算的损失上限。
+- **样本量**：不适用（规则核对，非统计结论）。
+- **处理**（owner 2026-12-11「按你的建议来」）：v0.682 补仓不动止损（首次买入的止损价跌破 → P1）+ 向下补仓点名；v0.683 月报加 R 倍数，≤−1R 的笔数直接读出止损偏慢。
+- **约束变化**：L5 机制位置补三处代码。
+

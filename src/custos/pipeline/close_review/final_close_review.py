@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 
 from custos.pipeline.holdings.b1_holding_state import evaluate as evaluate_b1_holding
+from custos.pipeline.holdings.b1_holding_state import (
+    first_stop_price,
+)  # v0.682 补仓不动止损
 from custos.pipeline.holdings.b1_holding_state import shadow_compare_line
 from custos.pipeline.holdings.plan_shadow_ledger import (
     append_shadow_safe,
@@ -604,7 +607,110 @@ def render_sector_board(lines, market: dict, rank, rank_source) -> None:
             )
 
 
-def render_holdings(lines, enrichment, revalued, day, position_text="待确认"):
+#: v0.683（owner 2026-12-11）：同一 TDX 细分行业持仓达到这个数就提醒（A 股同板块常同涨同跌，3 只同板块约等于 1 只大仓）
+SAME_INDUSTRY_WARN = 3
+
+
+def _holding_industry_map() -> dict[str, str]:
+    """持仓 → TDX 细分行业（与 1800 候选表「板块」列同源）；取不到返回 {}。"""
+    try:
+        from custos.pipeline.screening.enrich_candidates import (  # noqa: PLC0415 惰性：只在 1700 §5 用
+            build_stock_industry_map,
+        )
+
+        return build_stock_industry_map()
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def portfolio_risk_lines(
+    revalued: list, plans: dict | None, total_assets, industry_map: dict | None
+) -> list[str]:
+    """组合层两项（v0.683，只展示不拦截）：
+
+    - 在险资金 = Σ 持仓数量 × max(收盘 − 止损价, 0)，即所有持仓同时跌到止损价会再亏多少；止损价 = 补过仓取首次买入时的止损价，
+      其余取持仓计划止损价，无计划按持仓成本 × (1 + loss_reduction)（−7%）；收盘已在止损价下方的单列。
+    - 同细分行业持仓：2 只及以上的行业列出只数与合计仓位，达到 ``SAME_INDUSTRY_WARN`` 只标 ⚠️。
+    """
+    plans = plans or {}
+    a_rows = [x for x in revalued if x.get("a_share", True)]
+    risk, below, unknown = 0.0, [], []
+    for row in a_rows:
+        plan = plans.get(row["code"]) or {}
+        close = optional_finite(row.get("close"))
+        qty = optional_finite(row.get("quantity"))
+        cost = optional_finite(row.get("cost"))
+        stop = first_stop_price(plan)
+        if stop is None:
+            stop = optional_finite((plan.get("stop") or {}).get("price"))
+        if stop is None and cost is not None:
+            stop = cost * (1 + LOSS_REDUCTION_PCT)
+        name = row.get("name") or row["code"]
+        if close is None or qty is None or stop is None:
+            unknown.append(name)
+            continue
+        if close <= stop:
+            below.append(f"{name}（收盘 {close:.2f} ≤ 止损 {stop:.2f}）")
+        risk += qty * max(close - stop, 0.0)
+    eq = optional_finite(total_assets)
+    risk_text = f"{risk:,.0f} 元" + (
+        f"，占权益 {risk / eq:.1%}" if eq else "（缺账户权益，比例待确认）"
+    )
+    out = [
+        "",
+        f"- 在险资金（所有 A 股持仓同时跌到止损价会再亏多少，只展示）：**{risk_text}**"
+        + (f"；已在止损价下方：{'、'.join(below)}" if below else "")
+        + (f"；待确认：{'、'.join(unknown)}" if unknown else "")
+        + (
+            f"；港股 {len(revalued) - len(a_rows)} 只未计"
+            if len(a_rows) < len(revalued)
+            else ""
+        ),
+    ]
+    if not a_rows:
+        return out
+    if not industry_map:
+        out.append("- 同细分行业持仓：行业映射不可用（缺 TQ 板块映射），未检查")
+        return out
+    groups: dict[str, list] = {}
+    for row in a_rows:
+        groups.setdefault(industry_map.get(row["code"]) or "未知", []).append(row)
+    multi = sorted(
+        ((k, v) for k, v in groups.items() if len(v) >= 2 and k != "未知"),
+        key=lambda kv: -len(kv[1]),
+    )
+    if not multi:
+        out.append("- 同细分行业持仓：没有 2 只及以上的行业")
+        return out
+    parts = []
+    for ind, rows in multi:
+        w = [optional_finite(r.get("position_pct")) for r in rows]
+        w_text = (
+            f"，合计仓位 {sum(x for x in w if x is not None):.1%}"
+            if all(x is not None for x in w)
+            else ""
+        )
+        flag = " ⚠️" if len(rows) >= SAME_INDUSTRY_WARN else ""
+        parts.append(
+            f"{ind} {len(rows)} 只{flag}（{'、'.join(r.get('name') or r['code'] for r in rows)}{w_text}）"
+        )
+    out.append(
+        f"- 同细分行业持仓（≥{SAME_INDUSTRY_WARN} 只标 ⚠️，只提醒）：" + "；".join(parts)
+    )
+    return out
+
+
+def render_holdings(
+    lines,
+    enrichment,
+    revalued,
+    day,
+    position_text="待确认",
+    *,
+    plans=None,
+    total_assets=None,
+    industry_map=None,
+):
     """§5 持仓诊断；缺账户权益时展示市值，但不做虚假的仓位/超限结论。"""
     market_values = [optional_finite(x.get("market_value")) for x in revalued]
     if revalued and all(x is not None for x in market_values):
@@ -682,6 +788,8 @@ def render_holdings(lines, enrichment, revalued, day, position_text="待确认")
     else:
         audit_text = "待确认（缺可信账户权益或有效仓位快照，未执行超限判定）"
     lines.append("\n- 单票20%审计：" + audit_text)
+    if revalued:
+        lines += portfolio_risk_lines(revalued, plans, total_assets, industry_map)
 
     # 持仓计划影子对比（v0.83 Phase C，观察期：只展示不生效）——
     # 计划判定 vs 现行 B1 判定，不一致行内标注；无计划（早于机制落地）如实呈现。
@@ -728,16 +836,24 @@ def _sold_codes(execution: dict):
 
 
 def _stop_breach(row: dict, plan: dict | None):
-    """扛单判读 → (是否越线, 依据)；数据不足返回 (None, '')，由调用方计入「无法判读」。"""
+    """扛单判读 → (是否越线, 依据)；数据不足返回 (None, '')，由调用方计入「无法判读」。
+
+    v0.682：补过仓的持仓按首次买入时的止损价判（补仓不动止损，``first_stop_price``）。"""
     stop = (plan or {}).get("stop") or {}
-    price = optional_finite(stop.get("price"))
+    first = first_stop_price(plan)
+    price = first if first is not None else optional_finite(stop.get("price"))
+    basis = (
+        "首次买入时的止损价，补仓不动止损"
+        if first is not None
+        else (stop.get("basis") or "持仓计划")
+    )
     close = row.get("close")
     if price is not None:
         if close is None:
             return None, ""
         return (
             close < price,
-            f"收盘 {close:.2f} 低于计划止损价 {price:.2f}（{stop.get('basis') or '持仓计划'}）",
+            f"收盘 {close:.2f} 低于计划止损价 {price:.2f}（{basis}）",
         )
     pnl = row.get("pnl_pct")
     if pnl is None:
@@ -776,6 +892,48 @@ def _buy_point_hits(execution: dict, regime, tmap: dict):
     return hits, unknown
 
 
+def _down_add_hits(execution: dict, revalued: list) -> list:
+    """向下补仓（v0.682，owner 2026-12-11「加仓只加盈利单」）：当日买入一只**之前已持有**的票，且买入均价低于持仓成本。
+
+    持仓成本 = 券商快照的单位成本（摊薄 / 保本口径）。买入价 < 买入前成本 ⇔ 买入价 < 买入后摊薄成本，所以快照更新与否都能判。
+    之前已持有 = 当前数量 − 当日买入 + 当日卖出 > 0。只提醒，不拦截。"""
+    by_code = {bare(r.get("code")): r for r in revalued if r.get("a_share", True)}
+    hits = []
+    for row in execution.get("rows") or []:
+        code = bare(row.get("code"))
+        held = by_code.get(code)
+        trades = row.get("actual_trades") or []
+        buys = [t for t in trades if t.get("交易类别") == "买入"]
+        if not buys or held is None:
+            continue
+        qty_buy = sum(finite(t.get("成交数量")) or 0.0 for t in buys)
+        qty_sell = sum(
+            finite(t.get("成交数量")) or 0.0
+            for t in trades
+            if t.get("交易类别") == "卖出"
+        )
+        amount = sum(
+            (finite(t.get("成交价格")) or 0.0) * (finite(t.get("成交数量")) or 0.0)
+            for t in buys
+        )
+        qty = optional_finite(held.get("quantity"))
+        cost = optional_finite(held.get("cost"))
+        if qty is None or cost is None or qty_buy <= 0 or amount <= 0:
+            continue
+        if qty - qty_buy + qty_sell <= 0:
+            continue  # 当日新开仓，不是补仓
+        avg = amount / qty_buy
+        if avg < cost:
+            hits.append(
+                (
+                    code,
+                    held.get("name") or row.get("name") or code,
+                    f"买入均价 {avg:.2f} 低于持仓成本 {cost:.3f}",
+                )
+            )
+    return hits
+
+
 def _tp_basis(row: dict) -> list:
     """不止盈依据：双中大阳分批止盈（two_bull_profit_take）或影子计划分批止盈。"""
     b1 = row["b1_holding_state"]
@@ -808,6 +966,10 @@ def _habit_hits(
         if tp:
             tp_hits.append((row["code"], name, "；".join(tp)))
     buy_hits, buy_unknown = _buy_point_hits(execution, regime, tmap or {})
+    buy_hits += [
+        (c, n, b + "，向下补仓（加仓只加盈利单；止损仍按首次买入时的止损价）")
+        for c, n, b in _down_add_hits(execution, revalued)
+    ]
     return stop_hits, buy_hits, tp_hits, unknown + buy_unknown
 
 
@@ -836,7 +998,7 @@ def render_habit_check(
         "## 1. 当日交易记录 review",
         "",
         "> 判读口径：扛单=亏损越过止损线（计划止损价优先，无计划按 −7% 减仓线）且当日未卖出；"
-        "买入违规=空头期买入 / 买入日 J≥13；应止盈未止盈=止盈信号命中且当日未卖出。"
+        "买入违规=空头期买入 / 买入日 J≥13 / 向下补仓（买入价低于持仓成本）；应止盈未止盈=止盈信号命中且当日未卖出。"
         "数据缺失如实降级，不冒充无复发。",
         "",
     ]
@@ -1323,7 +1485,16 @@ def main():
     rank, rank_source = _sector_rank(day)
     render_sector_board(lines, market, rank, rank_source)
 
-    render_holdings(lines, enrichment, revalued, day, position_text=position_text)
+    render_holdings(
+        lines,
+        enrichment,
+        revalued,
+        day,
+        position_text=position_text,
+        plans=plan_positions,
+        total_assets=total_assets,
+        industry_map=_holding_industry_map(),
+    )
 
     # 预案仍写入机器接口供其他链路使用，但 v0.613 起不在 1700 正文展示。
     next_plan = enrichment.get("next_day_plan") or {}

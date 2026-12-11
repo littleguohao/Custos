@@ -31,6 +31,7 @@ from custos.core.exit_rules import (  # noqa: E402  L0，止盈止损规则唯�
 )
 from custos.core.paths import read_json_strict  # noqa: E402  v0.625 读 JSON 唯一写法
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
+from custos.core.trades.position_plans import load_plans  # noqa: E402  L2，v0.682 补仓不动止损
 
 
 # 次新股前置排除阈值：上市日历天数 < 20 标记
@@ -48,6 +49,7 @@ SIGNAL_ORDER = {
     "heavy_large_bear": 12,
     "bear_rebound_reduce": 14,
     "loss_reduction": 15,
+    "averaged_stop_breach": 16,
     "bbi_first_breach": 20,
     "two_bull_profit_take": 21,
     "kdj_death_cross": 22,
@@ -72,6 +74,42 @@ def _pnl_signals(pnl: float | None, add: Any) -> None:
             "P1",
             "减仓评估",
             f"持有盈亏{pnl:.2%}低于{LOSS_REDUCTION_PCT:.0%}",
+        )
+
+
+def first_stop_price(plan: Any) -> float | None:
+    """补过仓的持仓：首次买入时定的计划止损价（v0.682，owner 2026-12-11「补仓不动止损」）。
+
+    没补过仓（无 ``averaged``）返回 None——此时计划止损 = 买入价 × 0.93，与持仓 −7% 减仓线同价，没有新信息。
+    补过仓时：v0.547 起同步会把 ``stop.price`` 改成摊薄成本 × 0.93、原值留在 ``prev_stops[0]``，取原值；
+    更早补仓（未迁移）的计划 ``stop.price`` 本来就是原值。🔄 v0.547「补仓后止损按摊薄成本重算」在判定侧失效。
+    """
+    if not isinstance(plan, dict) or not plan.get("averaged"):
+        return None
+    prev = plan.get("prev_stops")
+    if isinstance(prev, list) and prev and isinstance(prev[0], dict):
+        return fnum(prev[0].get("price"))
+    stop = plan.get("stop")
+    return fnum(stop.get("price")) if isinstance(stop, dict) else None
+
+
+def _averaged_stop_signals(
+    plan: Any, current: float | None, fired: set[str], add: Any
+) -> None:
+    """补仓不动止损：补过仓的持仓收盘跌到首次买入时的计划止损价 ⇒ P1 减仓评估（与 −7% 减仓线同级）。
+
+    live 的 −7% / −10% 用券商快照的持有盈亏率（摊薄成本口径），向下补仓后会跟着下移；这条把止损钉回原位。
+    已有 hard_loss / loss_reduction 时不重复报。
+    """
+    stop = first_stop_price(plan)
+    if stop is None or current is None or fired & {"hard_loss", "loss_reduction"}:
+        return
+    if current <= stop:
+        add(
+            "averaged_stop_breach",
+            "P1",
+            "原止损位减仓评估",
+            f"补过仓：现价{current:.2f}跌破首次买入时的止损价{stop:.2f}（补仓不动止损）",
         )
 
 
@@ -340,6 +378,7 @@ def evaluate(
 
     unavailable: list[str] = []
     _pnl_signals(pnl, add)
+    _averaged_stop_signals(plan, current, {x["signal"] for x in signals}, add)
     # 🔄 v0.619（owner 2026-11-30「持仓只看 BBI / 均线」）：上升 N L1 / L2 破位（P0 / P1）与下降 N 确认（P0）停用
     _bbi_signals(row, below_days, add)
     # 🔄 v0.623（owner 2026-11-30「持股依据一直是 BBI」）：「下跌趋势 + 跌破 20 日箱体 → P0」「下跌趋势 → P1」停用；走势 / 箱体只作展示
@@ -470,8 +509,16 @@ def main() -> None:
     )
     as_of = datetime.strptime(args.date, "%Y-%m-%d").date()
     result = []
+    plans = load_plans().get(
+        "positions", {}
+    )  # v0.682：补仓不动止损要读首次买入的计划止损
     for row in rows:
-        state = evaluate(row, regime, price_date=args.date)
+        state = evaluate(
+            row,
+            regime,
+            price_date=args.date,
+            plan=plans.get(bare_code(row.get("code"))),
+        )
         try:
             state["pre_checks"] = build_pre_checks(row.get("code"), as_of=as_of)
         except Exception as exc:  # noqa: BLE001 —— 预检失败不影响 B1 主流程

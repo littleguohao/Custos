@@ -54,6 +54,7 @@
 | 规则 | 实测 | 执行处 |
 |---|---|---|
 | 单票亏损超 **−10%** → 强制风控评估 | ✅ 已实现 | `holdings/b1_holding_state.py` 的 `hard_loss`（P0） |
+| **补仓不动止损**（v0.682）：补过仓的持仓跌破首次买入时的止损价 → P1 减仓评估；向下补仓在 1700 点名 | ✅ 已实现 | `b1_holding_state` 的 `averaged_stop_breach`（P1）、`final_close_review._down_add_hits` |
 | 短线止损 **−7%** → 复盘或减仓 | ✅ 已实现 | `b1_holding_state` 的 `loss_reduction`（P1）、`portfolio_review_report`、`weekly_review.STOP_LOSS_PCT` |
 | 短线止损 **−5%** 档 | ⛔ **不存在** | 只有 −7% 一档 |
 | **P0 优先级不可覆盖** | ✅ 已实现 | `b1_holding_state` 的 `permissions.allow_signal_override_hard_risk = False` |

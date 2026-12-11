@@ -66,6 +66,7 @@ from custos.pipeline.close_review.weekly_review import (
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
+from custos.core.exit_rules import LOSS_REDUCTION_PCT  # noqa: E402  v0.683 1R = 买入成本 × 止损宽度
 
 # 月报 JSON 落点（v0.179 起）：.md 人读报告留 artifacts/reports/monthly/（仍随 --base
 # 改道），.json 机器接口归 data/review/monthly/ 与报告分层（同 weekly_review 的
@@ -180,6 +181,31 @@ def _avg_hold_days(valued: list[dict]) -> float | None:
     return round(sum(hold_vals) / len(hold_vals), 1) if hold_vals else None
 
 
+def _r_multiples(valued: list[dict]) -> dict:
+    """R 倍数（v0.683，owner 2026-12-11）：每笔净盈亏 ÷ 1R，1R = 配平买入成本 × |loss_reduction|（现行 −7% 止损宽度）。
+
+    ≤ −1R 的笔数 = 亏损超过计划止损的笔数（止损执行偏慢或跳空）；补过仓的单按配平均价算，与首次买入止损略有出入。"""
+    rs = []
+    for c in valued:
+        cost, qty, net = c.get("avg_buy_cost"), c.get("matched_qty"), c.get("net_pnl")
+        if cost and qty and net is not None:
+            rs.append(
+                round(net / (cost * qty * abs(LOSS_REDUCTION_PCT)), 4)
+            )  # 先取 4 位：2.0R 不因浮点落成 1.9999
+    if not rs:
+        return {"n": 0}
+    return {
+        "n": len(rs),
+        "basis": f"1R = 配平买入成本 × {abs(LOSS_REDUCTION_PCT):.0%}",
+        "mean": round(sum(rs) / len(rs), 2),
+        "median": round(statistics.median(rs), 2),
+        "n_le_minus1": sum(r <= -1 for r in rs),
+        "n_ge_2": sum(r >= 2 for r in rs),
+        "max": round(max(rs), 2),
+        "min": round(min(rs), 2),
+    }
+
+
 def _month_pnl_totals(valued: list[dict]) -> dict:
     """毛/净盈亏、胜率/盈亏比、期望值、平均持有天数（只信 full 配平单）。"""
     gross_total = round(sum(c["gross_pnl"] for c in valued), 2)
@@ -200,7 +226,17 @@ def _month_pnl_totals(valued: list[dict]) -> dict:
         # 台账没有逐笔止损位，算不出 R —— 缺什么说什么，不拿金额冒充 R。
         "expectancy": round(net_total / len(valued), 2) if valued else None,
         "avg_hold": _avg_hold_days(valued),
+        "r_multiple": _r_multiples(valued),
     }
+
+
+def _r_line(r: dict) -> str:
+    if not r.get("n"):
+        return "- R 倍数：无有效配平单"
+    return (
+        f"- R 倍数（{r['basis']}，{r['n']} 笔）：平均 {r['mean']:+.2f}R、中位 {r['median']:+.2f}R；"
+        f"亏损超过 1R（止损偏慢或跳空）{r['n_le_minus1']} 笔、≥2R {r['n_ge_2']} 笔；最大 {r['max']:+.2f}R / 最小 {r['min']:+.2f}R"
+    )
 
 
 def _stock_attribution(valued: list[dict]) -> list[dict]:
@@ -480,6 +516,7 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
             "win_rate_pct": pnl["win_rate"],
             "pl_ratio": pnl["pl_ratio"],
             "expectancy_per_trade": pnl["expectancy"],
+            "r_multiple": pnl["r_multiple"],
             "avg_hold_days": pnl["avg_hold"],
             "stock_attribution": stock_attrib,
         },
@@ -543,6 +580,7 @@ def render_markdown(review: dict) -> str:
         f"- 胜率 {_fmt(real['win_rate_pct'], '%')}；盈亏比 {_fmt(real['pl_ratio'])}；"
         f"期望值（每笔净额）{_fmt(real['expectancy_per_trade'])}；"
         f"平均持有 {_fmt(real['avg_hold_days'], ' 天')}",
+        _r_line(real.get("r_multiple") or {}),
         f"- 本月成交 {real['n_trades']} 笔（买 {real['n_buys']} / 卖 {real['n_sells']}），"
         f"成交额 {real['amount_total']}，总费用 {real['fee_total']}；"
         "换手率 unavailable（缺平均权益基数）",
