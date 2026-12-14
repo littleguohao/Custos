@@ -224,3 +224,10 @@ git commit -m "batch b1 reads" && git push
   然后 `result_digest r52 artifacts/logs/remark_entry/_remark_entry__r52_v1.json --tag r52_v1 --write --backfill`。
 - **第 4 步** R50 ≥20% 波段逆向匹配（最后跑，只读挖掘 A∪B）：`uv run python -m custos.research swing_recall_study --warm-procs <物理核数-2> --score-workers <物理核数-2> --tag r50_v1`，
   然后 `result_digest r50 artifacts/logs/swing_recall/_swing_recall__r50_v1.json --tag r50_v1 --write --backfill`。
+
+## R56 组合层（owner 2026-12-14，TODO #117；只读挖掘 A∪B，不开批）
+
+- 命令：`uv run python -m custos.research portfolio_layer_study --warm-procs <物理核数-2> --score-workers <物理核数-2> --sim-procs <物理核数-2> --tag r56_v1`，
+  然后 `result_digest r56 artifacts/logs/portfolio_layer/_portfolio_layer__r56_v1.json --tag r56_v1 --write --backfill`。
+- 耗时（估）：信号集与 R47 相同，V0 分缓存与重放备忘命中时约 0.5~1 小时（组合模拟 36 格 × 20 / 200 种子 + 小市值描述臂的股本读数）；缓存失效时同 R47 冷启动约 4~5 小时。以 stderr `[TIME] warm` / `[TIME] sim` 为准。
+- 复核：`windows.*.cands_by_flip_day`（翻多后 3 日候选）、`grid.w5_eq_v0_c80.*.reach80_day3`（3 日到 80%）、`ordering_value`（V0 排序是否过随机池判定线）、`candidates`。
