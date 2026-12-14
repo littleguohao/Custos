@@ -49,8 +49,10 @@ def test_r50(tmp_path):
     assert d["missing"] == []
     md = rr.render(d)
     assert "线索判决" in md and "拦截漏斗" in md and "兑现" in md
-    # 判据量列（v0.458）：lift_low 进逐窗 pivot，note 为 lift_low 口径
+    # 判据量列（v0.458）：lift_low 进逐窗 pivot；note 用 v0.477 / v0.501 现行门槛
     assert "lift_low" in md and "保簇随机局部低点" in md
+    assert "簇稳健 95% 下界" in md and "逐年稳定" in md
+    assert "n≥1000" not in md
 
 
 def test_auto_fallback_on_every_repo_digest():

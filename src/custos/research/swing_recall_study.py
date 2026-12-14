@@ -1450,7 +1450,7 @@ def run_study(
         "provenance": pv.build(
             args,
             unit="R50",
-            criteria_version="v0.458",
+            criteria_version="v0.501",
             pre_reg_doc=RESEARCH_DIR / "R50_swing_winner_recall.md",
             data_last_date=max(
                 filter(None, (pv.last_date_of(per_code_of[w]) for w in wins)),

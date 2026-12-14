@@ -17,12 +17,11 @@
 | 111 | 格子进程内化（性能，最大一块）：score_evolution/strategy_grid 每格一个 backtest_factors 子进程、每格重载全宇宙（m2 实测 s3000 加载 45~53s/格）；改为进程内共享已加载 bars + 信号缓存逐格重打分（同 v0-lattice collect/score 拆分）。须金样逐位钉测、内存账重估 | P3 | 挂起 | R46 已改进程内实现、不再依赖；剩余受益者 = strategy_grid / R36 冻结读数 50 臂 / evolution_loop，等出现大规模格子跑数需求再做 | 性能排查 v0.401~0.403 |
 | 117 | 组合层新方向（R56 预注册草案）：选股无区分力 + 收益靠右尾 ⇒ 铺宽还是集中（top-N / 持仓数 / 单票仓位）× 0AMV 状态化仓位（含 #86 ④盈亏比排序服务仓位）；R3「召回瓶颈未研究」的接续 | P2 | 生产机 | R56 预注册定稿、工具已落地（v0.685 `portfolio_layer_study`）；生产机按 runbook「R56」跑 `--tag r56_v1`（缓存命中约 0.5~1 小时，估）+ `result_digest r56` 回填 | owner 2026-10-21 方向盘点；[R3](governance/research/R3_selection_discriminability_recall.md)；[准备文档](governance/research/portfolio_layer_prep.md) |
 | 80 | LLM 转岗：从「提数值表达式」改为「读失败模式、提机制假设」（证据：表达式提案不比随机好，Phase 1 诊断是机制级洞察）；原落点 R43 已 falsified | P3 | 挂起 | 落点改为 R49 线索清单 / R50 漏斗与兑现表（owner 2026-10-26）：两者出读数后由 LLM 读 `a_only`/漏斗流失段提机制假设、不碰数值，假设须另行预注册 | owner 2026-10-14 / 2026-10-26 |
-| 119 | R50 ≥20% 波段逆向匹配工具 `swing_recall_study`（ZigZag 波段 + B1 L1~L4 / QN 12 门召回、精度 lift、提前量、漏斗、兑现）；排期在第二批之后最后跑 | P3 | 生产机 | 前置已满足（#121 于 2026-12-10 闭环）；第二批前三步读完后最后跑（runbook「第二批」第 4 步 `swing_recall_study --tag r50_v1`）+ 摘要入库 | [R50](governance/research/R50_swing_winner_recall.md) |
 | 120 | holdout 跟踪月报：汇总选股练习台账 / plan 影子台账 / trade_counterfactual，按月报现行规则在 2026-09-05 后的表现（大单率 / 大亏率 / 胜率 / 盈亏比 / 与回测分布对照）；纯描述、不作判据、不改规则 | P2 | 生产机 | 工具已落地 v0.455（月报附录 + 伴生 JSON，契约已登记）；生产机月度节点跑 `monthly_review` 自动生成，首月（2026-10）复核格式与读数 | owner 2026-10-26 |
 | 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机跑 `data_coverage_probe --tdx-root <通达信根> --minute --out artifacts/logs/data_coverage_probe_minute.json`（v0.684，看分钟线首日与覆盖段）；② 与 #144 一起定用途与盘中执行 | owner 2026-11-30 |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
 | 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
-| 143 | 第二批跑完后清 core 侧旧实现：position_plans 同步不再在补仓后重算止损（v0.547）、删 `restop_averaged` 与 `scripts/dev/restop_averaged_plans.py`、改模块 docstring | P2 | coder | 等第二批四步跑完再改（改 `core/**` 会让 V0 分缓存整体失效）；v0.682 判定侧已按首次买入止损价判，计划里的摊薄止损价不再被读 | owner 2026-12-11 |
+| 143 | 第二批跑完后清 core 侧旧实现：position_plans 同步不再在补仓后重算止损（v0.547）、删 `restop_averaged` 与 `scripts/dev/restop_averaged_plans.py`、改模块 docstring | P2 | coder | 前置已满足（第二批四步于 2026-12-15 完成）；可开始删除旧实现；v0.682 判定侧已按首次买入止损价判，计划里的摊薄止损价不再被读 | owner 2026-12-11 |
 | 144 | 右侧入场 + 底仓 1/2 慢出场 + 另 1/2 按 60 分钟 KDJ / BBI 高抛低吸（owner 2026-12-11「赢家拿不住」） | P1 | 生产机 | 口径已定，见 R55 预注册草案；R47 / R52 已判否（先验偏负，已记进 R55）。下一步：#134 探针看分钟线深度 → 定窗口 / 判据 → 60 分钟图集校准 → 写工具 | owner 2026-12-11 |
 
 ## 已闭环索引
@@ -146,6 +145,7 @@
 | 115 | R48 挖掘段跑数 | 2026-12-13 | v0.439 工具 / v0.501 判据；`r48_v1` candidate=`mcap_small`（按幸存者偏差降 L1）；results/R48/r48_v1；判定段未读、不改 live |
 | 116 | 开发机挖掘段数据快照 | 2026-10-29 | v0.453 导出+快照模式+硬闸；验收三轮后 owner 选 (b) 接受 tick 级微差，v0.468 容差口径对拍通过（严格 0 / 翻转 0 / 缺 0）；正式读数仍以生产机为准 |
 | 118 | R49 逆向画像跑数 | 2026-12-13 | v0.443 工具 / v0.501 判据；`r49_v1` leads（L1，20 条 lead_robust；q95=0 已注记）；results/R49/r49_v1；线索另行预注册、不改 live |
+| 119 | R50 ≥20% 波段逆向匹配 | 2026-12-15 | v0.456 工具 / v0.458、v0.477、v0.501 判据；`r50_v1` leads（L1，唯一 `qn_kdj_neg_day`；q95=0 已注记）；results/R50/r50_v1；v0.686 仅修元数据；不改 live |
 | 121 | 信号参数定义校准（P0） | 2026-12-10 | v0.677 口径收尾（calibration_inventory「#121 收尾」）；观察项挪 #142 |
 | 122 | R51 0AMV 状态机行为（探索） | 2026-11-11 | v0.511 工具；R51 判毕（①~④ 描述在案，⑤ 证据不足），results/R51/r51_v1 |
 | 123 | 定义校准扩展批（macd_technics / 阴阳量与红肥绿瘦 / RD、SB / s_shape、perfect_b1_fit） | 2026-12-11 | 影响评分的已上 live（最近 v0.670）；RD、perfect_b1_fit 退出人工校准；SB v2 v0.680；s_shape 改沙漏后的 B1 v0.681（证据标记） |

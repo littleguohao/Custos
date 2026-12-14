@@ -866,6 +866,7 @@ class TestYearlyStabilityV0501:
 
     def test_report_has_yearly_blocks(self):
         rep = _world_run(0, edge=True)
+        assert rep["provenance"]["criteria_version"] == "v0.501"
         o = rep["objects"]["b1_l1"]
         assert "yearly_b" in o and "qualify_b" in o
         wb = o["windows"]["mining_b"]

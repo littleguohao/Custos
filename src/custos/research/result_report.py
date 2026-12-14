@@ -882,9 +882,9 @@ REPORTS: dict[str, dict[str, Any]] = {
     },
     "r50": {
         "title": "R50 ≥20% 波段逆向匹配 · 探索报告",
-        "note": "探索性：召回/精度 lift/时点/漏斗/兑现全为描述性读数；lead_robust = A 合格（n≥1000 ∧ lift_low>1.2）"
-        "且 B 同门槛复现，且 min(lift_low_A, lift_low_B) 过 16 对象 max 的保簇随机局部低点零假设 q95（v0.458：判据量 lift_low"
-        " = 精度 ÷ 局部低点精确基线；lift 对分层随机 bar 基线，只作描述）。线索只供预注册，不是判决。",
+        "note": "探索性：召回/精度 lift/时点/漏斗/兑现全为描述性读数；lead_robust = A/B 各有效簇数 ≥30 且 lift_low 簇稳健 95% 下界 >1.2，"
+        "B 另须 2022~2025 逐年稳定，且 min(lift_low_A, lift_low_B) 过 16 对象 max 的保簇随机局部低点零假设 q95"
+        "（v0.458：lift_low = 精度 ÷ 局部低点精确基线；v0.477：资格改簇下界；v0.501：B 加逐年门；lift 对分层随机 bar 基线，只作描述）。线索只供预注册，不是判决。",
         "sections": [
             {
                 "type": "kv",
