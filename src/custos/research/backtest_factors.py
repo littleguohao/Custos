@@ -3143,9 +3143,12 @@ def _bbi_exit_step(
     consec_below: int,
     bbi_exit_consec: int,
     entry: float,
+    bbi_exit_band: float = 0.0,
 ) -> tuple[bool, int, Optional[int], float, Optional[tuple[int, str, float]]]:
     """② 收盘 BBI 通道单步：②a 双中大阳分批止盈 + ②b 连破清仓。
 
+    ``bbi_exit_band``（v0.689，R57）：跌破判定线 = BBI × (1 − band)，收盘低于它才计一次跌破；
+    落在 BBI 与判定线之间算未跌破（连破计数清零）。0 = 现行逐位不变。
     返回更新后的 ``(has_above, consec_below, scaled_at, scaled_ret, 出场信号)``；
     出场信号为 ``(exit_bar, reason, price)`` 或 None（``b != b`` 排除 NaN）。
     """
@@ -3159,7 +3162,7 @@ def _bbi_exit_step(
         if close[j] > b:
             has_above = True
             consec_below = 0
-        elif close[j] < b:
+        elif close[j] < b * (1.0 - bbi_exit_band):
             if has_above:
                 consec_below += 1
                 if bbi_exit_consec > 0 and consec_below >= bbi_exit_consec:
@@ -3229,8 +3232,12 @@ def simulate_b1_trade(
     qsx: Optional[pd.Series] = None,
     qsx_exit_consec: int = 0,
     entry_timing: str = "close",
+    bbi_exit_band: float = 0.0,
 ) -> dict[str, Any]:
     """B1 交易规则模拟：买入当日收盘进场。
+
+    ``bbi_exit_band``（v0.689，R57 出场按波动缩放）：BBI 连破清仓的跌破判定线下移到 BBI × (1 − band)；
+    0（缺省）= 现行逐位不变。只影响 ②b 连破清仓，不影响站上判定与双中大阳分批。
 
     ``entry_timing``（v0.505，借鉴 qteasy ``use_latest_data_cycle``——进场口径显式化）：
     ``"close"``（缺省，逐位不变）= 信号日收盘成交；``"next_open"`` = 信号日收盘出信号、**次日开盘**成交
@@ -3461,6 +3468,7 @@ def simulate_b1_trade(
             consec_below,
             bbi_exit_consec,
             entry,
+            bbi_exit_band,
         )
         if bbi_sig is not None:
             return _exit(bbi_sig[0], bbi_sig[1], bbi_sig[2])

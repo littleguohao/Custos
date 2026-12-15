@@ -232,3 +232,11 @@ git commit -m "batch b1 reads" && git push
 - 耗时（估）：信号集与 R47 相同，V0 分缓存与重放备忘命中时约 0.5~1 小时（组合模拟 36 格 × 20 / 200 种子 + 小市值描述臂的股本读数）；缓存失效时同 R47 冷启动约 4~5 小时。以 stderr `[TIME] warm` / `[TIME] sim` 为准。
 - 复核：`windows.*.cands_by_flip_day`（翻多后 3 日候选）、`grid.w5_eq_v0_c80.*.reach80_day3`（3 日到 80%）、`ordering_value`（V0 排序是否过随机池判定线）、`candidates`。
 - 结果（2026-12-15，`r56_v1`）：`w8_risk_rnd_c100` / `w8_eq_rnd_c100` 两格挖掘段 candidate（L2）；V0 排序 18 格全部 C4 confirmed_fail，50bp 下两候选仍胜参照；判定段未读、live 不变，TODO #117 闭环。
+
+## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
+
+- 命令：`uv run python -m custos.research vol_exit_study --warm-procs <物理核数-2> --tag r57_v1`，
+  然后 `result_digest r57 artifacts/logs/vol_exit/_vol_exit__r57_v1.json --tag r57_v1 --write --backfill`。
+- 耗时（估）：不需要 V0 分；开发机 200 票端到端 94 秒（10 进程）⇒ 全宇宙约 1 小时（逐信号 46 档重放 + 200 随机臂查表）。以 stderr `[R57] k/N` 进度为准。
+- 复核：`sigma_med`、`n_no_sigma`（不足 120 根）、`n_edge_dropped`、`arms.*.c4`、`arms.V1/V2.beats_fixed_twin`、`desc.*.*.terciles_sigma120`、`desc.*.*.exit_mix`。
+

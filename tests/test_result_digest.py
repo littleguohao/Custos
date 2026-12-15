@@ -301,6 +301,12 @@ def test_r52(tmp_path):
     _assert_complete("r52", _dump(tmp_path, "r52", tre.world_report(tmp_path)))
 
 
+def test_r57(tmp_path):
+    import test_vol_exit_study as tve
+
+    _assert_complete("r57", _dump(tmp_path, "r57", tve.world_report(tmp_path)))
+
+
 def test_r56(tmp_path):
     import test_portfolio_layer_study as tpl
 
