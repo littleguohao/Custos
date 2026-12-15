@@ -1,8 +1,8 @@
 # R56 · B1 组合层：持仓宽度 × 仓位方式 × 排序 × 0AMV 状态化仓位（预注册）
 
 > **家族**：组合层（交易集与出场钉死现行，只改「同时拿几只、每只多大、满了先拿哪只、什么时候多放仓位」）　|
-> **证据等级**：L0（预注册定稿：owner 2026-12-14 定参照格 / 宽度上限 / 0AMV 爬坡 / 小市值臂；功效按开发机快照冒烟回填；工具 ✅ v0.685，正式读数未出）　|
-> **状态**：📋 预注册定稿 + 工具 ✅（v0.685，`portfolio_layer_study`，2026-12-14）；待生产机全宇宙跑挖掘 A / B（TODO #117）　|
+> **证据等级**：L2（双挖掘窗 + 200 随机排序种子 + 结构判据；判定段未读；小市值描述臂另为 L1）　|
+> **状态**：✅ **挖掘段 candidate（2026-12-15，`r56_v1`）**——`w8_risk_rnd_c100` / `w8_eq_rnd_c100` 两格过 C1~C4；判定段未读、不开批、不改 live；工具 v0.685；TODO #117 闭环，后续冻结配置由 owner 发令　|
 > **依赖**：上游：R1（组合层基线与平分种子区间，TODO #107 `tie_seed_r1r2`）｜R45（V0 每日 3 仓组合两窗都亏）｜R35 / R42 / R46（打分排序无效、分档调仓证伪）｜R47（现行出场在浮盈保护网格里最好）｜R48（`mcap_small` 挖掘段 candidate，L1）｜R49（流动性越高 margin 越低，描述）｜R51 ②（空翻多后 10 日内翻回空头 A 64% / B 39%）｜准备文档 [`portfolio_layer_prep.md`](portfolio_layer_prep.md)｜工具 `backtest_factors.simulate_portfolio_topn` / `scan_portfolio_grid`（v0.460）
 > 索引与主图见 [`README.md`](README.md)。
 
@@ -22,15 +22,14 @@ B1 在交易层有正 margin（R47 参照格合并 5.71pp），到了组合层�
 
 ## 结论
 
-尚未正式跑数。预注册已定稿：参照格、宽度上限、0AMV 第三档、小市值臂由 owner 2026-12-14 定；功效按开发机快照 1000 只票冒烟回填（只用离散度和逐年方差，冒烟看到的效应方向不改网格和判据，见预注册修订）。工具已落地（v0.685），待生产机全宇宙跑挖掘 A / B。
-在本单元读数出来之前，live 的总仓位上限（做多 80% / 防守 30%）、单票 20% 上限都不改。
+**✅ 挖掘段 candidate（L2，2026-12-15，`r56_v1`）。** 全量 5,589 票、候选交易 A 190,703 / B 380,980 笔；两格过 C1~C4。判定段未读，live 做多 80% / 防守 30% 与单票 20% 上限均不变。
 
 | 问题 | 机械判决 | 实质读数 | 不能读成什么 |
 |---|---|---|---|
-| ① 有没有更好的组合配置（C1~C4） | 未跑 | — | — |
-| ② 铺宽还是集中 | 未跑（描述） | — | — |
-| ③ V0 排序 vs 随机 | 未跑 | — | — |
-| ④ 0AMV 状态化仓位 | 未跑 | — | — |
+| ① 有没有更好的组合配置（C1~C4） | `w8_risk_rnd_c100`、`w8_eq_rnd_c100` 两格 candidate；其余非参照格 falsified | 参照格 calmar A/B=0.026/−0.056；固定风险格 0.112/0.277（逐年胜 13/17、4/4），等权格 0.105/0.301（12/17、4/4）。两格回撤均不比参照深 5pp，50bp 下仍双窗胜参照 | 只是挖掘段候选，须冻结配置、owner 发令并入批判定；不能直接改 live |
+| ② 铺宽还是集中 | 正式候选都落在宽度 8；宽度 10 / 20 只作描述，不进候选 | 小市值描述臂 `w8_eq_mcap_c80` calmar A/B=0.301/0.424，但同窗重复使用 R48 发现，且 2026 描述段收益 −14.5%，只作 L1 描述 | 不能据此推出宽度 10 / 20 可上 live，也不能把小市值描述臂当成独立证据 |
+| ③ V0 排序 vs 随机 | 18 个 V0 排序格 C4 全部 confirmed_fail | 候选虽都带 `rnd`，含义是 V0 没有超过同结构随机排序 200 种子判定线，不是「随机选股有 alpha」；候选信息在宽度与仓位结构 | 不把随机排序当实盘规则；不推翻 R35「V0 只作粗过滤」的既有结论 |
+| ④ 0AMV 状态化仓位 | 两候选均为恒 100%，恒 80% 与 3 日爬坡格无候选 | 参照格 3 日内到 80% 的做多段占比 A 58.4% / B 69.7%；说明按现行入场，owner 的 2~3 日爬坡目标并非总能实现 | 不把恒 100% 当成已验证的仓位建议；结构维度没有天然零假设，须等判定段终审 |
 
 ---
 
@@ -119,4 +118,821 @@ B1 在交易层有正 margin（R47 参照格合并 5.71pp），到了组合层�
 
 ### 回填区（跑数摘要）
 
-（未跑）
+<!-- digest:results/R56/r56_v1.json -->
+**跑数摘要** `r56_v1`（kind=r56，产物 `_portfolio_layer__r56_v1.json` sha256 `64b49f2e549453f0`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `candidates` | ["w8_risk_rnd_c100", "w8_eq_rnd_c100"] |
+| `cells.w3_eq_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_rnd_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.10406551601668247, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.22304779790890922, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w3_eq_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.2134939773235884, 1.065724977031365], "mining_b": [0.9650352661648727, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_eq_rnd_c100.verdict` | "falsified" |
+| `cells.w3_eq_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.10174744224136201, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.22304779790890922, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w3_eq_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.2134137500103295, 1.065724977031365], "mining_b": [0.9650352661648727, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_eq_rnd_c80.verdict` | "falsified" |
+| `cells.w3_eq_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.056835955589521196, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.1820850030485905, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w3_eq_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.1663815938301192, 1.065724977031365], "mining_b": [0.9959658836701571, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_eq_rnd_ramp.verdict` | "falsified" |
+| `cells.w3_eq_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.03618562297677724, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.09952004471043899, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_eq_v0_c100.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_c100"], "ok": false, "tail_enrich": {"mining_a": [0.9616657640640338, 1.065724977031365], "mining_b": [0.7317398551717895, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03618562297677724, "pass": false, "pool_n": 200, "pool_p50": 0.10406551601668247, "threshold": 0.25724522180688725}, "mining_b": {"calmar": -0.09952004471043899, "pass": false, "pool_n": 200, "pool_p50": 0.22304779790890922, "threshold": 0.8875644871973521}}} |
+| `cells.w3_eq_v0_c100.verdict` | "falsified" |
+| `cells.w3_eq_v0_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_v0_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.03926812484456188, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.09952004471043899, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_eq_v0_c80.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_c80"], "ok": false, "tail_enrich": {"mining_a": [0.9652176288872001, 1.065724977031365], "mining_b": [0.7317398551717895, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_v0_c80.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03926812484456188, "pass": false, "pool_n": 200, "pool_p50": 0.10174744224136201, "threshold": 0.25724522180688725}, "mining_b": {"calmar": -0.09952004471043899, "pass": false, "pool_n": 200, "pool_p50": 0.22304779790890922, "threshold": 0.8875644871973521}}} |
+| `cells.w3_eq_v0_c80.verdict` | "falsified" |
+| `cells.w3_eq_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_eq_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.06775330758230977, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.0006350169234849443, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_eq_v0_ramp.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_ramp"], "ok": false, "tail_enrich": {"mining_a": [0.9493418554187365, 1.065724977031365], "mining_b": [0.6075495745016077, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_eq_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.06775330758230977, "pass": false, "pool_n": 200, "pool_p50": 0.056835955589521196, "threshold": 0.19702486932438765}, "mining_b": {"calmar": -0.0006350169234849443, "pass": false, "pool_n": 200, "pool_p50": 0.1820850030485905, "threshold": 1.226724466358766}}} |
+| `cells.w3_eq_v0_ramp.verdict` | "falsified" |
+| `cells.w3_risk_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_rnd_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11050967705329859, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 9, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.22222556566883284, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w3_risk_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.2134939773235884, 1.065724977031365], "mining_b": [0.9650352661648727, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_risk_rnd_c100.verdict` | "falsified" |
+| `cells.w3_risk_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11050967705329859, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 9, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.22222556566883284, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w3_risk_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.2134939773235884, 1.065724977031365], "mining_b": [0.9650352661648727, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_risk_rnd_c80.verdict` | "falsified" |
+| `cells.w3_risk_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11090837271162501, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.22222556566883284, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w3_risk_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.2089292711474693, 1.065724977031365], "mining_b": [0.9650352661648727, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w3_risk_rnd_ramp.verdict` | "falsified" |
+| `cells.w3_risk_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.04889405755966131, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.07916462889426253, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_risk_v0_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_c100"], "ok": true, "tail_enrich": {"mining_a": [0.9616657640640338, 1.065724977031365], "mining_b": [0.7317398551717895, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04889405755966131, "pass": false, "pool_n": 200, "pool_p50": 0.11050967705329859, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}} |
+| `cells.w3_risk_v0_c100.verdict` | "falsified" |
+| `cells.w3_risk_v0_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_v0_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.04889405755966131, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.07916462889426253, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_risk_v0_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_c80"], "ok": true, "tail_enrich": {"mining_a": [0.9616657640640338, 1.065724977031365], "mining_b": [0.7317398551717895, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_v0_c80.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04889405755966131, "pass": false, "pool_n": 200, "pool_p50": 0.11050967705329859, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}} |
+| `cells.w3_risk_v0_c80.verdict` | "falsified" |
+| `cells.w3_risk_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w3_risk_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.047519251406684615, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.07916462889426253, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w3_risk_v0_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_ramp"], "ok": true, "tail_enrich": {"mining_a": [0.9634384228591426, 1.065724977031365], "mining_b": [0.7317398551717895, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w3_risk_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.047519251406684615, "pass": false, "pool_n": 200, "pool_p50": 0.11090837271162501, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}} |
+| `cells.w3_risk_v0_ramp.verdict` | "falsified" |
+| `cells.w5_eq_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_eq_rnd_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.08839701862803614, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 11, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.26790283786821295, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w5_eq_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w3_eq_rnd_c100", "w8_eq_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.2095150329764406, 1.065724977031365], "mining_b": [1.0345505183886137, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_eq_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_eq_rnd_c100.verdict` | "falsified" |
+| `cells.w5_eq_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_eq_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.09645853242364337, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 9, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.24828763734567183, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w5_eq_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w3_eq_rnd_c80", "w8_eq_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.2036639261199182, 1.065724977031365], "mining_b": [1.032126548101855, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_eq_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_eq_rnd_c80.verdict` | "falsified" |
+| `cells.w5_eq_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_eq_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.048390051444740054, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 6, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.1812236250040274, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w5_eq_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w3_eq_rnd_ramp", "w8_eq_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.1173014466360862, 1.065724977031365], "mining_b": [0.9735004877978978, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_eq_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_eq_rnd_ramp.verdict` | "falsified" |
+| `cells.w5_eq_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_eq_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.03434928016820294, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": false, "calmar": -0.07202452935840042, "calmar_ref": -0.0557062466969345, "dd_ok": false, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w5_eq_v0_c100.C3` | {"neighbor_ok": true, "neighbors": ["w3_eq_v0_c100", "w8_eq_v0_c100"], "ok": true, "tail_enrich": {"mining_a": [1.0436699013130593, 1.065724977031365], "mining_b": [0.6964984427282906, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_eq_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03434928016820294, "pass": false, "pool_n": 200, "pool_p50": 0.08839701862803614, "threshold": 0.22346991613422057}, "mining_b": {"calmar": -0.07202452935840042, "pass": false, "pool_n": 200, "pool_p50": 0.26790283786821295, "threshold": 0.8422478473705312}}} |
+| `cells.w5_eq_v0_c100.verdict` | "falsified" |
+| `cells.w5_eq_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_eq_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": false, "calmar": 0.016235473854854188, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 6, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.08540646434438677, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w5_eq_v0_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w3_eq_v0_ramp", "w8_eq_v0_ramp"], "ok": true, "tail_enrich": {"mining_a": [0.9678979637411942, 1.065724977031365], "mining_b": [0.686468385210064, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_eq_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.016235473854854188, "pass": false, "pool_n": 200, "pool_p50": 0.048390051444740054, "threshold": 0.15120702214124593}, "mining_b": {"calmar": 0.08540646434438677, "pass": false, "pool_n": 200, "pool_p50": 0.1812236250040274, "threshold": 0.7934073833910915}}} |
+| `cells.w5_eq_v0_ramp.verdict` | "falsified" |
+| `cells.w5_risk_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_rnd_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.1118176184047549, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.24201727797871964, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w5_risk_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w3_risk_rnd_c100", "w8_risk_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.1890407285053843, 1.065724977031365], "mining_b": [0.998044364151549, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_risk_rnd_c100.verdict` | "falsified" |
+| `cells.w5_risk_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11118309245374605, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.24201727797871964, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w5_risk_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w3_risk_rnd_c80", "w8_risk_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.1890407285053843, 1.065724977031365], "mining_b": [0.998044364151549, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_risk_rnd_c80.verdict` | "falsified" |
+| `cells.w5_risk_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.07839540985166811, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.24343418844614073, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w5_risk_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w3_risk_rnd_ramp", "w8_risk_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.1738889731038178, 1.065724977031365], "mining_b": [1.0530921633649215, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w5_risk_rnd_ramp.verdict` | "falsified" |
+| `cells.w5_risk_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.04931263026648233, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 9, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.041577589612537214, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w5_risk_v0_c100.C3` | {"neighbor_ok": true, "neighbors": ["w3_risk_v0_c100", "w8_risk_v0_c100"], "ok": true, "tail_enrich": {"mining_a": [1.0173683203846706, 1.065724977031365], "mining_b": [0.7859031834969297, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04931263026648233, "pass": false, "pool_n": 200, "pool_p50": 0.1118176184047549, "threshold": 0.23405109133864363}, "mining_b": {"calmar": -0.041577589612537214, "pass": false, "pool_n": 200, "pool_p50": 0.24201727797871964, "threshold": 0.8306158949035568}}} |
+| `cells.w5_risk_v0_c100.verdict` | "falsified" |
+| `cells.w5_risk_v0_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_v0_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.04931263026648233, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 9, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.041577589612537214, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 2, "years_ok": false}}} |
+| `cells.w5_risk_v0_c80.C3` | {"neighbor_ok": true, "neighbors": ["w3_risk_v0_c80", "w8_risk_v0_c80"], "ok": true, "tail_enrich": {"mining_a": [1.0173683203846706, 1.065724977031365], "mining_b": [0.7859031834969297, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_v0_c80.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04931263026648233, "pass": false, "pool_n": 200, "pool_p50": 0.11118309245374605, "threshold": 0.23405109133864363}, "mining_b": {"calmar": -0.041577589612537214, "pass": false, "pool_n": 200, "pool_p50": 0.24201727797871964, "threshold": 0.8306158949035568}}} |
+| `cells.w5_risk_v0_c80.verdict` | "falsified" |
+| `cells.w5_risk_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w5_risk_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.06540845830467565, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.0482433551539931, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w5_risk_v0_ramp.C3` | {"neighbor_ok": false, "neighbors": ["w3_risk_v0_ramp", "w8_risk_v0_ramp"], "ok": false, "tail_enrich": {"mining_a": [1.0230281476543257, 1.065724977031365], "mining_b": [0.7190901078558645, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w5_risk_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.06540845830467565, "pass": false, "pool_n": 200, "pool_p50": 0.07839540985166811, "threshold": 0.19792396777996982}, "mining_b": {"calmar": -0.0482433551539931, "pass": false, "pool_n": 200, "pool_p50": 0.24343418844614073, "threshold": 0.963385961564375}}} |
+| `cells.w5_risk_v0_ramp.verdict` | "falsified" |
+| `cells.w8_eq_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_rnd_c100.C2` | {"ok": true, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.10501803919935297, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 12, "years_ok": true}, "mining_b": {"beats_ref": true, "calmar": 0.3006640932030665, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_eq_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.182538231297225, 1.065724977031365], "mining_b": [1.004909601637522, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_eq_rnd_c100.verdict` | "candidate" |
+| `cells.w8_eq_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11132336546477975, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 11, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.2783360895249906, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_eq_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.18872382013001, 1.065724977031365], "mining_b": [1.02359323134478, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_eq_rnd_c80.verdict` | "falsified" |
+| `cells.w8_eq_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.057495129998480846, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.23948344783748818, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w8_eq_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_eq_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.1183561372273318, 1.065724977031365], "mining_b": [0.9905595662428515, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_eq_rnd_ramp.verdict` | "falsified" |
+| `cells.w8_eq_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.037389369027773726, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 8, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.024628085509004013, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w8_eq_v0_c100.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_c100"], "ok": false, "tail_enrich": {"mining_a": [1.0314372858339156, 1.065724977031365], "mining_b": [0.8250699628415032, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.037389369027773726, "pass": false, "pool_n": 200, "pool_p50": 0.10501803919935297, "threshold": 0.21552045119121452}, "mining_b": {"calmar": 0.024628085509004013, "pass": false, "pool_n": 200, "pool_p50": 0.3006640932030665, "threshold": 0.8276489940958988}}} |
+| `cells.w8_eq_v0_c100.verdict` | "falsified" |
+| `cells.w8_eq_v0_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_v0_c80.C2` | {"ok": true, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.05116648592908639, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 13, "years_ok": true}, "mining_b": {"beats_ref": true, "calmar": 0.03348214955006977, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_eq_v0_c80.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_c80"], "ok": false, "tail_enrich": {"mining_a": [1.069968775592507, 1.065724977031365], "mining_b": [0.8262691822453732, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_v0_c80.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.05116648592908639, "pass": false, "pool_n": 200, "pool_p50": 0.11132336546477975, "threshold": 0.20950022067127325}, "mining_b": {"calmar": 0.03348214955006977, "pass": false, "pool_n": 200, "pool_p50": 0.2783360895249906, "threshold": 0.8361995412276215}}} |
+| `cells.w8_eq_v0_c80.verdict` | "falsified" |
+| `cells.w8_eq_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_eq_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": false, "calmar": 0.005363649054806556, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.03134049519456679, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 1, "years_ok": false}}} |
+| `cells.w8_eq_v0_ramp.C3` | {"neighbor_ok": false, "neighbors": ["w5_eq_v0_ramp"], "ok": false, "tail_enrich": {"mining_a": [0.878930592960177, 1.065724977031365], "mining_b": [0.6628167410539656, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_eq_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.005363649054806556, "pass": false, "pool_n": 200, "pool_p50": 0.057495129998480846, "threshold": 0.1399999932842618}, "mining_b": {"calmar": -0.03134049519456679, "pass": false, "pool_n": 200, "pool_p50": 0.23948344783748818, "threshold": 0.7083893469812516}}} |
+| `cells.w8_eq_v0_ramp.verdict` | "falsified" |
+| `cells.w8_risk_rnd_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_rnd_c100.C2` | {"ok": true, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11152598372855127, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 13, "years_ok": true}, "mining_b": {"beats_ref": true, "calmar": 0.2768366859457564, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_risk_rnd_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_c100"], "ok": true, "tail_enrich": {"mining_a": [1.165160932263742, 1.065724977031365], "mining_b": [1.0147598303880483, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_rnd_c100.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_risk_rnd_c100.verdict` | "candidate" |
+| `cells.w8_risk_rnd_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_rnd_c80.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.11132336546477975, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 11, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.27833608952499, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_risk_rnd_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_c80"], "ok": true, "tail_enrich": {"mining_a": [1.18872382013001, 1.065724977031365], "mining_b": [1.02359323134478, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_rnd_c80.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_risk_rnd_c80.verdict` | "falsified" |
+| `cells.w8_risk_rnd_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_rnd_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.057495129998480846, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.23948344783748823, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 3, "years_ok": true}}} |
+| `cells.w8_risk_rnd_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_rnd_ramp"], "ok": true, "tail_enrich": {"mining_a": [1.1183561372273318, 1.065724977031365], "mining_b": [0.9905595662428515, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_rnd_ramp.C4` | {"applicable": false, "note": "结构维度无天然零假设（预注册）", "state": "confirmed_pass"} |
+| `cells.w8_risk_rnd_ramp.verdict` | "falsified" |
+| `cells.w8_risk_v0_c100.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_v0_c100.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.0428403530406717, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 10, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": 0.06403388224364936, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_risk_v0_c100.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_c100"], "ok": true, "tail_enrich": {"mining_a": [1.0108848360563476, 1.065724977031365], "mining_b": [0.85808548151258, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_v0_c100.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.0428403530406717, "pass": false, "pool_n": 200, "pool_p50": 0.11152598372855127, "threshold": 0.20994027938260557}, "mining_b": {"calmar": 0.06403388224364936, "pass": false, "pool_n": 200, "pool_p50": 0.2768366859457564, "threshold": 0.784619261691666}}} |
+| `cells.w8_risk_v0_c100.verdict` | "falsified" |
+| `cells.w8_risk_v0_c80.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_v0_c80.C2` | {"ok": true, "windows": {"mining_a": {"beats_ref": true, "calmar": 0.05116648592908639, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 13, "years_ok": true}, "mining_b": {"beats_ref": true, "calmar": 0.03348214955006977, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 4, "years_ok": true}}} |
+| `cells.w8_risk_v0_c80.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_c80"], "ok": true, "tail_enrich": {"mining_a": [1.069968775592507, 1.065724977031365], "mining_b": [0.8262691822453732, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_v0_c80.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.05116648592908639, "pass": false, "pool_n": 200, "pool_p50": 0.11132336546477975, "threshold": 0.20950022067127325}, "mining_b": {"calmar": 0.03348214955006977, "pass": false, "pool_n": 200, "pool_p50": 0.27833608952499, "threshold": 0.8361995412276222}}} |
+| `cells.w8_risk_v0_c80.verdict` | "falsified" |
+| `cells.w8_risk_v0_ramp.C1` | {"b_years_full": true, "min_taken": 100, "ok": true} |
+| `cells.w8_risk_v0_ramp.C2` | {"ok": false, "windows": {"mining_a": {"beats_ref": false, "calmar": 0.005363649054806365, "calmar_ref": 0.02613952504296955, "dd_ok": true, "n_years": 17, "year_wins": 7, "years_ok": false}, "mining_b": {"beats_ref": true, "calmar": -0.03134049519456697, "calmar_ref": -0.0557062466969345, "dd_ok": true, "n_years": 4, "year_wins": 1, "years_ok": false}}} |
+| `cells.w8_risk_v0_ramp.C3` | {"neighbor_ok": true, "neighbors": ["w5_risk_v0_ramp"], "ok": true, "tail_enrich": {"mining_a": [0.878930592960177, 1.065724977031365], "mining_b": [0.6628167410539656, 0.6372003192858968]}, "tail_ok": true} |
+| `cells.w8_risk_v0_ramp.C4` | {"applicable": true, "m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.005363649054806365, "pass": false, "pool_n": 200, "pool_p50": 0.057495129998480846, "threshold": 0.1399999932842618}, "mining_b": {"calmar": -0.03134049519456697, "pass": false, "pool_n": 200, "pool_p50": 0.23948344783748823, "threshold": 0.7083893469812519}}} |
+| `cells.w8_risk_v0_ramp.verdict` | "falsified" |
+| `cost_sensitivity` | {"base_bps": 25.0, "side_bps": 50.0, "windows": {"mining_a": {"beats_ref_side": {"w8_eq_rnd_c100": true, "w8_risk_rnd_c100": true}, "calmar_side": {"w5_eq_v0_c80": -0.0030059811962922906, "w8_eq_rnd_c100": 0.05948960570637988, "w8_risk_rnd_c100": 0.07343588481889624}}, "mining_b": {"beats_ref_side": {"w8_eq_rnd_c100": true, "w8_risk_rnd_c100": true}, "calmar_side": {"w5_eq_v0_c80": -0.06219842446469273, "w8_eq_rnd_c100": 0.2510607420850048, "w8_risk_rnd_c100": 0.23058585749587523}}}} |
+| `criteria_version` | "v0.685" |
+| `desc.w10_eq_v0_c80.mining_a.cagr` | 0.019216243993375626 |
+| `desc.w10_eq_v0_c80.mining_a.calmar` | {"max": 0.05495438072801882, "min": 0.012215989063906682, "p50": 0.03608392230485315} |
+| `desc.w10_eq_v0_c80.mining_a.maxdd` | 0.5266818134400932 |
+| `desc.w10_eq_v0_c80.mining_b.cagr` | 0.017738083460441256 |
+| `desc.w10_eq_v0_c80.mining_b.calmar` | {"max": 0.1303196177370337, "min": -0.006551626667827497, "p50": 0.05769190943627854} |
+| `desc.w10_eq_v0_c80.mining_b.maxdd` | 0.32951218665866006 |
+| `desc.w20_eq_v0_c80.mining_a.cagr` | 0.04417128095033951 |
+| `desc.w20_eq_v0_c80.mining_a.calmar` | {"max": 0.10001475495062793, "min": 0.07292584665863411, "p50": 0.08956042440825149} |
+| `desc.w20_eq_v0_c80.mining_a.maxdd` | 0.4940083685340504 |
+| `desc.w20_eq_v0_c80.mining_b.cagr` | 0.03435144636874177 |
+| `desc.w20_eq_v0_c80.mining_b.calmar` | {"max": 0.1804094848519503, "min": 0.08316328442527729, "p50": 0.11352666952501803} |
+| `desc.w20_eq_v0_c80.mining_b.maxdd` | 0.3009461427863591 |
+| `desc.w3_eq_mcap_c80.mining_a.cagr` | 0.11101402631386659 |
+| `desc.w3_eq_mcap_c80.mining_a.calmar` | {"max": 0.24350814625051256, "min": 0.19486621107725424, "p50": 0.2229189640614627} |
+| `desc.w3_eq_mcap_c80.mining_a.maxdd` | 0.4981888222087173 |
+| `desc.w3_eq_mcap_c80.mining_b.cagr` | 0.10761104635859309 |
+| `desc.w3_eq_mcap_c80.mining_b.calmar` | {"max": 0.2520535760572854, "min": 0.2520535760572854, "p50": 0.2520535760572854} |
+| `desc.w3_eq_mcap_c80.mining_b.maxdd` | 0.42693719344071446 |
+| `desc.w5_eq_mcap_c80.mining_a.cagr` | 0.11204977605256805 |
+| `desc.w5_eq_mcap_c80.mining_a.calmar` | {"max": 0.2505820479050605, "min": 0.2272116746589719, "p50": 0.23639352754242737} |
+| `desc.w5_eq_mcap_c80.mining_a.maxdd` | 0.47278737913911156 |
+| `desc.w5_eq_mcap_c80.mining_b.cagr` | 0.08440666590936852 |
+| `desc.w5_eq_mcap_c80.mining_b.calmar` | {"max": 0.24381682870027976, "min": 0.24381682870027976, "p50": 0.24381682870027976} |
+| `desc.w5_eq_mcap_c80.mining_b.maxdd` | 0.3461888433186387 |
+| `desc.w8_eq_mcap_c80.mining_a.cagr` | 0.15915464498111886 |
+| `desc.w8_eq_mcap_c80.mining_a.calmar` | {"max": 0.32433309738371174, "min": 0.27738644027100473, "p50": 0.3011416898227086} |
+| `desc.w8_eq_mcap_c80.mining_a.maxdd` | 0.5315869332589783 |
+| `desc.w8_eq_mcap_c80.mining_b.cagr` | 0.14854138723932242 |
+| `desc.w8_eq_mcap_c80.mining_b.calmar` | {"max": 0.4236270032123082, "min": 0.4236270032123082, "p50": 0.4236270032123082} |
+| `desc.w8_eq_mcap_c80.mining_b.maxdd` | 0.35064192346793877 |
+| `grid.w3_eq_rnd_c100.mining_a.cagr` | 0.04764266156604646 |
+| `grid.w3_eq_rnd_c100.mining_a.calmar` | {"max": 0.31385250380522817, "min": -0.02958226279411685, "p50": 0.10406551601668247} |
+| `grid.w3_eq_rnd_c100.mining_a.flip_expo` | {"1": 0.6033289543170054, "2": 0.6049356111326176, "3": 0.6074100844948422} |
+| `grid.w3_eq_rnd_c100.mining_a.maxdd` | 0.48090109776275497 |
+| `grid.w3_eq_rnd_c100.mining_a.maxdd_realized` | 0.42993096503618494 |
+| `grid.w3_eq_rnd_c100.mining_a.n_taken` | 492.0 |
+| `grid.w3_eq_rnd_c100.mining_a.reach80_day3` | 0.017699115044247787 |
+| `grid.w3_eq_rnd_c100.mining_a.tail_enrich` | 1.2134939773235884 |
+| `grid.w3_eq_rnd_c100.mining_b.cagr` | 0.057563427892152186 |
+| `grid.w3_eq_rnd_c100.mining_b.calmar` | {"max": 1.5968808031479123, "min": -0.12056816653138928, "p50": 0.22304779790890922} |
+| `grid.w3_eq_rnd_c100.mining_b.flip_expo` | {"1": 0.5690337433535209, "2": 0.5690314486865435, "3": 0.5669686560019254} |
+| `grid.w3_eq_rnd_c100.mining_b.maxdd` | 0.27393016772116274 |
+| `grid.w3_eq_rnd_c100.mining_b.maxdd_realized` | 0.22635684349609164 |
+| `grid.w3_eq_rnd_c100.mining_b.n_taken` | 125.0 |
+| `grid.w3_eq_rnd_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_rnd_c100.mining_b.tail_enrich` | 0.9650352661648727 |
+| `grid.w3_eq_rnd_c80.mining_a.cagr` | 0.047505511818694224 |
+| `grid.w3_eq_rnd_c80.mining_a.calmar` | {"max": 0.3087315442830758, "min": -0.02958226279411685, "p50": 0.10174744224136201} |
+| `grid.w3_eq_rnd_c80.mining_a.flip_expo` | {"1": 0.6031274652439707, "2": 0.6045944162818407, "3": 0.6069729867011432} |
+| `grid.w3_eq_rnd_c80.mining_a.maxdd` | 0.48182146489940136 |
+| `grid.w3_eq_rnd_c80.mining_a.maxdd_realized` | 0.42893512244342014 |
+| `grid.w3_eq_rnd_c80.mining_a.n_taken` | 492.0 |
+| `grid.w3_eq_rnd_c80.mining_a.reach80_day3` | 0.017699115044247787 |
+| `grid.w3_eq_rnd_c80.mining_a.tail_enrich` | 1.2134137500103295 |
+| `grid.w3_eq_rnd_c80.mining_b.cagr` | 0.05747696549273773 |
+| `grid.w3_eq_rnd_c80.mining_b.calmar` | {"max": 1.5968808031479123, "min": -0.12056816653138928, "p50": 0.22304779790890922} |
+| `grid.w3_eq_rnd_c80.mining_b.flip_expo` | {"1": 0.5689083395539968, "2": 0.5690200010999735, "3": 0.5669686560019254} |
+| `grid.w3_eq_rnd_c80.mining_b.maxdd` | 0.2731219303572245 |
+| `grid.w3_eq_rnd_c80.mining_b.maxdd_realized` | 0.22635684349609164 |
+| `grid.w3_eq_rnd_c80.mining_b.n_taken` | 125.0 |
+| `grid.w3_eq_rnd_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_rnd_c80.mining_b.tail_enrich` | 0.9650352661648727 |
+| `grid.w3_eq_rnd_ramp.mining_a.cagr` | 0.028202693413447832 |
+| `grid.w3_eq_rnd_ramp.mining_a.calmar` | {"max": 0.23317794791811441, "min": -0.05366837385887158, "p50": 0.056835955589521196} |
+| `grid.w3_eq_rnd_ramp.mining_a.flip_expo` | {"1": 0.3838189251378024, "2": 0.47516212997213736, "3": 0.5975725212480546} |
+| `grid.w3_eq_rnd_ramp.mining_a.maxdd` | 0.5129226502840387 |
+| `grid.w3_eq_rnd_ramp.mining_a.maxdd_realized` | 0.4709683835462547 |
+| `grid.w3_eq_rnd_ramp.mining_a.n_taken` | 468.0 |
+| `grid.w3_eq_rnd_ramp.mining_a.reach80_day3` | 0.017699115044247787 |
+| `grid.w3_eq_rnd_ramp.mining_a.tail_enrich` | 1.1663815938301192 |
+| `grid.w3_eq_rnd_ramp.mining_b.cagr` | 0.05054190144177484 |
+| `grid.w3_eq_rnd_ramp.mining_b.calmar` | {"max": 1.7662080132734645, "min": -0.16899382542904107, "p50": 0.1820850030485905} |
+| `grid.w3_eq_rnd_ramp.mining_b.flip_expo` | {"1": 0.3810293354543821, "2": 0.468215119811342, "3": 0.5666000608587668} |
+| `grid.w3_eq_rnd_ramp.mining_b.maxdd` | 0.26658356531066596 |
+| `grid.w3_eq_rnd_ramp.mining_b.maxdd_realized` | 0.22864464465289958 |
+| `grid.w3_eq_rnd_ramp.mining_b.n_taken` | 123.0 |
+| `grid.w3_eq_rnd_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_rnd_ramp.mining_b.tail_enrich` | 0.9959658836701571 |
+| `grid.w3_eq_v0_c100.mining_a.cagr` | 0.020226944013007953 |
+| `grid.w3_eq_v0_c100.mining_a.calmar` | {"max": 0.07962473237500119, "min": 0.009650263788661325, "p50": 0.03618562297677724} |
+| `grid.w3_eq_v0_c100.mining_a.flip_expo` | {"1": 0.6052154848127764, "2": 0.6070798418763621, "3": 0.6079239713197448} |
+| `grid.w3_eq_v0_c100.mining_a.maxdd` | 0.5863708138978403 |
+| `grid.w3_eq_v0_c100.mining_a.maxdd_realized` | 0.5511062939856627 |
+| `grid.w3_eq_v0_c100.mining_a.n_taken` | 538.0 |
+| `grid.w3_eq_v0_c100.mining_a.reach80_day3` | 0.035398230088495575 |
+| `grid.w3_eq_v0_c100.mining_a.tail_enrich` | 0.9616657640640338 |
+| `grid.w3_eq_v0_c100.mining_b.cagr` | -0.03823192246280782 |
+| `grid.w3_eq_v0_c100.mining_b.calmar` | {"max": -0.04221765813052865, "min": -0.14552342146193398, "p50": -0.09952004471043899} |
+| `grid.w3_eq_v0_c100.mining_b.flip_expo` | {"1": 0.560806638014975, "2": 0.5627841331144641, "3": 0.5634982795600159} |
+| `grid.w3_eq_v0_c100.mining_b.maxdd` | 0.39702145983608017 |
+| `grid.w3_eq_v0_c100.mining_b.maxdd_realized` | 0.3786255041824993 |
+| `grid.w3_eq_v0_c100.mining_b.n_taken` | 139.5 |
+| `grid.w3_eq_v0_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_v0_c100.mining_b.tail_enrich` | 0.7317398551717895 |
+| `grid.w3_eq_v0_c80.mining_a.cagr` | 0.021987776138758908 |
+| `grid.w3_eq_v0_c80.mining_a.calmar` | {"max": 0.08020740480721147, "min": 0.010398636676772415, "p50": 0.03926812484456188} |
+| `grid.w3_eq_v0_c80.mining_a.flip_expo` | {"1": 0.603734003331295, "2": 0.6054614253454064, "3": 0.6061767332685757} |
+| `grid.w3_eq_v0_c80.mining_a.maxdd` | 0.5863708138978403 |
+| `grid.w3_eq_v0_c80.mining_a.maxdd_realized` | 0.5511062939856627 |
+| `grid.w3_eq_v0_c80.mining_a.n_taken` | 537.0 |
+| `grid.w3_eq_v0_c80.mining_a.reach80_day3` | 0.02654867256637168 |
+| `grid.w3_eq_v0_c80.mining_a.tail_enrich` | 0.9652176288872001 |
+| `grid.w3_eq_v0_c80.mining_b.cagr` | -0.03823192246280782 |
+| `grid.w3_eq_v0_c80.mining_b.calmar` | {"max": -0.04221765813052865, "min": -0.14552342146193398, "p50": -0.09952004471043899} |
+| `grid.w3_eq_v0_c80.mining_b.flip_expo` | {"1": 0.560806638014975, "2": 0.5627841331144641, "3": 0.5634982795600159} |
+| `grid.w3_eq_v0_c80.mining_b.maxdd` | 0.39702145983608017 |
+| `grid.w3_eq_v0_c80.mining_b.maxdd_realized` | 0.3786255041824993 |
+| `grid.w3_eq_v0_c80.mining_b.n_taken` | 139.5 |
+| `grid.w3_eq_v0_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_v0_c80.mining_b.tail_enrich` | 0.7317398551717895 |
+| `grid.w3_eq_v0_ramp.mining_a.cagr` | 0.03853561421423968 |
+| `grid.w3_eq_v0_ramp.mining_a.calmar` | {"max": 0.09800943932392518, "min": 0.04043016408190842, "p50": 0.06775330758230977} |
+| `grid.w3_eq_v0_ramp.mining_a.flip_expo` | {"1": 0.3890307747634607, "2": 0.4808823792174961, "3": 0.6057082700626818} |
+| `grid.w3_eq_v0_ramp.mining_a.maxdd` | 0.5676590076757428 |
+| `grid.w3_eq_v0_ramp.mining_a.maxdd_realized` | 0.5400502676623271 |
+| `grid.w3_eq_v0_ramp.mining_a.n_taken` | 490.5 |
+| `grid.w3_eq_v0_ramp.mining_a.reach80_day3` | 0.02654867256637168 |
+| `grid.w3_eq_v0_ramp.mining_a.tail_enrich` | 0.9493418554187365 |
+| `grid.w3_eq_v0_ramp.mining_b.cagr` | -8.32519570758139e-05 |
+| `grid.w3_eq_v0_ramp.mining_b.calmar` | {"max": 0.16021732452412546, "min": -0.09691613756636408, "p50": -0.0006350169234849443} |
+| `grid.w3_eq_v0_ramp.mining_b.flip_expo` | {"1": 0.3701731909451883, "2": 0.49282549984891444, "3": 0.5637707312744691} |
+| `grid.w3_eq_v0_ramp.mining_b.maxdd` | 0.2697383482501338 |
+| `grid.w3_eq_v0_ramp.mining_b.maxdd_realized` | 0.24990858748007405 |
+| `grid.w3_eq_v0_ramp.mining_b.n_taken` | 138.5 |
+| `grid.w3_eq_v0_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_eq_v0_ramp.mining_b.tail_enrich` | 0.6075495745016077 |
+| `grid.w3_risk_rnd_c100.mining_a.cagr` | 0.028456050542103872 |
+| `grid.w3_risk_rnd_c100.mining_a.calmar` | {"max": 0.32258087550607567, "min": -0.017258583265383414, "p50": 0.11050967705329859} |
+| `grid.w3_risk_rnd_c100.mining_a.flip_expo` | {"1": 0.30347528629700926, "2": 0.30503812036126554, "3": 0.3068081720394754} |
+| `grid.w3_risk_rnd_c100.mining_a.maxdd` | 0.2783073685369677 |
+| `grid.w3_risk_rnd_c100.mining_a.maxdd_realized` | 0.23643396102984798 |
+| `grid.w3_risk_rnd_c100.mining_a.n_taken` | 492.0 |
+| `grid.w3_risk_rnd_c100.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_c100.mining_a.tail_enrich` | 1.2134939773235884 |
+| `grid.w3_risk_rnd_c100.mining_b.cagr` | 0.03146329087544286 |
+| `grid.w3_risk_rnd_c100.mining_b.calmar` | {"max": 1.54850326379049, "min": -0.10174289744984712, "p50": 0.22222556566883284} |
+| `grid.w3_risk_rnd_c100.mining_b.flip_expo` | {"1": 0.285134036824067, "2": 0.2853184983384016, "3": 0.28597491400189357} |
+| `grid.w3_risk_rnd_c100.mining_b.maxdd` | 0.14620875074173062 |
+| `grid.w3_risk_rnd_c100.mining_b.maxdd_realized` | 0.11864895185061522 |
+| `grid.w3_risk_rnd_c100.mining_b.n_taken` | 125.0 |
+| `grid.w3_risk_rnd_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_c100.mining_b.tail_enrich` | 0.9650352661648727 |
+| `grid.w3_risk_rnd_c80.mining_a.cagr` | 0.028456050542103872 |
+| `grid.w3_risk_rnd_c80.mining_a.calmar` | {"max": 0.32258087550607567, "min": -0.017258583265383414, "p50": 0.11050967705329859} |
+| `grid.w3_risk_rnd_c80.mining_a.flip_expo` | {"1": 0.30347528629700926, "2": 0.30503812036126554, "3": 0.3068081720394754} |
+| `grid.w3_risk_rnd_c80.mining_a.maxdd` | 0.2783073685369677 |
+| `grid.w3_risk_rnd_c80.mining_a.maxdd_realized` | 0.23643396102984798 |
+| `grid.w3_risk_rnd_c80.mining_a.n_taken` | 492.0 |
+| `grid.w3_risk_rnd_c80.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_c80.mining_a.tail_enrich` | 1.2134939773235884 |
+| `grid.w3_risk_rnd_c80.mining_b.cagr` | 0.03146329087544286 |
+| `grid.w3_risk_rnd_c80.mining_b.calmar` | {"max": 1.54850326379049, "min": -0.10174289744984712, "p50": 0.22222556566883284} |
+| `grid.w3_risk_rnd_c80.mining_b.flip_expo` | {"1": 0.285134036824067, "2": 0.2853184983384016, "3": 0.28597491400189357} |
+| `grid.w3_risk_rnd_c80.mining_b.maxdd` | 0.14620875074173062 |
+| `grid.w3_risk_rnd_c80.mining_b.maxdd_realized` | 0.11864895185061522 |
+| `grid.w3_risk_rnd_c80.mining_b.n_taken` | 125.0 |
+| `grid.w3_risk_rnd_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_c80.mining_b.tail_enrich` | 0.9650352661648727 |
+| `grid.w3_risk_rnd_ramp.mining_a.cagr` | 0.028755164468136085 |
+| `grid.w3_risk_rnd_ramp.mining_a.calmar` | {"max": 0.32165774775248845, "min": -0.017258583265383414, "p50": 0.11090837271162501} |
+| `grid.w3_risk_rnd_ramp.mining_a.flip_expo` | {"1": 0.3029955912310444, "2": 0.305096731707876, "3": 0.30682911509629296} |
+| `grid.w3_risk_rnd_ramp.mining_a.maxdd` | 0.27801499700516696 |
+| `grid.w3_risk_rnd_ramp.mining_a.maxdd_realized` | 0.23643396102984798 |
+| `grid.w3_risk_rnd_ramp.mining_a.n_taken` | 492.0 |
+| `grid.w3_risk_rnd_ramp.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_ramp.mining_a.tail_enrich` | 1.2089292711474693 |
+| `grid.w3_risk_rnd_ramp.mining_b.cagr` | 0.03146329087544286 |
+| `grid.w3_risk_rnd_ramp.mining_b.calmar` | {"max": 1.54850326379049, "min": -0.10174289744984712, "p50": 0.22222556566883284} |
+| `grid.w3_risk_rnd_ramp.mining_b.flip_expo` | {"1": 0.2850462398638738, "2": 0.2853184983384016, "3": 0.28597491400189357} |
+| `grid.w3_risk_rnd_ramp.mining_b.maxdd` | 0.14620875074173062 |
+| `grid.w3_risk_rnd_ramp.mining_b.maxdd_realized` | 0.11864895185061522 |
+| `grid.w3_risk_rnd_ramp.mining_b.n_taken` | 125.0 |
+| `grid.w3_risk_rnd_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_rnd_ramp.mining_b.tail_enrich` | 0.9650352661648727 |
+| `grid.w3_risk_v0_c100.mining_a.cagr` | 0.016214662851077977 |
+| `grid.w3_risk_v0_c100.mining_a.calmar` | {"max": 0.08651665047041565, "min": 0.023627911807881256, "p50": 0.04889405755966131} |
+| `grid.w3_risk_v0_c100.mining_a.flip_expo` | {"1": 0.30443647792231143, "2": 0.30645692012858783, "3": 0.3074059688846561} |
+| `grid.w3_risk_v0_c100.mining_a.maxdd` | 0.3519405577608641 |
+| `grid.w3_risk_v0_c100.mining_a.maxdd_realized` | 0.3237196782830144 |
+| `grid.w3_risk_v0_c100.mining_a.n_taken` | 538.0 |
+| `grid.w3_risk_v0_c100.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_c100.mining_a.tail_enrich` | 0.9616657640640338 |
+| `grid.w3_risk_v0_c100.mining_b.cagr` | -0.01678674669666852 |
+| `grid.w3_risk_v0_c100.mining_b.calmar` | {"max": -0.02515867600240973, "min": -0.12179397646623337, "p50": -0.07916462889426253} |
+| `grid.w3_risk_v0_c100.mining_b.flip_expo` | {"1": 0.2812939547958162, "2": 0.2827544383266447, "3": 0.2834615281634441} |
+| `grid.w3_risk_v0_c100.mining_b.maxdd` | 0.22021007103246137 |
+| `grid.w3_risk_v0_c100.mining_b.maxdd_realized` | 0.20820988745729507 |
+| `grid.w3_risk_v0_c100.mining_b.n_taken` | 139.5 |
+| `grid.w3_risk_v0_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_c100.mining_b.tail_enrich` | 0.7317398551717895 |
+| `grid.w3_risk_v0_c80.mining_a.cagr` | 0.016214662851077977 |
+| `grid.w3_risk_v0_c80.mining_a.calmar` | {"max": 0.08651665047041565, "min": 0.023627911807881256, "p50": 0.04889405755966131} |
+| `grid.w3_risk_v0_c80.mining_a.flip_expo` | {"1": 0.30443647792231143, "2": 0.30645692012858783, "3": 0.3074059688846561} |
+| `grid.w3_risk_v0_c80.mining_a.maxdd` | 0.3519405577608641 |
+| `grid.w3_risk_v0_c80.mining_a.maxdd_realized` | 0.3237196782830144 |
+| `grid.w3_risk_v0_c80.mining_a.n_taken` | 538.0 |
+| `grid.w3_risk_v0_c80.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_c80.mining_a.tail_enrich` | 0.9616657640640338 |
+| `grid.w3_risk_v0_c80.mining_b.cagr` | -0.01678674669666852 |
+| `grid.w3_risk_v0_c80.mining_b.calmar` | {"max": -0.02515867600240973, "min": -0.12179397646623337, "p50": -0.07916462889426253} |
+| `grid.w3_risk_v0_c80.mining_b.flip_expo` | {"1": 0.2812939547958162, "2": 0.2827544383266447, "3": 0.2834615281634441} |
+| `grid.w3_risk_v0_c80.mining_b.maxdd` | 0.22021007103246137 |
+| `grid.w3_risk_v0_c80.mining_b.maxdd_realized` | 0.20820988745729507 |
+| `grid.w3_risk_v0_c80.mining_b.n_taken` | 139.5 |
+| `grid.w3_risk_v0_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_c80.mining_b.tail_enrich` | 0.7317398551717895 |
+| `grid.w3_risk_v0_ramp.mining_a.cagr` | 0.016568572652704172 |
+| `grid.w3_risk_v0_ramp.mining_a.calmar` | {"max": 0.08496862173902683, "min": 0.024096447073096473, "p50": 0.047519251406684615} |
+| `grid.w3_risk_v0_ramp.mining_a.flip_expo` | {"1": 0.3026599341340046, "2": 0.30644256670380843, "3": 0.30740008951473047} |
+| `grid.w3_risk_v0_ramp.mining_a.maxdd` | 0.3519405577608641 |
+| `grid.w3_risk_v0_ramp.mining_a.maxdd_realized` | 0.3237196782830144 |
+| `grid.w3_risk_v0_ramp.mining_a.n_taken` | 538.0 |
+| `grid.w3_risk_v0_ramp.mining_a.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_ramp.mining_a.tail_enrich` | 0.9634384228591426 |
+| `grid.w3_risk_v0_ramp.mining_b.cagr` | -0.01678674669666852 |
+| `grid.w3_risk_v0_ramp.mining_b.calmar` | {"max": -0.02515867600240973, "min": -0.12179397646623337, "p50": -0.07916462889426253} |
+| `grid.w3_risk_v0_ramp.mining_b.flip_expo` | {"1": 0.2812939547958162, "2": 0.2827544383266447, "3": 0.2834615281634441} |
+| `grid.w3_risk_v0_ramp.mining_b.maxdd` | 0.22021007103246137 |
+| `grid.w3_risk_v0_ramp.mining_b.maxdd_realized` | 0.20820988745729507 |
+| `grid.w3_risk_v0_ramp.mining_b.n_taken` | 139.5 |
+| `grid.w3_risk_v0_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w3_risk_v0_ramp.mining_b.tail_enrich` | 0.7317398551717895 |
+| `grid.w5_eq_rnd_c100.mining_a.cagr` | 0.05396615699638907 |
+| `grid.w5_eq_rnd_c100.mining_a.calmar` | {"max": 0.26446450967889507, "min": -0.035833352905558065, "p50": 0.08839701862803614} |
+| `grid.w5_eq_rnd_c100.mining_a.flip_expo` | {"1": 0.8969152299594852, "2": 0.9014417280210265, "3": 0.8986583302891624} |
+| `grid.w5_eq_rnd_c100.mining_a.maxdd` | 0.5964726920900113 |
+| `grid.w5_eq_rnd_c100.mining_a.maxdd_realized` | 0.542930884360491 |
+| `grid.w5_eq_rnd_c100.mining_a.n_taken` | 695.0 |
+| `grid.w5_eq_rnd_c100.mining_a.reach80_day3` | 0.9734513274336283 |
+| `grid.w5_eq_rnd_c100.mining_a.tail_enrich` | 1.2095150329764406 |
+| `grid.w5_eq_rnd_c100.mining_b.cagr` | 0.08833017952971545 |
+| `grid.w5_eq_rnd_c100.mining_b.calmar` | {"max": 1.794504719271687, "min": -0.04750693967153986, "p50": 0.26790283786821295} |
+| `grid.w5_eq_rnd_c100.mining_b.flip_expo` | {"1": 0.8950006533974851, "2": 0.8931067478171465, "3": 0.8851251576951772} |
+| `grid.w5_eq_rnd_c100.mining_b.maxdd` | 0.3515580293030418 |
+| `grid.w5_eq_rnd_c100.mining_b.maxdd_realized` | 0.297414184853929 |
+| `grid.w5_eq_rnd_c100.mining_b.n_taken` | 180.5 |
+| `grid.w5_eq_rnd_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w5_eq_rnd_c100.mining_b.tail_enrich` | 1.0345505183886137 |
+| `grid.w5_eq_rnd_c80.mining_a.cagr` | 0.050586092498029145 |
+| `grid.w5_eq_rnd_c80.mining_a.calmar` | {"max": 0.28754021193847085, "min": -0.021447662428286274, "p50": 0.09645853242364337} |
+| `grid.w5_eq_rnd_c80.mining_a.flip_expo` | {"1": 0.7215267913799198, "2": 0.7267290558268595, "3": 0.7256077192366924} |
+| `grid.w5_eq_rnd_c80.mining_a.maxdd` | 0.5165229782522656 |
+| `grid.w5_eq_rnd_c80.mining_a.maxdd_realized` | 0.4654027286411325 |
+| `grid.w5_eq_rnd_c80.mining_a.n_taken` | 694.0 |
+| `grid.w5_eq_rnd_c80.mining_a.reach80_day3` | 0.5398230088495575 |
+| `grid.w5_eq_rnd_c80.mining_a.tail_enrich` | 1.2036639261199182 |
+| `grid.w5_eq_rnd_c80.mining_b.cagr` | 0.07525133967776776 |
+| `grid.w5_eq_rnd_c80.mining_b.calmar` | {"max": 1.8484695656959171, "min": -0.07371939566142383, "p50": 0.24828763734567183} |
+| `grid.w5_eq_rnd_c80.mining_b.flip_expo` | {"1": 0.7190669158229552, "2": 0.7181069032603005, "3": 0.7126950361143216} |
+| `grid.w5_eq_rnd_c80.mining_b.maxdd` | 0.30237973974191334 |
+| `grid.w5_eq_rnd_c80.mining_b.maxdd_realized` | 0.2546617895731089 |
+| `grid.w5_eq_rnd_c80.mining_b.n_taken` | 183.0 |
+| `grid.w5_eq_rnd_c80.mining_b.reach80_day3` | 0.6521739130434783 |
+| `grid.w5_eq_rnd_c80.mining_b.tail_enrich` | 1.032126548101855 |
+| `grid.w5_eq_rnd_ramp.mining_a.cagr` | 0.02603303246917632 |
+| `grid.w5_eq_rnd_ramp.mining_a.calmar` | {"max": 0.23173917346057427, "min": -0.042400428678491225, "p50": 0.048390051444740054} |
+| `grid.w5_eq_rnd_ramp.mining_a.flip_expo` | {"1": 0.3705616420437182, "2": 0.49920026814114926, "3": 0.6772030530559672} |
+| `grid.w5_eq_rnd_ramp.mining_a.maxdd` | 0.566620761725174 |
+| `grid.w5_eq_rnd_ramp.mining_a.maxdd_realized` | 0.5242023215386632 |
+| `grid.w5_eq_rnd_ramp.mining_a.n_taken` | 656.0 |
+| `grid.w5_eq_rnd_ramp.mining_a.reach80_day3` | 0.2831858407079646 |
+| `grid.w5_eq_rnd_ramp.mining_a.tail_enrich` | 1.1173014466360862 |
+| `grid.w5_eq_rnd_ramp.mining_b.cagr` | 0.050281458830249925 |
+| `grid.w5_eq_rnd_ramp.mining_b.calmar` | {"max": 1.527592124094295, "min": -0.11548959117745619, "p50": 0.1812236250040274} |
+| `grid.w5_eq_rnd_ramp.mining_b.flip_expo` | {"1": 0.34936764119345837, "2": 0.4754432150665245, "3": 0.6514286757774532} |
+| `grid.w5_eq_rnd_ramp.mining_b.maxdd` | 0.3002374793902861 |
+| `grid.w5_eq_rnd_ramp.mining_b.maxdd_realized` | 0.2594638952245939 |
+| `grid.w5_eq_rnd_ramp.mining_b.n_taken` | 175.0 |
+| `grid.w5_eq_rnd_ramp.mining_b.reach80_day3` | 0.30434782608695654 |
+| `grid.w5_eq_rnd_ramp.mining_b.tail_enrich` | 0.9735004877978978 |
+| `grid.w5_eq_v0_c100.mining_a.cagr` | 0.022466231646597112 |
+| `grid.w5_eq_v0_c100.mining_a.calmar` | {"max": 0.0580859281447531, "min": 0.007041064997659284, "p50": 0.03434928016820294} |
+| `grid.w5_eq_v0_c100.mining_a.flip_expo` | {"1": 0.9004908814824161, "2": 0.9082225767754732, "3": 0.9067668020205049} |
+| `grid.w5_eq_v0_c100.mining_a.maxdd` | 0.6593315034763112 |
+| `grid.w5_eq_v0_c100.mining_a.maxdd_realized` | 0.6190048085714661 |
+| `grid.w5_eq_v0_c100.mining_a.n_taken` | 740.0 |
+| `grid.w5_eq_v0_c100.mining_a.reach80_day3` | 0.9734513274336283 |
+| `grid.w5_eq_v0_c100.mining_a.tail_enrich` | 1.0436699013130593 |
+| `grid.w5_eq_v0_c100.mining_b.cagr` | -0.03808087026416884 |
+| `grid.w5_eq_v0_c100.mining_b.calmar` | {"max": -0.015511506250209715, "min": -0.12262196541896962, "p50": -0.07202452935840042} |
+| `grid.w5_eq_v0_c100.mining_b.flip_expo` | {"1": 0.8834286302251544, "2": 0.8849228224155421, "3": 0.8771215054828441} |
+| `grid.w5_eq_v0_c100.mining_b.maxdd` | 0.5376700111986168 |
+| `grid.w5_eq_v0_c100.mining_b.maxdd_realized` | 0.5108755238746246 |
+| `grid.w5_eq_v0_c100.mining_b.n_taken` | 202.0 |
+| `grid.w5_eq_v0_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w5_eq_v0_c100.mining_b.tail_enrich` | 0.6964984427282906 |
+| `grid.w5_eq_v0_c80.mining_a.cagr` | 0.015790470665075884 |
+| `grid.w5_eq_v0_c80.mining_a.calmar` | {"max": 0.06186047471336821, "min": 0.009576110087230388, "p50": 0.02613952504296955} |
+| `grid.w5_eq_v0_c80.mining_a.flip_expo` | {"1": 0.7243691841447628, "2": 0.7328433124231619, "3": 0.7334197816038917} |
+| `grid.w5_eq_v0_c80.mining_a.maxdd` | 0.6176732804986379 |
+| `grid.w5_eq_v0_c80.mining_a.maxdd_realized` | 0.5732647023905635 |
+| `grid.w5_eq_v0_c80.mining_a.n_taken` | 748.0 |
+| `grid.w5_eq_v0_c80.mining_a.reach80_day3` | 0.584070796460177 |
+| `grid.w5_eq_v0_c80.mining_a.tail_enrich` | 1.065724977031365 |
+| `grid.w5_eq_v0_c80.mining_b.cagr` | -0.02652439646334509 |
+| `grid.w5_eq_v0_c80.mining_b.calmar` | {"max": 0.014490348637037555, "min": -0.1336807606820688, "p50": -0.0557062466969345} |
+| `grid.w5_eq_v0_c80.mining_b.flip_expo` | {"1": 0.7198295352582764, "2": 0.7212614843660474, "3": 0.7093611755967004} |
+| `grid.w5_eq_v0_c80.mining_b.maxdd` | 0.4664649112400503 |
+| `grid.w5_eq_v0_c80.mining_b.maxdd_realized` | 0.4414148114494073 |
+| `grid.w5_eq_v0_c80.mining_b.n_taken` | 208.5 |
+| `grid.w5_eq_v0_c80.mining_b.reach80_day3` | 0.6956521739130435 |
+| `grid.w5_eq_v0_c80.mining_b.tail_enrich` | 0.6372003192858968 |
+| `grid.w5_eq_v0_ramp.mining_a.cagr` | 0.010736126318755757 |
+| `grid.w5_eq_v0_ramp.mining_a.calmar` | {"max": 0.03821725748331511, "min": -0.02009643318639166, "p50": 0.016235473854854188} |
+| `grid.w5_eq_v0_ramp.mining_a.flip_expo` | {"1": 0.37313553835486035, "2": 0.504623931539157, "3": 0.6802628300995819} |
+| `grid.w5_eq_v0_ramp.mining_a.maxdd` | 0.6582970593683881 |
+| `grid.w5_eq_v0_ramp.mining_a.maxdd_realized` | 0.6348238367901533 |
+| `grid.w5_eq_v0_ramp.mining_a.n_taken` | 684.5 |
+| `grid.w5_eq_v0_ramp.mining_a.reach80_day3` | 0.2831858407079646 |
+| `grid.w5_eq_v0_ramp.mining_a.tail_enrich` | 0.9678979637411942 |
+| `grid.w5_eq_v0_ramp.mining_b.cagr` | 0.024480844519552125 |
+| `grid.w5_eq_v0_ramp.mining_b.calmar` | {"max": 0.19085283347424123, "min": 0.0023916606628203714, "p50": 0.08540646434438677} |
+| `grid.w5_eq_v0_ramp.mining_b.flip_expo` | {"1": 0.3419611054765097, "2": 0.4742953243286572, "3": 0.6569790459066128} |
+| `grid.w5_eq_v0_ramp.mining_b.maxdd` | 0.2932068641892286 |
+| `grid.w5_eq_v0_ramp.mining_b.maxdd_realized` | 0.29127516903490297 |
+| `grid.w5_eq_v0_ramp.mining_b.n_taken` | 190.5 |
+| `grid.w5_eq_v0_ramp.mining_b.reach80_day3` | 0.391304347826087 |
+| `grid.w5_eq_v0_ramp.mining_b.tail_enrich` | 0.686468385210064 |
+| `grid.w5_risk_rnd_c100.mining_a.cagr` | 0.04457049991425299 |
+| `grid.w5_risk_rnd_c100.mining_a.calmar` | {"max": 0.27955972874478385, "min": -0.0017610755505199308, "p50": 0.1118176184047549} |
+| `grid.w5_risk_rnd_c100.mining_a.flip_expo` | {"1": 0.49824973567093167, "2": 0.5033779035635466, "3": 0.5048812291393303} |
+| `grid.w5_risk_rnd_c100.mining_a.maxdd` | 0.39178759441991273 |
+| `grid.w5_risk_rnd_c100.mining_a.maxdd_realized` | 0.3519494797690257 |
+| `grid.w5_risk_rnd_c100.mining_a.n_taken` | 811.0 |
+| `grid.w5_risk_rnd_c100.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_c100.mining_a.tail_enrich` | 1.1890407285053843 |
+| `grid.w5_risk_rnd_c100.mining_b.cagr` | 0.05380589492536847 |
+| `grid.w5_risk_rnd_c100.mining_b.calmar` | {"max": 1.123689298337944, "min": -0.06264419552722525, "p50": 0.24201727797871964} |
+| `grid.w5_risk_rnd_c100.mining_b.flip_expo` | {"1": 0.47447528577914244, "2": 0.4747337730629536, "3": 0.4760127293985604} |
+| `grid.w5_risk_rnd_c100.mining_b.maxdd` | 0.21907198614409165 |
+| `grid.w5_risk_rnd_c100.mining_b.maxdd_realized` | 0.1810256235291673 |
+| `grid.w5_risk_rnd_c100.mining_b.n_taken` | 209.0 |
+| `grid.w5_risk_rnd_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_c100.mining_b.tail_enrich` | 0.998044364151549 |
+| `grid.w5_risk_rnd_c80.mining_a.cagr` | 0.04457049991425299 |
+| `grid.w5_risk_rnd_c80.mining_a.calmar` | {"max": 0.27955972874478385, "min": -0.0017610755505199308, "p50": 0.11118309245374605} |
+| `grid.w5_risk_rnd_c80.mining_a.flip_expo` | {"1": 0.49824973567093167, "2": 0.5033779035635466, "3": 0.5048468624527193} |
+| `grid.w5_risk_rnd_c80.mining_a.maxdd` | 0.39178759441991273 |
+| `grid.w5_risk_rnd_c80.mining_a.maxdd_realized` | 0.3519494797690257 |
+| `grid.w5_risk_rnd_c80.mining_a.n_taken` | 811.0 |
+| `grid.w5_risk_rnd_c80.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_c80.mining_a.tail_enrich` | 1.1890407285053843 |
+| `grid.w5_risk_rnd_c80.mining_b.cagr` | 0.05380589492536847 |
+| `grid.w5_risk_rnd_c80.mining_b.calmar` | {"max": 1.123689298337944, "min": -0.06264419552722525, "p50": 0.24201727797871964} |
+| `grid.w5_risk_rnd_c80.mining_b.flip_expo` | {"1": 0.47447528577914244, "2": 0.4747337730629536, "3": 0.4760127293985604} |
+| `grid.w5_risk_rnd_c80.mining_b.maxdd` | 0.21907198614409165 |
+| `grid.w5_risk_rnd_c80.mining_b.maxdd_realized` | 0.1810256235291673 |
+| `grid.w5_risk_rnd_c80.mining_b.n_taken` | 209.0 |
+| `grid.w5_risk_rnd_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_c80.mining_b.tail_enrich` | 0.998044364151549 |
+| `grid.w5_risk_rnd_ramp.mining_a.cagr` | 0.033888720501255465 |
+| `grid.w5_risk_rnd_ramp.mining_a.calmar` | {"max": 0.2298692782836994, "min": -0.004652532747542852, "p50": 0.07839540985166811} |
+| `grid.w5_risk_rnd_ramp.mining_a.flip_expo` | {"1": 0.3699973353891031, "2": 0.49502824760374253, "3": 0.500881479487178} |
+| `grid.w5_risk_rnd_ramp.mining_a.maxdd` | 0.4187374996800952 |
+| `grid.w5_risk_rnd_ramp.mining_a.maxdd_realized` | 0.37725663670383647 |
+| `grid.w5_risk_rnd_ramp.mining_a.n_taken` | 791.5 |
+| `grid.w5_risk_rnd_ramp.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_ramp.mining_a.tail_enrich` | 1.1738889731038178 |
+| `grid.w5_risk_rnd_ramp.mining_b.cagr` | 0.05264216818315304 |
+| `grid.w5_risk_rnd_ramp.mining_b.calmar` | {"max": 1.2483715514558866, "min": -0.10141120014513329, "p50": 0.24343418844614073} |
+| `grid.w5_risk_rnd_ramp.mining_b.flip_expo` | {"1": 0.37071289600485946, "2": 0.4751406557499701, "3": 0.47630905827861714} |
+| `grid.w5_risk_rnd_ramp.mining_b.maxdd` | 0.2168456769908536 |
+| `grid.w5_risk_rnd_ramp.mining_b.maxdd_realized` | 0.18225395089862984 |
+| `grid.w5_risk_rnd_ramp.mining_b.n_taken` | 206.0 |
+| `grid.w5_risk_rnd_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_rnd_ramp.mining_b.tail_enrich` | 1.0530921633649215 |
+| `grid.w5_risk_v0_c100.mining_a.cagr` | 0.021795901891649927 |
+| `grid.w5_risk_v0_c100.mining_a.calmar` | {"max": 0.08028575757396077, "min": 0.017704862666139614, "p50": 0.04931263026648233} |
+| `grid.w5_risk_v0_c100.mining_a.flip_expo` | {"1": 0.49938416402418884, "2": 0.5052120398927339, "3": 0.5063155092106499} |
+| `grid.w5_risk_v0_c100.mining_a.maxdd` | 0.4454401201309014 |
+| `grid.w5_risk_v0_c100.mining_a.maxdd_realized` | 0.40875651705147165 |
+| `grid.w5_risk_v0_c100.mining_a.n_taken` | 887.0 |
+| `grid.w5_risk_v0_c100.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_c100.mining_a.tail_enrich` | 1.0173683203846706 |
+| `grid.w5_risk_v0_c100.mining_b.cagr` | -0.0130575549307958 |
+| `grid.w5_risk_v0_c100.mining_b.calmar` | {"max": 0.007327915388544562, "min": -0.1067337417891978, "p50": -0.041577589612537214} |
+| `grid.w5_risk_v0_c100.mining_b.flip_expo` | {"1": 0.46853387006088343, "2": 0.4701037714184418, "3": 0.46971096318342964} |
+| `grid.w5_risk_v0_c100.mining_b.maxdd` | 0.31017830912504296 |
+| `grid.w5_risk_v0_c100.mining_b.maxdd_realized` | 0.28950424491574844 |
+| `grid.w5_risk_v0_c100.mining_b.n_taken` | 232.5 |
+| `grid.w5_risk_v0_c100.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_c100.mining_b.tail_enrich` | 0.7859031834969297 |
+| `grid.w5_risk_v0_c80.mining_a.cagr` | 0.021795901891649927 |
+| `grid.w5_risk_v0_c80.mining_a.calmar` | {"max": 0.08028575757396077, "min": 0.017704862666139614, "p50": 0.04931263026648233} |
+| `grid.w5_risk_v0_c80.mining_a.flip_expo` | {"1": 0.49938416402418884, "2": 0.5052120398927339, "3": 0.5063155092106499} |
+| `grid.w5_risk_v0_c80.mining_a.maxdd` | 0.4454401201309014 |
+| `grid.w5_risk_v0_c80.mining_a.maxdd_realized` | 0.40875651705147165 |
+| `grid.w5_risk_v0_c80.mining_a.n_taken` | 887.0 |
+| `grid.w5_risk_v0_c80.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_c80.mining_a.tail_enrich` | 1.0173683203846706 |
+| `grid.w5_risk_v0_c80.mining_b.cagr` | -0.0130575549307958 |
+| `grid.w5_risk_v0_c80.mining_b.calmar` | {"max": 0.007327915388544562, "min": -0.1067337417891978, "p50": -0.041577589612537214} |
+| `grid.w5_risk_v0_c80.mining_b.flip_expo` | {"1": 0.46853387006088343, "2": 0.4701037714184418, "3": 0.46971096318342964} |
+| `grid.w5_risk_v0_c80.mining_b.maxdd` | 0.31017830912504296 |
+| `grid.w5_risk_v0_c80.mining_b.maxdd_realized` | 0.28950424491574844 |
+| `grid.w5_risk_v0_c80.mining_b.n_taken` | 232.5 |
+| `grid.w5_risk_v0_c80.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_c80.mining_b.tail_enrich` | 0.7859031834969297 |
+| `grid.w5_risk_v0_ramp.mining_a.cagr` | 0.029415934132984156 |
+| `grid.w5_risk_v0_ramp.mining_a.calmar` | {"max": 0.08573161931256969, "min": 0.0438740828851775, "p50": 0.06540845830467565} |
+| `grid.w5_risk_v0_ramp.mining_a.flip_expo` | {"1": 0.37132531851695993, "2": 0.49940666442750975, "3": 0.5070324567593462} |
+| `grid.w5_risk_v0_ramp.mining_a.maxdd` | 0.4541854504374027 |
+| `grid.w5_risk_v0_ramp.mining_a.maxdd_realized` | 0.42903731481719054 |
+| `grid.w5_risk_v0_ramp.mining_a.n_taken` | 836.5 |
+| `grid.w5_risk_v0_ramp.mining_a.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_ramp.mining_a.tail_enrich` | 1.0230281476543257 |
+| `grid.w5_risk_v0_ramp.mining_b.cagr` | -0.013671039242684091 |
+| `grid.w5_risk_v0_ramp.mining_b.calmar` | {"max": 0.05494835599748569, "min": -0.11038983210699568, "p50": -0.0482433551539931} |
+| `grid.w5_risk_v0_ramp.mining_b.flip_expo` | {"1": 0.3661331813705193, "2": 0.46804968547664194, "3": 0.4696111874273934} |
+| `grid.w5_risk_v0_ramp.mining_b.maxdd` | 0.29343558477018894 |
+| `grid.w5_risk_v0_ramp.mining_b.maxdd_realized` | 0.2766026765282608 |
+| `grid.w5_risk_v0_ramp.mining_b.n_taken` | 229.0 |
+| `grid.w5_risk_v0_ramp.mining_b.reach80_day3` | 0.0 |
+| `grid.w5_risk_v0_ramp.mining_b.tail_enrich` | 0.7190901078558645 |
+| `grid.w8_eq_rnd_c100.mining_a.cagr` | 0.06263842172039769 |
+| `grid.w8_eq_rnd_c100.mining_a.calmar` | {"max": 0.27510748352458675, "min": 0.01708037227456334, "p50": 0.10501803919935297} |
+| `grid.w8_eq_rnd_c100.mining_a.flip_expo` | {"1": 0.9090961935512825, "2": 0.918282199644663, "3": 0.9195323149224509} |
+| `grid.w8_eq_rnd_c100.mining_a.maxdd` | 0.5931236706089245 |
+| `grid.w8_eq_rnd_c100.mining_a.maxdd_realized` | 0.54645323271618 |
+| `grid.w8_eq_rnd_c100.mining_a.n_taken` | 1166.0 |
+| `grid.w8_eq_rnd_c100.mining_a.reach80_day3` | 0.9734513274336283 |
+| `grid.w8_eq_rnd_c100.mining_a.tail_enrich` | 1.182538231297225 |
+| `grid.w8_eq_rnd_c100.mining_b.cagr` | 0.0986399224665313 |
+| `grid.w8_eq_rnd_c100.mining_b.calmar` | {"max": 1.624487243801863, "min": -0.01860252388763926, "p50": 0.3006640932030665} |
+| `grid.w8_eq_rnd_c100.mining_b.flip_expo` | {"1": 0.9049707757581685, "2": 0.9024380212873166, "3": 0.8963046026443009} |
+| `grid.w8_eq_rnd_c100.mining_b.maxdd` | 0.3393786002992695 |
+| `grid.w8_eq_rnd_c100.mining_b.maxdd_realized` | 0.28848925020577354 |
+| `grid.w8_eq_rnd_c100.mining_b.n_taken` | 301.0 |
+| `grid.w8_eq_rnd_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w8_eq_rnd_c100.mining_b.tail_enrich` | 1.004909601637522 |
+| `grid.w8_eq_rnd_c80.mining_a.cagr` | 0.05675766701546037 |
+| `grid.w8_eq_rnd_c80.mining_a.calmar` | {"max": 0.2878830737079173, "min": 0.03166058277786697, "p50": 0.11132336546477975} |
+| `grid.w8_eq_rnd_c80.mining_a.flip_expo` | {"1": 0.7288993922899505, "2": 0.7377402664357533, "3": 0.7403169662561191} |
+| `grid.w8_eq_rnd_c80.mining_a.maxdd` | 0.5114501033715448 |
+| `grid.w8_eq_rnd_c80.mining_a.maxdd_realized` | 0.46252588805228323 |
+| `grid.w8_eq_rnd_c80.mining_a.n_taken` | 1165.0 |
+| `grid.w8_eq_rnd_c80.mining_a.reach80_day3` | 0.49557522123893805 |
+| `grid.w8_eq_rnd_c80.mining_a.tail_enrich` | 1.18872382013001 |
+| `grid.w8_eq_rnd_c80.mining_b.cagr` | 0.08223713419720036 |
+| `grid.w8_eq_rnd_c80.mining_b.calmar` | {"max": 1.2980913554705271, "min": -0.021758579624124093, "p50": 0.2783360895249906} |
+| `grid.w8_eq_rnd_c80.mining_b.flip_expo` | {"1": 0.7257215466520504, "2": 0.7255311750604756, "3": 0.7219164953681294} |
+| `grid.w8_eq_rnd_c80.mining_b.maxdd` | 0.2852304643225264 |
+| `grid.w8_eq_rnd_c80.mining_b.maxdd_realized` | 0.2395135485037535 |
+| `grid.w8_eq_rnd_c80.mining_b.n_taken` | 303.0 |
+| `grid.w8_eq_rnd_c80.mining_b.reach80_day3` | 0.6086956521739131 |
+| `grid.w8_eq_rnd_c80.mining_b.tail_enrich` | 1.02359323134478 |
+| `grid.w8_eq_rnd_ramp.mining_a.cagr` | 0.030954374691988695 |
+| `grid.w8_eq_rnd_ramp.mining_a.calmar` | {"max": 0.1871276579929493, "min": -0.027179423806182327, "p50": 0.057495129998480846} |
+| `grid.w8_eq_rnd_ramp.mining_a.flip_expo` | {"1": 0.39862534028919994, "2": 0.5332130340999582, "3": 0.7052259581978745} |
+| `grid.w8_eq_rnd_ramp.mining_a.maxdd` | 0.5637989218168278 |
+| `grid.w8_eq_rnd_ramp.mining_a.maxdd_realized` | 0.5258842824314955 |
+| `grid.w8_eq_rnd_ramp.mining_a.n_taken` | 1105.0 |
+| `grid.w8_eq_rnd_ramp.mining_a.reach80_day3` | 0.2831858407079646 |
+| `grid.w8_eq_rnd_ramp.mining_a.tail_enrich` | 1.1183561372273318 |
+| `grid.w8_eq_rnd_ramp.mining_b.cagr` | 0.06804381460490927 |
+| `grid.w8_eq_rnd_ramp.mining_b.calmar` | {"max": 0.9778986173221971, "min": -0.08819849917981801, "p50": 0.23948344783748818} |
+| `grid.w8_eq_rnd_ramp.mining_b.flip_expo` | {"1": 0.3946753235411594, "2": 0.5223822352601413, "3": 0.6876173269998744} |
+| `grid.w8_eq_rnd_ramp.mining_b.maxdd` | 0.2886112813745979 |
+| `grid.w8_eq_rnd_ramp.mining_b.maxdd_realized` | 0.24774530771469488 |
+| `grid.w8_eq_rnd_ramp.mining_b.n_taken` | 294.0 |
+| `grid.w8_eq_rnd_ramp.mining_b.reach80_day3` | 0.2608695652173913 |
+| `grid.w8_eq_rnd_ramp.mining_b.tail_enrich` | 0.9905595662428515 |
+| `grid.w8_eq_v0_c100.mining_a.cagr` | 0.022763163873280257 |
+| `grid.w8_eq_v0_c100.mining_a.calmar` | {"max": 0.06359499047366168, "min": 0.006160243219769934, "p50": 0.037389369027773726} |
+| `grid.w8_eq_v0_c100.mining_a.flip_expo` | {"1": 0.9095668182034142, "2": 0.9180725097031244, "3": 0.9209538195431758} |
+| `grid.w8_eq_v0_c100.mining_a.maxdd` | 0.5991693585219677 |
+| `grid.w8_eq_v0_c100.mining_a.maxdd_realized` | 0.5777831647630409 |
+| `grid.w8_eq_v0_c100.mining_a.n_taken` | 1243.5 |
+| `grid.w8_eq_v0_c100.mining_a.reach80_day3` | 0.9734513274336283 |
+| `grid.w8_eq_v0_c100.mining_a.tail_enrich` | 1.0314372858339156 |
+| `grid.w8_eq_v0_c100.mining_b.cagr` | 0.010867035514935064 |
+| `grid.w8_eq_v0_c100.mining_b.calmar` | {"max": 0.11247560210273688, "min": -0.044803173937740096, "p50": 0.024628085509004013} |
+| `grid.w8_eq_v0_c100.mining_b.flip_expo` | {"1": 0.8909360621881697, "2": 0.8917452698676666, "3": 0.8868293951057613} |
+| `grid.w8_eq_v0_c100.mining_b.maxdd` | 0.4535973174447707 |
+| `grid.w8_eq_v0_c100.mining_b.maxdd_realized` | 0.43573034119071474 |
+| `grid.w8_eq_v0_c100.mining_b.n_taken` | 346.5 |
+| `grid.w8_eq_v0_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w8_eq_v0_c100.mining_b.tail_enrich` | 0.8250699628415032 |
+| `grid.w8_eq_v0_c80.mining_a.cagr` | 0.027509789621506076 |
+| `grid.w8_eq_v0_c80.mining_a.calmar` | {"max": 0.07736401660091384, "min": 0.02348422088533797, "p50": 0.05116648592908639} |
+| `grid.w8_eq_v0_c80.mining_a.flip_expo` | {"1": 0.7329602275669036, "2": 0.7417479633064334, "3": 0.7438326474860762} |
+| `grid.w8_eq_v0_c80.mining_a.maxdd` | 0.5256563753533416 |
+| `grid.w8_eq_v0_c80.mining_a.maxdd_realized` | 0.5025745025556363 |
+| `grid.w8_eq_v0_c80.mining_a.n_taken` | 1241.0 |
+| `grid.w8_eq_v0_c80.mining_a.reach80_day3` | 0.5398230088495575 |
+| `grid.w8_eq_v0_c80.mining_a.tail_enrich` | 1.069968775592507 |
+| `grid.w8_eq_v0_c80.mining_b.cagr` | 0.01179918631626442 |
+| `grid.w8_eq_v0_c80.mining_b.calmar` | {"max": 0.1165721957687761, "min": -0.04093682609130883, "p50": 0.03348214955006977} |
+| `grid.w8_eq_v0_c80.mining_b.flip_expo` | {"1": 0.7187053800003986, "2": 0.7242095253716175, "3": 0.7218470774795486} |
+| `grid.w8_eq_v0_c80.mining_b.maxdd` | 0.3599634662122898 |
+| `grid.w8_eq_v0_c80.mining_b.maxdd_realized` | 0.34078378553353383 |
+| `grid.w8_eq_v0_c80.mining_b.n_taken` | 346.5 |
+| `grid.w8_eq_v0_c80.mining_b.reach80_day3` | 0.6956521739130435 |
+| `grid.w8_eq_v0_c80.mining_b.tail_enrich` | 0.8262691822453732 |
+| `grid.w8_eq_v0_ramp.mining_a.cagr` | 0.0031757702881758387 |
+| `grid.w8_eq_v0_ramp.mining_a.calmar` | {"max": 0.022520331141182997, "min": -0.011028357139031388, "p50": 0.005363649054806556} |
+| `grid.w8_eq_v0_ramp.mining_a.flip_expo` | {"1": 0.39400947710130607, "2": 0.5362302161001666, "3": 0.7074100943556536} |
+| `grid.w8_eq_v0_ramp.mining_a.maxdd` | 0.5889235343510241 |
+| `grid.w8_eq_v0_ramp.mining_a.maxdd_realized` | 0.5684295634091365 |
+| `grid.w8_eq_v0_ramp.mining_a.n_taken` | 1173.0 |
+| `grid.w8_eq_v0_ramp.mining_a.reach80_day3` | 0.26548672566371684 |
+| `grid.w8_eq_v0_ramp.mining_a.tail_enrich` | 0.878930592960177 |
+| `grid.w8_eq_v0_ramp.mining_b.cagr` | -0.010735215451462055 |
+| `grid.w8_eq_v0_ramp.mining_b.calmar` | {"max": 0.06379513911288962, "min": -0.1202004380999048, "p50": -0.03134049519456679} |
+| `grid.w8_eq_v0_ramp.mining_b.flip_expo` | {"1": 0.37703633246126633, "2": 0.5081396895448383, "3": 0.6810852726177634} |
+| `grid.w8_eq_v0_ramp.mining_b.maxdd` | 0.33709419526513373 |
+| `grid.w8_eq_v0_ramp.mining_b.maxdd_realized` | 0.3134849117660955 |
+| `grid.w8_eq_v0_ramp.mining_b.n_taken` | 328.0 |
+| `grid.w8_eq_v0_ramp.mining_b.reach80_day3` | 0.30434782608695654 |
+| `grid.w8_eq_v0_ramp.mining_b.tail_enrich` | 0.6628167410539656 |
+| `grid.w8_risk_rnd_c100.mining_a.cagr` | 0.061790791968021175 |
+| `grid.w8_risk_rnd_c100.mining_a.calmar` | {"max": 0.2696902091555935, "min": 0.025328750188423572, "p50": 0.11152598372855127} |
+| `grid.w8_risk_rnd_c100.mining_a.flip_expo` | {"1": 0.7779968738760068, "2": 0.789641333396415, "3": 0.795026819663027} |
+| `grid.w8_risk_rnd_c100.mining_a.maxdd` | 0.5407444454358665 |
+| `grid.w8_risk_rnd_c100.mining_a.maxdd_realized` | 0.49808896236628053 |
+| `grid.w8_risk_rnd_c100.mining_a.n_taken` | 1288.0 |
+| `grid.w8_risk_rnd_c100.mining_a.reach80_day3` | 0.9557522123893806 |
+| `grid.w8_risk_rnd_c100.mining_a.tail_enrich` | 1.165160932263742 |
+| `grid.w8_risk_rnd_c100.mining_b.cagr` | 0.08070232147005096 |
+| `grid.w8_risk_rnd_c100.mining_b.calmar` | {"max": 1.4335150884273715, "min": -0.02633314322368672, "p50": 0.2768366859457564} |
+| `grid.w8_risk_rnd_c100.mining_b.flip_expo` | {"1": 0.7578522336869873, "2": 0.7579872647501145, "3": 0.7567388915803803} |
+| `grid.w8_risk_rnd_c100.mining_b.maxdd` | 0.30637101200089556 |
+| `grid.w8_risk_rnd_c100.mining_b.maxdd_realized` | 0.26182123814107905 |
+| `grid.w8_risk_rnd_c100.mining_b.n_taken` | 333.0 |
+| `grid.w8_risk_rnd_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w8_risk_rnd_c100.mining_b.tail_enrich` | 1.0147598303880483 |
+| `grid.w8_risk_rnd_c80.mining_a.cagr` | 0.05675766701546037 |
+| `grid.w8_risk_rnd_c80.mining_a.calmar` | {"max": 0.2878830737079173, "min": 0.03166058277786697, "p50": 0.11132336546477975} |
+| `grid.w8_risk_rnd_c80.mining_a.flip_expo` | {"1": 0.7288993922899503, "2": 0.7377402664357532, "3": 0.7403169662561191} |
+| `grid.w8_risk_rnd_c80.mining_a.maxdd` | 0.5114501033715448 |
+| `grid.w8_risk_rnd_c80.mining_a.maxdd_realized` | 0.4625258880522831 |
+| `grid.w8_risk_rnd_c80.mining_a.n_taken` | 1165.0 |
+| `grid.w8_risk_rnd_c80.mining_a.reach80_day3` | 0.49557522123893805 |
+| `grid.w8_risk_rnd_c80.mining_a.tail_enrich` | 1.18872382013001 |
+| `grid.w8_risk_rnd_c80.mining_b.cagr` | 0.08223713419720036 |
+| `grid.w8_risk_rnd_c80.mining_b.calmar` | {"max": 1.2980913554705262, "min": -0.021758579624124082, "p50": 0.27833608952499} |
+| `grid.w8_risk_rnd_c80.mining_b.flip_expo` | {"1": 0.7257215466520504, "2": 0.7255311750604756, "3": 0.7219164953681293} |
+| `grid.w8_risk_rnd_c80.mining_b.maxdd` | 0.28523046432252636 |
+| `grid.w8_risk_rnd_c80.mining_b.maxdd_realized` | 0.2395135485037535 |
+| `grid.w8_risk_rnd_c80.mining_b.n_taken` | 303.0 |
+| `grid.w8_risk_rnd_c80.mining_b.reach80_day3` | 0.6086956521739131 |
+| `grid.w8_risk_rnd_c80.mining_b.tail_enrich` | 1.02359323134478 |
+| `grid.w8_risk_rnd_ramp.mining_a.cagr` | 0.030954374691988695 |
+| `grid.w8_risk_rnd_ramp.mining_a.calmar` | {"max": 0.1871276579929493, "min": -0.027179423806182518, "p50": 0.057495129998480846} |
+| `grid.w8_risk_rnd_ramp.mining_a.flip_expo` | {"1": 0.39862534028919994, "2": 0.5332130340999581, "3": 0.7052259581978744} |
+| `grid.w8_risk_rnd_ramp.mining_a.maxdd` | 0.5637989218168278 |
+| `grid.w8_risk_rnd_ramp.mining_a.maxdd_realized` | 0.5258842824314955 |
+| `grid.w8_risk_rnd_ramp.mining_a.n_taken` | 1105.0 |
+| `grid.w8_risk_rnd_ramp.mining_a.reach80_day3` | 0.2831858407079646 |
+| `grid.w8_risk_rnd_ramp.mining_a.tail_enrich` | 1.1183561372273318 |
+| `grid.w8_risk_rnd_ramp.mining_b.cagr` | 0.06804381460490927 |
+| `grid.w8_risk_rnd_ramp.mining_b.calmar` | {"max": 0.9778986173221967, "min": -0.08819849917981805, "p50": 0.23948344783748823} |
+| `grid.w8_risk_rnd_ramp.mining_b.flip_expo` | {"1": 0.3946753235411594, "2": 0.5223822352601412, "3": 0.6876173269998744} |
+| `grid.w8_risk_rnd_ramp.mining_b.maxdd` | 0.2886112813745979 |
+| `grid.w8_risk_rnd_ramp.mining_b.maxdd_realized` | 0.24774530771469522 |
+| `grid.w8_risk_rnd_ramp.mining_b.n_taken` | 294.0 |
+| `grid.w8_risk_rnd_ramp.mining_b.reach80_day3` | 0.2608695652173913 |
+| `grid.w8_risk_rnd_ramp.mining_b.tail_enrich` | 0.9905595662428515 |
+| `grid.w8_risk_v0_c100.mining_a.cagr` | 0.024169487306916815 |
+| `grid.w8_risk_v0_c100.mining_a.calmar` | {"max": 0.06976931792284781, "min": 0.014461048403414715, "p50": 0.0428403530406717} |
+| `grid.w8_risk_v0_c100.mining_a.flip_expo` | {"1": 0.7831875891798317, "2": 0.7936381228374665, "3": 0.7986597126055377} |
+| `grid.w8_risk_v0_c100.mining_a.maxdd` | 0.541994617385984 |
+| `grid.w8_risk_v0_c100.mining_a.maxdd_realized` | 0.5120543850242346 |
+| `grid.w8_risk_v0_c100.mining_a.n_taken` | 1395.5 |
+| `grid.w8_risk_v0_c100.mining_a.reach80_day3` | 0.9469026548672567 |
+| `grid.w8_risk_v0_c100.mining_a.tail_enrich` | 1.0108848360563476 |
+| `grid.w8_risk_v0_c100.mining_b.cagr` | 0.02354848527236153 |
+| `grid.w8_risk_v0_c100.mining_b.calmar` | {"max": 0.13950733178000427, "min": -0.011233670311757541, "p50": 0.06403388224364936} |
+| `grid.w8_risk_v0_c100.mining_b.flip_expo` | {"1": 0.7466587357141663, "2": 0.7482438775779069, "3": 0.7485241312659849} |
+| `grid.w8_risk_v0_c100.mining_b.maxdd` | 0.35649173907163134 |
+| `grid.w8_risk_v0_c100.mining_b.maxdd_realized` | 0.32958019124121934 |
+| `grid.w8_risk_v0_c100.mining_b.n_taken` | 386.0 |
+| `grid.w8_risk_v0_c100.mining_b.reach80_day3` | 0.9130434782608695 |
+| `grid.w8_risk_v0_c100.mining_b.tail_enrich` | 0.85808548151258 |
+| `grid.w8_risk_v0_c80.mining_a.cagr` | 0.027509789621506076 |
+| `grid.w8_risk_v0_c80.mining_a.calmar` | {"max": 0.07736401660091427, "min": 0.02348422088533797, "p50": 0.05116648592908639} |
+| `grid.w8_risk_v0_c80.mining_a.flip_expo` | {"1": 0.7329602275669034, "2": 0.7417479633064333, "3": 0.7438326474860761} |
+| `grid.w8_risk_v0_c80.mining_a.maxdd` | 0.5256563753533415 |
+| `grid.w8_risk_v0_c80.mining_a.maxdd_realized` | 0.5025745025556362 |
+| `grid.w8_risk_v0_c80.mining_a.n_taken` | 1241.0 |
+| `grid.w8_risk_v0_c80.mining_a.reach80_day3` | 0.5398230088495575 |
+| `grid.w8_risk_v0_c80.mining_a.tail_enrich` | 1.069968775592507 |
+| `grid.w8_risk_v0_c80.mining_b.cagr` | 0.01179918631626442 |
+| `grid.w8_risk_v0_c80.mining_b.calmar` | {"max": 0.11657219576877688, "min": -0.04093682609130883, "p50": 0.03348214955006977} |
+| `grid.w8_risk_v0_c80.mining_b.flip_expo` | {"1": 0.7187053800003986, "2": 0.7242095253716174, "3": 0.7218470774795485} |
+| `grid.w8_risk_v0_c80.mining_b.maxdd` | 0.35996346621228964 |
+| `grid.w8_risk_v0_c80.mining_b.maxdd_realized` | 0.34078378553353383 |
+| `grid.w8_risk_v0_c80.mining_b.n_taken` | 346.5 |
+| `grid.w8_risk_v0_c80.mining_b.reach80_day3` | 0.6956521739130435 |
+| `grid.w8_risk_v0_c80.mining_b.tail_enrich` | 0.8262691822453732 |
+| `grid.w8_risk_v0_ramp.mining_a.cagr` | 0.0031757702881757277 |
+| `grid.w8_risk_v0_ramp.mining_a.calmar` | {"max": 0.022520331141182997, "min": -0.011028357139031388, "p50": 0.005363649054806365} |
+| `grid.w8_risk_v0_ramp.mining_a.flip_expo` | {"1": 0.394009477101306, "2": 0.5362302161001665, "3": 0.7074100943556535} |
+| `grid.w8_risk_v0_ramp.mining_a.maxdd` | 0.5889235343510242 |
+| `grid.w8_risk_v0_ramp.mining_a.maxdd_realized` | 0.5684295634091365 |
+| `grid.w8_risk_v0_ramp.mining_a.n_taken` | 1173.0 |
+| `grid.w8_risk_v0_ramp.mining_a.reach80_day3` | 0.26548672566371684 |
+| `grid.w8_risk_v0_ramp.mining_a.tail_enrich` | 0.878930592960177 |
+| `grid.w8_risk_v0_ramp.mining_b.cagr` | -0.01073521545146211 |
+| `grid.w8_risk_v0_ramp.mining_b.calmar` | {"max": 0.06379513911288962, "min": -0.12020043809990472, "p50": -0.03134049519456697} |
+| `grid.w8_risk_v0_ramp.mining_b.flip_expo` | {"1": 0.3770363324612663, "2": 0.5081396895448383, "3": 0.6810852726177632} |
+| `grid.w8_risk_v0_ramp.mining_b.maxdd` | 0.33709419526513373 |
+| `grid.w8_risk_v0_ramp.mining_b.maxdd_realized` | 0.31348491176609555 |
+| `grid.w8_risk_v0_ramp.mining_b.n_taken` | 328.0 |
+| `grid.w8_risk_v0_ramp.mining_b.reach80_day3` | 0.30434782608695654 |
+| `grid.w8_risk_v0_ramp.mining_b.tail_enrich` | 0.6628167410539656 |
+| `n_passing` | 2 |
+| `ordering_value` | {"w3_eq_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03618562297677724, "pass": false, "pool_n": 200, "pool_p50": 0.10406551601668247, "threshold": 0.25724522180688725}, "mining_b": {"calmar": -0.09952004471043899, "pass": false, "pool_n": 200, "pool_p50": 0.22304779790890922, "threshold": 0.8875644871973521}}}, "w3_eq_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03926812484456188, "pass": false, "pool_n": 200, "pool_p50": 0.10174744224136201, "threshold": 0.25724522180688725}, "mining_b": {"calmar": -0.09952004471043899, "pass": false, "pool_n": 200, "pool_p50": 0.22304779790890922, "threshold": 0.8875644871973521}}}, "w3_eq_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.06775330758230977, "pass": false, "pool_n": 200, "pool_p50": 0.056835955589521196, "threshold": 0.19702486932438765}, "mining_b": {"calmar": -0.0006350169234849443, "pass": false, "pool_n": 200, "pool_p50": 0.1820850030485905, "threshold": 1.226724466358766}}}, "w3_risk_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04889405755966131, "pass": false, "pool_n": 200, "pool_p50": 0.11050967705329859, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}}, "w3_risk_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04889405755966131, "pass": false, "pool_n": 200, "pool_p50": 0.11050967705329859, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}}, "w3_risk_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.047519251406684615, "pass": false, "pool_n": 200, "pool_p50": 0.11090837271162501, "threshold": 0.2613488306007378}, "mining_b": {"calmar": -0.07916462889426253, "pass": false, "pool_n": 200, "pool_p50": 0.22222556566883284, "threshold": 0.8632990692456874}}}, "w5_eq_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.03434928016820294, "pass": false, "pool_n": 200, "pool_p50": 0.08839701862803614, "threshold": 0.22346991613422057}, "mining_b": {"calmar": -0.07202452935840042, "pass": false, "pool_n": 200, "pool_p50": 0.26790283786821295, "threshold": 0.8422478473705312}}}, "w5_eq_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.02613952504296955, "pass": false, "pool_n": 200, "pool_p50": 0.09645853242364337, "threshold": 0.2398127929616864}, "mining_b": {"calmar": -0.0557062466969345, "pass": false, "pool_n": 200, "pool_p50": 0.24828763734567183, "threshold": 0.8130109983955697}}}, "w5_eq_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.016235473854854188, "pass": false, "pool_n": 200, "pool_p50": 0.048390051444740054, "threshold": 0.15120702214124593}, "mining_b": {"calmar": 0.08540646434438677, "pass": false, "pool_n": 200, "pool_p50": 0.1812236250040274, "threshold": 0.7934073833910915}}}, "w5_risk_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04931263026648233, "pass": false, "pool_n": 200, "pool_p50": 0.1118176184047549, "threshold": 0.23405109133864363}, "mining_b": {"calmar": -0.041577589612537214, "pass": false, "pool_n": 200, "pool_p50": 0.24201727797871964, "threshold": 0.8306158949035568}}}, "w5_risk_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.04931263026648233, "pass": false, "pool_n": 200, "pool_p50": 0.11118309245374605, "threshold": 0.23405109133864363}, "mining_b": {"calmar": -0.041577589612537214, "pass": false, "pool_n": 200, "pool_p50": 0.24201727797871964, "threshold": 0.8306158949035568}}}, "w5_risk_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.06540845830467565, "pass": false, "pool_n": 200, "pool_p50": 0.07839540985166811, "threshold": 0.19792396777996982}, "mining_b": {"calmar": -0.0482433551539931, "pass": false, "pool_n": 200, "pool_p50": 0.24343418844614073, "threshold": 0.963385961564375}}}, "w8_eq_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.037389369027773726, "pass": false, "pool_n": 200, "pool_p50": 0.10501803919935297, "threshold": 0.21552045119121452}, "mining_b": {"calmar": 0.024628085509004013, "pass": false, "pool_n": 200, "pool_p50": 0.3006640932030665, "threshold": 0.8276489940958988}}}, "w8_eq_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.05116648592908639, "pass": false, "pool_n": 200, "pool_p50": 0.11132336546477975, "threshold": 0.20950022067127325}, "mining_b": {"calmar": 0.03348214955006977, "pass": false, "pool_n": 200, "pool_p50": 0.2783360895249906, "threshold": 0.8361995412276215}}}, "w8_eq_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.005363649054806556, "pass": false, "pool_n": 200, "pool_p50": 0.057495129998480846, "threshold": 0.1399999932842618}, "mining_b": {"calmar": -0.03134049519456679, "pass": false, "pool_n": 200, "pool_p50": 0.23948344783748818, "threshold": 0.7083893469812516}}}, "w8_risk_v0_c100": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.0428403530406717, "pass": false, "pool_n": 200, "pool_p50": 0.11152598372855127, "threshold": 0.20994027938260557}, "mining_b": {"calmar": 0.06403388224364936, "pass": false, "pool_n": 200, "pool_p50": 0.2768366859457564, "threshold": 0.784619261691666}}}, "w8_risk_v0_c80": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.05116648592908639, "pass": false, "pool_n": 200, "pool_p50": 0.11132336546477975, "threshold": 0.20950022067127325}, "mining_b": {"calmar": 0.03348214955006977, "pass": false, "pool_n": 200, "pool_p50": 0.27833608952499, "threshold": 0.8361995412276222}}}, "w8_risk_v0_ramp": {"m": 2, "state": "confirmed_fail", "windows": {"mining_a": {"calmar": 0.005363649054806365, "pass": false, "pool_n": 200, "pool_p50": 0.057495129998480846, "threshold": 0.1399999932842618}, "mining_b": {"calmar": -0.03134049519456697, "pass": false, "pool_n": 200, "pool_p50": 0.23948344783748823, "threshold": 0.7083893469812519}}}} |
+| `power` | {"mining_a": {"diff_sd_pp": [4.73, 28.82], "mde_pp": [3.21, 19.57], "n_years": 17}, "mining_b": {"diff_sd_pp": [2.6, 13.61], "mde_pp": [3.64, 19.06], "n_years": 4}} |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\portfolio_layer_study.py --warm-procs 4 --score-workers 4 --sim-procs 4 --tag r56_v1" |
+| `provenance.data_last_date` | "2026-06-05" |
+| `provenance.git_dirty` | false |
+| `provenance.git_sha` | "3123b37c53" |
+| `provenance.n_codes` | 5589 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "458268848aa9aeb3" |
+| `ref` | "w5_eq_v0_c80" |
+| `verdict` | "candidate" |
+| `window_usage` | {"k": null, "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记", "window": "not_read"} |
+| `windows.mining_a.cands_by_flip_day` | {"1": 107.65925925925926, "2": 49.292682926829265, "3": 56.7787610619469} |
+| `windows.mining_a.full_years` | ["2000", "2001", "2002", "2003", "2004", "2005", "2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016"] |
+| `windows.mining_a.n_long_segments` | 135 |
+| `windows.mining_a.n_trades` | 190703 |
+| `windows.mining_a.pool_tail_share` | 0.05739815314913766 |
+| `windows.mining_a.span` | ["2000-01-01", "2016-12-31"] |
+| `windows.mining_b.cands_by_flip_day` | {"1": 892.0, "2": 493.1304347826087, "3": 290.69565217391306} |
+| `windows.mining_b.full_years` | ["2022", "2023", "2024", "2025"] |
+| `windows.mining_b.n_long_segments` | 23 |
+| `windows.mining_b.n_trades` | 380980 |
+| `windows.mining_b.pool_tail_share` | 0.06007139482387527 |
+| `windows.mining_b.span` | ["2022-01-01", "2026-09-04"] |
+<!-- /digest -->
+
+
+正式读数见上方结论与自动摘要；原始产物：`artifacts/logs/portfolio_layer/_portfolio_layer__r56_v1.json`。

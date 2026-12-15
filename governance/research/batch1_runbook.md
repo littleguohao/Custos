@@ -231,3 +231,4 @@ git commit -m "batch b1 reads" && git push
   然后 `result_digest r56 artifacts/logs/portfolio_layer/_portfolio_layer__r56_v1.json --tag r56_v1 --write --backfill`。
 - 耗时（估）：信号集与 R47 相同，V0 分缓存与重放备忘命中时约 0.5~1 小时（组合模拟 36 格 × 20 / 200 种子 + 小市值描述臂的股本读数）；缓存失效时同 R47 冷启动约 4~5 小时。以 stderr `[TIME] warm` / `[TIME] sim` 为准。
 - 复核：`windows.*.cands_by_flip_day`（翻多后 3 日候选）、`grid.w5_eq_v0_c80.*.reach80_day3`（3 日到 80%）、`ordering_value`（V0 排序是否过随机池判定线）、`candidates`。
+- 结果（2026-12-15，`r56_v1`）：`w8_risk_rnd_c100` / `w8_eq_rnd_c100` 两格挖掘段 candidate（L2）；V0 排序 18 格全部 C4 confirmed_fail，50bp 下两候选仍胜参照；判定段未读、live 不变，TODO #117 闭环。
