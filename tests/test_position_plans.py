@@ -2,7 +2,7 @@
 """core/trades/position_plans（v0.82）钉测。
 
 覆盖：①新建仓生成（candidate 来源止损价）②候选缺失兜底（entry×(1−7%)）
-③补仓不覆盖止损价、entry_price 随摊薄成本更新 ④清仓归档（closed_at 记实际
+③补仓不动止损价（v0.688 #143）、entry_price 随摊薄成本更新 ④清仓归档（closed_at 记实际
 卖出日，无卖出行退导入日）⑤转债转入/拆股等入账类不触发 ⑥坏 JSON 文件与
 坏形状池文件（顶层非 dict）兜底不炸 ⑦incremental_ledger.main /
 main 集成挂钩 ⑧计划丢失后补建标 rebuilt 而非 averaged ⑨sync_plans 异常隔离
@@ -91,8 +91,9 @@ class TestNewPosition:
 
 
 class TestAddAndClose:
-    def test_add_buy_restops_at_diluted_cost(self, _tmp):
-        """v0.547：补仓不重建计划；entry_price 随摊薄成本更新并标 averaged，止损价按摊薄成本 × 0.93 重算。"""
+    def test_add_buy_keeps_first_stop(self, _tmp):
+        """v0.688（TODO #143，owner 2026-12-11 补仓不动止损）：补仓不重建计划；entry_price 随摊薄成本更新并标 averaged，止损价不动。
+        🔄 v0.547「按摊薄成本 × 0.93 重算、原值留 prev_stops」已撤。"""
         pp.sync_plans(_trades([_buy()]), [], [_pos()])
         plans = pp.sync_plans(
             _trades([_buy(day="2026-08-20", price=12.0)]),
@@ -103,15 +104,14 @@ class TestAddAndClose:
         assert plan["entry_price"] == 11.0  # 摊薄后单位成本（与 live pnl 口径同源）
         assert plan["averaged"] is True
         assert "rebuilt" not in plan  # 真补仓摊薄不标 rebuilt（两种情形不混）
-        assert plan["stop"]["price"] == pytest.approx(11.0 * 0.93)  # 锚定最新摊薄成本
-        assert plan["stop"]["rule_id"] == "loss_reduction"
-        assert plan["prev_stops"][0]["price"] == pytest.approx(
-            10.0 * 0.93
-        )  # 原止损留痕
+        assert plan["stop"]["price"] == pytest.approx(10.0 * 0.93)  # 首次买入时的止损价
+        assert "prev_stops" not in plan
         assert plan["entry_date"] == "2026-08-19"  # 首笔买入日不变
 
-    def test_add_buy_down_moves_stop_down_and_breach_uses_new_price(self, _tmp):
-        """向下补仓：止损随摊薄成本下移；计划止损与 −7% 减仓线同价。"""
+    def test_add_buy_down_keeps_stop_and_judgment_reads_it(self, _tmp):
+        """向下补仓：止损不随摊薄成本下移；判定侧 first_stop_price 读到的就是首次买入的止损价。"""
+        from custos.pipeline.holdings.b1_holding_state import first_stop_price
+
         pp.sync_plans(_trades([_buy()]), [], [_pos()])
         plans = pp.sync_plans(
             _trades([_buy(day="2026-08-20", price=9.0)]),
@@ -119,8 +119,9 @@ class TestAddAndClose:
             [_pos(cost=9.5, qty=200)],
         )
         plan = plans["positions"]["000001"]
-        assert plan["stop"]["price"] == pytest.approx(9.5 * 0.93)
-        assert len(plan["prev_stops"]) == 1
+        assert plan["stop"]["price"] == pytest.approx(9.3)
+        assert first_stop_price(plan) == pytest.approx(9.3)
+        assert not hasattr(pp, "restop_averaged")
 
     def test_close_moves_plan_to_archive(self, _tmp):
         """清仓：条目从 positions 移入 archive，带 closed_at。"""
@@ -300,73 +301,3 @@ def test_legacy_pool_stop_migrated_to_fixed_7pct_v0528(tmp_path, monkeypatch):
         "price"
     ] == pytest.approx(9.3)
     assert plan["source"] == "default" and plan["legacy_stop"]["price"] == 9.5
-
-
-class TestRestopAveraged131:
-    """#131：v0.547 前补过仓的计划，止损一次性改为摊薄成本 × 0.93；默认预览、--apply 才写、幂等。"""
-
-    def _old_style(self, _tmp):
-        pp.sync_plans(_trades([_buy()]), [], [_pos()])
-        plans = pp.load_plans()
-        plan = plans["positions"]["000001"]
-        plan["entry_price"], plan["averaged"] = (
-            9.5,
-            True,
-        )  # 旧逻辑：摊薄了但止损仍 10×0.93
-        pp.save_plans(plans)
-        return plans
-
-    def test_restop_and_idempotent(self, _tmp):
-        plans = self._old_style(_tmp)
-        ch = pp.restop_averaged(plans)
-        assert len(ch) == 1 and ch[0]["old_stop"] == pytest.approx(9.3)
-        plan = plans["positions"]["000001"]
-        assert plan["stop"]["price"] == pytest.approx(9.5 * 0.93)
-        assert plan["prev_stops"][-1]["price"] == pytest.approx(9.3)
-        assert pp.restop_averaged(plans) == []
-
-    def test_not_averaged_untouched(self, _tmp):
-        pp.sync_plans(_trades([_buy()]), [], [_pos()])
-        assert pp.restop_averaged(pp.load_plans()) == []
-
-    def test_script_preview_then_apply(self, _tmp):
-        import importlib.util
-
-        self._old_style(_tmp)
-        spec = importlib.util.spec_from_file_location(
-            "restop",
-            pp.Path(__file__).resolve().parents[1]
-            / "scripts/dev/restop_averaged_plans.py",
-        )
-        m = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(m)
-        assert m.main([]) == 0
-        assert pp.load_plans()["positions"]["000001"]["stop"]["price"] == pytest.approx(
-            9.3
-        )
-        assert m.main(["--apply"]) == 0
-        assert pp.load_plans()["positions"]["000001"]["stop"]["price"] == pytest.approx(
-            9.5 * 0.93
-        )
-        assert list(pp.PLANS_FILE.parent.glob("*.bak_restop_*"))
-
-    def test_backup_path_refuses_same_timestamp_collision(self, tmp_path, monkeypatch):
-        import importlib.util
-        from datetime import datetime
-
-        spec = importlib.util.spec_from_file_location(
-            "restop_backup",
-            pp.Path(__file__).resolve().parents[1]
-            / "scripts/dev/restop_averaged_plans.py",
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        monkeypatch.setattr(
-            pp, "cn_now", lambda: datetime(2026, 11, 20, 9, 8, 7, 123456)
-        )
-        path = tmp_path / "position_plans.json"
-        backup = tmp_path / ("position_plans.json.bak_restop_20261120_090807_123456")
-        backup.write_text("original backup", encoding="utf-8")
-        with pytest.raises(FileExistsError, match="拒绝覆盖"):
-            module._backup_path(path)
-        assert backup.read_text(encoding="utf-8") == "original backup"

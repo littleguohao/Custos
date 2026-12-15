@@ -705,6 +705,7 @@
 | 2026-12-14 | v0.685 | R56 组合层工具 `portfolio_layer_study`（只读挖掘 A∪B）：R47 同信号集与出场，宽度 3/5/8 × 等权/固定风险 × V0/随机排序 × 0AMV 恒 80%/恒 100%/3 日爬坡 36 格，自带盯市模拟器（逐日收盘估值）；C4 = V0 排序过同结构随机排序 200 种子判定线；另报宽度 10/20、小市值描述臂与翻多后 3 日仓位。预注册修订：C1 选中笔数门 300→100 | owner 2026-12-14 | test_portfolio_layer_study |
 | 2026-12-15 | v0.686 | R50 产物 `provenance.criteria_version` 误标 v0.458 修为 v0.501，自动报告门槛文案同步为簇稳健下界＋逐年判据；仅修元数据与报告文本，不改研究数值、live 或既有原始产物 | 跑数后审计发现 | test_swing_recall_study / test_result_report |
 | 2026-12-15 | v0.687 | 1800 候选总表与今日信号一览改排序（owner）：状态一级 → 同状态内按板块分组（该状态内只数多的板块在前，同数按名称，「未知」最后）→ 板块内技术分降序。🔄 原同状态内技术分降序（v0.544）：R56 组合层按技术分从高往低取，35/36 次对比差于随机取。只改展示，不改判定、分层与仓位 | owner 2026-12-15 | test_candidate_table |
+| 2026-12-15 | v0.688 | 补仓不动止损落到同步侧（TODO #143）：`position_plans.sync_plans` 补仓后只更新摊薄成本与 averaged 标记，不再改止损价；删 #131 迁移函数 `restop_averaged` 与脚本 `scripts/dev/restop_averaged_plans.py`。🔄 v0.547 重算止损撤销；v0.547~v0.687 间的旧计划由判定侧 `first_stop_price` 取 prev_stops 首条 | owner 2026-12-11 | test_position_plans |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

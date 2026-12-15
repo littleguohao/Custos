@@ -34,9 +34,10 @@
 ## 同步规则（sync_plans，由 incremental_ledger 两处写入点调用）
 
 - **新建仓**（新出现的代码且本批有「买入」行）→ 生成计划。
-- **补仓**（已有代码加买）→ 不重建计划；``entry_price`` 随摊薄成本更新并标
-  ``averaged: true``；止损价按**最新摊薄成本** × (1 + loss_reduction) 重算（v0.547，owner 2026-11-18；
-  🔄 原「补仓不动止损」已失效），原止损追加进 ``prev_stops``。依据：单票交易后仓位 ≤20%，止损亏损约 ≤ 总权益 1.4%。
+- **补仓**（已有代码加买）→ 不重建计划；``entry_price`` 随摊薄成本更新并标 ``averaged: true``；
+  **止损价不动**（补仓不动止损，owner 2026-12-11，v0.682 判定侧 + v0.688 同步侧 / TODO #143）。
+  🔄 v0.547「补仓后止损按摊薄成本 × 0.93 重算、原值留 ``prev_stops``」已撤；v0.547~v0.687 间补过仓的旧计划仍带 ``prev_stops``，
+  判定侧 ``b1_holding_state.first_stop_price`` 取其第一条（首次买入时的止损价）。
 - **丢失后补建**（持仓在、计划不在——文件丢失或历史持仓早于机制落地）→ 按新建
   补一份并标 ``rebuilt: true``；``averaged`` 只标真补仓摊薄，两种情形不混。
 - **清仓**（代码从快照消失）→ 条目移入 ``archive``（``closed_at`` 记本批最后一笔
@@ -234,21 +235,7 @@ def sync_plans(
             # 否则补仓后 −7% 判的是另一个价。
             plan["entry_price"] = unit_cost
             plan["averaged"] = True
-            # v0.547（owner 2026-11-18）：止损锚定最新摊薄成本——loss_reduction 计划的止损价重算为
-            # 摊薄成本 × (1 + loss_reduction)，与持仓 pnl −7% 减仓线同价。向下补仓会让止损下移；
-            # 单票交易后仓位 ≤20%（MASTER_WORKFLOW「单票20%硬上限」）⇒ 单票止损亏损约 ≤ 总权益 1.4%。
-            # 原止损逐次留在 prev_stops 便于追溯。
-            stop = plan.get("stop") or {}
-            if stop.get("rule_id") == "loss_reduction" and unit_cost is not None:
-                price, basis = _default_stop(unit_cost, rules)
-                plan.setdefault("prev_stops", []).append(
-                    {**stop, "replaced_at": cn_now().isoformat(timespec="seconds")}
-                )
-                plan["stop"] = {
-                    "rule_id": "loss_reduction",
-                    "price": price,
-                    "basis": basis + "（补仓后按摊薄成本重算）",
-                }
+            # v0.688（TODO #143）：补仓不动止损——stop 保持首次买入时的计划止损价（🔄 v0.547 重算已撤）。
             plan["updated_at"] = cn_now().isoformat(timespec="seconds")
 
     _migrate_legacy_stops(positions, rules)
@@ -261,37 +248,3 @@ def sync_plans(
 
     save_plans(plans, path)
     return plans
-
-
-def restop_averaged(
-    plans: dict[str, Any], rules: dict[str, Any] | None = None
-) -> list[dict[str, Any]]:
-    """#131 一次性迁移（v0.547 之前补过仓的计划）：``averaged`` 且止损规则为 loss_reduction、
-    止损价 ≠ 摊薄成本 × (1 + loss_reduction) 的持仓，止损按摊薄成本重算；原止损追加进 ``prev_stops``。
-
-    原地修改 ``plans["positions"]``（archive 只增不改，不碰），返回变更清单（预览用）。幂等：重跑无变更。"""
-    rules = rules or _effective_rules()
-    changes: list[dict[str, Any]] = []
-    for code, plan in sorted((plans.get("positions") or {}).items()):
-        stop = plan.get("stop") or {}
-        entry = finite(plan.get("entry_price"))
-        if not plan.get("averaged") or stop.get("rule_id") != "loss_reduction":
-            continue
-        if entry is None:
-            continue
-        price, basis = _default_stop(entry, rules)
-        old = finite(stop.get("price"))
-        if old is not None and abs(old - price) < 1e-6:
-            continue
-        plan.setdefault("prev_stops", []).append(
-            {**stop, "replaced_at": cn_now().isoformat(timespec="seconds")}
-        )
-        plan["stop"] = {
-            "rule_id": "loss_reduction",
-            "price": price,
-            "basis": basis + "（#131 迁移：按摊薄成本重算）",
-        }
-        changes.append(
-            {"code": code, "entry_price": entry, "old_stop": old, "new_stop": price}
-        )
-    return changes

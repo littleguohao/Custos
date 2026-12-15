@@ -20,7 +20,6 @@
 | 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机跑 `data_coverage_probe --tdx-root <通达信根> --minute --out artifacts/logs/data_coverage_probe_minute.json`（v0.684，看分钟线首日与覆盖段）；② 与 #144 一起定用途与盘中执行 | owner 2026-11-30 |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
 | 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
-| 143 | 第二批跑完后清 core 侧旧实现：position_plans 同步不再在补仓后重算止损（v0.547）、删 `restop_averaged` 与 `scripts/dev/restop_averaged_plans.py`、改模块 docstring | P2 | coder | 前置已满足（第二批四步于 2026-12-15 完成）；可开始删除旧实现；v0.682 判定侧已按首次买入止损价判，计划里的摊薄止损价不再被读 | owner 2026-12-11 |
 | 144 | 右侧入场 + 底仓 1/2 慢出场 + 另 1/2 按 60 分钟 KDJ / BBI 高抛低吸（owner 2026-12-11「赢家拿不住」） | P1 | 生产机 | 口径已定，见 R55 预注册草案；R47 / R52 已判否（先验偏负，已记进 R55）。下一步：#134 探针看分钟线深度 → 定窗口 / 判据 → 60 分钟图集校准 → 写工具 | owner 2026-12-11 |
 
 ## 已闭环索引
@@ -165,6 +164,7 @@
 | 138 | 港股持仓在 1700 复盘显示不全、无标记时被当同号 A 股 | 2026-12-01 | v0.635 |
 | 140 | R53 0AMV 两日合计 >4% 翻多 × B1 交易质量（探索） | 2026-12-09 | v0.673 工具；R53 探索判毕「值得验证」（L1），results/R53/r53_v1；不入批、不改 live |
 | 141 | R53 验证单元 R54 | 2026-12-09 | v0.677 工具；`r54_v1` 判定段 falsified（L2，Δ=−11.93pp、E margin=−7.74%），results/R54/r54_v1；`b1` 已关，不晋级、不改 live |
+| 143 | 清 core 侧补仓重算止损旧实现 | 2026-12-15 | v0.688：position_plans 同步补仓后不再改止损价，删 `restop_averaged` 与 `scripts/dev/restop_averaged_plans.py`；判定侧 first_stop_price 兼容 v0.547~v0.687 的旧计划 |
 
 ## 维护约定
 

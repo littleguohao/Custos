@@ -81,8 +81,8 @@ def first_stop_price(plan: Any) -> float | None:
     """补过仓的持仓：首次买入时定的计划止损价（v0.682，owner 2026-12-11「补仓不动止损」）。
 
     没补过仓（无 ``averaged``）返回 None——此时计划止损 = 买入价 × 0.93，与持仓 −7% 减仓线同价，没有新信息。
-    补过仓时：v0.547 起同步会把 ``stop.price`` 改成摊薄成本 × 0.93、原值留在 ``prev_stops[0]``，取原值；
-    更早补仓（未迁移）的计划 ``stop.price`` 本来就是原值。🔄 v0.547「补仓后止损按摊薄成本重算」在判定侧失效。
+    补过仓时：v0.547~v0.687 间同步会把 ``stop.price`` 改成摊薄成本 × 0.93、原值留在 ``prev_stops[0]``，取原值；
+    v0.688（TODO #143）起同步不再改 ``stop.price``，它本身就是原值。🔄 v0.547「补仓后止损按摊薄成本重算」已撤。
     """
     if not isinstance(plan, dict) or not plan.get("averaged"):
         return None
