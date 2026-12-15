@@ -381,7 +381,8 @@ def test_no_bucket_sections_or_letters():
     ):
         assert gone not in md, gone
     assert (
-        "## 📋 候选总表（2 只，按状态排序，同状态内按技术分降序）" in md
+        "## 📋 候选总表（2 只，按状态排序，同状态内按板块分组、板块内按技术分降序）"
+        in md
         and "## 📖 列含义" in md
     )
 
@@ -416,7 +417,7 @@ def test_status_column_keeps_invariants():
     assert r["600008"][6] == "待0AMV做多"
     assert r["600003"][6] == "🔍受限·非可买" and "出货（高，否决）" in r["600003"][10]
     assert r["300001"][6] == "-"
-    assert list(r)[:2] == ["600000", "600007"]  # 技术分降序
+    assert list(r)[:2] == ["600000", "600007"]  # 状态一级（可买 → 观察价位）
 
 
 def test_bear_waits_for_amv_v0529():
@@ -551,6 +552,47 @@ def test_unified_table_sorted_by_status_then_score():
         if ln.startswith("| ") and ln.split("|")[1].strip().isdigit()
     ]
     assert order[:6] == ["5", "3", "4", "6", "2", "1"]
+
+
+def test_sorted_by_status_then_sector_then_score_v0687():
+    """v0.687（owner 2026-12-15）：同状态内按板块分组（只数多的板块在前、同数按名称、「未知」最后），板块内技术分降序；信号一览同序。"""
+
+    def c(code, sec, tech, st="可买"):
+        return {
+            "code": code,
+            "name": f"n{code}",
+            "b1_status": st,
+            "industry": sec,
+            "score_detail": {"technical_score": tech},
+        }
+
+    pool = {
+        "status": "ok",
+        "amv_state": "做多",
+        "candidates": [
+            c("1", "银行", 95),
+            c("2", "半导体", 40),
+            c("3", "半导体", 80),
+            c("4", None, 99),
+            c("5", "医药", 60),
+            c("6", "半导体", 20, st="观察价位"),
+        ],
+    }
+    md = ct.render_table(pool, "2026-12-15")
+    order = [
+        ln.split("|")[1].strip()
+        for ln in md.splitlines()
+        if ln.startswith("| ") and ln.split("|")[1].strip().isdigit()
+    ]
+    assert order == [
+        "3",
+        "2",
+        "5",
+        "1",
+        "4",
+        "6",
+    ]  # 半导体 2 只在前；医药 / 银行各 1 只按名称；未知最后
+    assert "3 n3、2 n2、5 n5、1 n1、4 n4" in md  # 今日信号一览「可买」名单同序
 
 
 def test_fundamental_cell_you_three_lows_v0583():
