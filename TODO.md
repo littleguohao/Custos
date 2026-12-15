@@ -13,7 +13,7 @@
 
 | # | 事项 | 优先级 | 卡在 | 下一步 | 出处 |
 |---|---|---|---|---|---|
-| 80 | LLM 转岗：从「提数值表达式」改为「读失败模式、提机制假设」（证据：表达式提案不比随机好，Phase 1 诊断是机制级洞察）；原落点 R43 已 falsified | P3 | owner | 第一轮机制假设清单已出（2026-12-15，`governance/research/mechanism_hypotheses_v1.md`，6 条，只提机制与方向、不碰数值）；owner 选做哪几条——建议先做三项纯描述（成本按流动性分档、J 负值与 RD 重叠、技术分分档大单率），再定 H1 / H2 哪条立单元 | owner 2026-10-14 / 2026-10-26 |
+| 80 | LLM 转岗：从「提数值表达式」改为「读失败模式、提机制假设」（证据：表达式提案不比随机好，Phase 1 诊断是机制级洞察）；原落点 R43 已 falsified | P3 | owner | 第一轮假设清单 + 描述读数已出（2026-12-15，`mechanism_hypotheses_v1.md`）：H4 成本错觉、H6 J 负值线索基本排除；H1 只在 B 段成立；H2（出场随个股波动缩放）建议立单元——待 owner 定 | owner 2026-10-14 / 2026-10-26 |
 | 120 | holdout 跟踪月报：汇总选股练习台账 / plan 影子台账 / trade_counterfactual，按月报现行规则在 2026-09-05 后的表现（大单率 / 大亏率 / 胜率 / 盈亏比 / 与回测分布对照）；纯描述、不作判据、不改规则 | P2 | 生产机 | 工具已落地 v0.455（月报附录 + 伴生 JSON，契约已登记）；生产机月度节点跑 `monthly_review` 自动生成，首月（2026-10）复核格式与读数 | owner 2026-10-26 |
 | 134 | 持仓 60 分钟级别提醒：60 分钟 BBI 连续 2 根收盘跌破 ⇒ 清仓提醒；60 分钟 KDJ 的 J<13 ⇒ 加仓提醒（BBI / KDJ 调现有 bbi_series / kdj_series） | P1 | 生产机 | ① 生产机跑 `data_coverage_probe --tdx-root <通达信根> --minute --out artifacts/logs/data_coverage_probe_minute.json`（v0.684，看分钟线首日与覆盖段）；② 与 #144 一起定用途与盘中执行 | owner 2026-11-30 |
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
