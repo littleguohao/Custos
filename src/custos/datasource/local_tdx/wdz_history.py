@@ -16,12 +16,15 @@ import re
 import struct
 import zlib
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Optional
+from typing import Any, Callable, Iterable, Iterator, Optional
 
 import numpy as np
 import pandas as pd
 
+from custos.datasource.local_tdx.minute_bars import session_of
+
 _MAGIC_HEADER = -1315
+_COLUMNS = ("date", "open", "high", "low", "close", "volume", "amount", "oi")
 _SKY_ENV = "CUSTOS_WDZ_SKY_FILE"
 
 
@@ -76,6 +79,19 @@ def _normalize_symbol(data: bytes) -> str:
 def _wall_time(value: int) -> _dt.datetime:
     """文件里的整数秒 = 交易所本地墙上时间按 UTC 纪元编码，原样还原、不做时区换算。"""
     return _dt.datetime.fromtimestamp(int(value), _dt.timezone.utc).replace(tzinfo=None)
+
+
+def wall_date_minute(values: Any) -> tuple[np.ndarray, np.ndarray]:
+    """:func:`_wall_time` 的向量化版：整数秒数组 → (YYYYMMDD 整数, 当日分钟数)。"""
+    ts = np.asarray(values, dtype=np.int64)
+    days = np.floor_divide(ts, 86400)
+    minute = (ts - days * 86400) // 60
+    day64 = days.astype("datetime64[D]")
+    month64 = day64.astype("datetime64[M]")
+    year = month64.astype("datetime64[Y]").astype(np.int64) + 1970
+    month = month64.astype(np.int64) % 12 + 1
+    day = (day64 - month64.astype("datetime64[D]")).astype(np.int64) + 1
+    return year * 10000 + month * 100 + day, minute
 
 
 _FILE_RE = re.compile(r"wstock_SHSZ_(\d{4})(\d{2})?(?:-(\d{4})(\d{2})?)?_5Min\.wdz")
@@ -198,119 +214,156 @@ class _WddDecoder:
         self,
         data: bytes,
         first_block: bool,
-        wanted: set[str],
-    ) -> list[dict[str, float | int | str]]:
-        """解出点名证券的记录。没点名的段整段跳过（含原厂「小文件全解」分支：
-        全解后结果也只留点名证券，跳过等价且不会因未点名证券报 KeyError）。"""
+        keep: Callable[[str], bool],
+    ) -> Iterator[tuple[str, dict[str, list[float]]]]:
+        """逐段产出 ``(证券, 列表列)``，只解 ``keep(证券)`` 为真的段；其余整段跳过
+        （含原厂「小文件全解」分支：全解后结果也只留点名证券，跳过等价）。
+        ``date`` 列跨段沿用块内上一条记录的日期（同原厂：增量日期在块内累计）。"""
         if first_block:
             self.read_header(data)
         previous_date = 0
-        bars: list[dict[str, float | int | str]] = []
         for symbol, pos, end in _sections(data, first_block):
-            if symbol not in wanted:
+            if not keep(symbol):
                 continue
-            while pos < end:
-                flag = data[pos]
+            cols: dict[str, list[float]] = {name: [] for name in _COLUMNS}
+            previous_date = self._parse_section(data, pos, end, previous_date, cols)
+            yield symbol, cols
+
+    def _parse_section(
+        self,
+        data: bytes,
+        pos: int,
+        end: int,
+        previous_date: int,
+        cols: dict[str, list[float]],
+    ) -> int:
+        """把一段记录追加进列表列，返回最后一条记录的日期（块内下一段的增量起点）。"""
+        c_date, c_open, c_high = cols["date"], cols["open"], cols["high"]
+        c_low, c_close, c_volume = cols["low"], cols["close"], cols["volume"]
+        c_amount, c_oi = cols["amount"], cols["oi"]
+        while pos < end:
+            flag = data[pos]
+            pos += 1
+            if flag & 128:
+                if pos >= end:
+                    raise WdzError("WDZ 日期增量截断")
+                previous_date += data[pos] * 60
                 pos += 1
-                if flag & 128:
-                    if pos >= end:
-                        raise WdzError("WDZ 日期增量截断")
-                    previous_date += data[pos] * 60
-                    pos += 1
-                else:
-                    if pos + 4 > end:
-                        raise WdzError("WDZ 日期截断")
-                    previous_date = struct.unpack_from("<i", data, pos)[0]
-                    pos += 4
-                bar: dict[str, float | int | str] = {
-                    "date": previous_date,
-                    "symbol": symbol,
-                }
-                price_mode = flag & 96
-                low_raw = 0
-                if price_mode == 0:
-                    if pos + 16 > end:
-                        raise WdzError("WDZ 浮点价格截断")
-                    bar["low"], bar["open"], bar["high"], bar["close"] = (
-                        struct.unpack_from("<ffff", data, pos)
-                    )
-                    pos += 16
-                else:
-                    rate = (
-                        self.rate1
-                        if price_mode == 32
-                        else self.rate2
-                        if price_mode == 64
-                        else self.rate3
-                    )
-                    if flag & 1:
-                        if pos + 2 > end:
-                            raise WdzError("WDZ 紧凑最低价截断")
-                        low_raw = struct.unpack_from("<H", data, pos)[0]
-                        pos += 2
-                        bar["low"] = low_raw / rate
-                    else:
-                        if pos + 4 > end:
-                            raise WdzError("WDZ 最低价截断")
-                        bar["low"] = struct.unpack_from("<f", data, pos)[0]
-                        pos += 4
-                        low_raw = int(bar["low"] * rate)
-                    if pos + 3 > end:
-                        raise WdzError("WDZ 紧凑价格截断")
-                    bar["open"] = (low_raw + data[pos]) / rate
-                    bar["high"] = (low_raw + data[pos + 1]) / rate
-                    bar["close"] = (low_raw + data[pos + 2]) / rate
-                    pos += 3
-                volume_mode = flag & 24
-                if volume_mode == 0:
-                    if pos + 4 > end:
-                        raise WdzError("WDZ 成交量截断")
-                    bar["volume"] = struct.unpack_from("<f", data, pos)[0]
-                    pos += 4
-                elif volume_mode == 8:
-                    if pos + 1 > end:
-                        raise WdzError("WDZ 字节成交量截断")
-                    bar["volume"] = float(data[pos])
-                    pos += 1
-                elif volume_mode == 16:
+            else:
+                if pos + 4 > end:
+                    raise WdzError("WDZ 日期截断")
+                previous_date = struct.unpack_from("<i", data, pos)[0]
+                pos += 4
+            price_mode = flag & 96
+            low_raw = 0
+            if price_mode == 0:
+                if pos + 16 > end:
+                    raise WdzError("WDZ 浮点价格截断")
+                low, open_, high, close = struct.unpack_from("<ffff", data, pos)
+                pos += 16
+            else:
+                rate = (
+                    self.rate1
+                    if price_mode == 32
+                    else self.rate2
+                    if price_mode == 64
+                    else self.rate3
+                )
+                if flag & 1:
                     if pos + 2 > end:
-                        raise WdzError("WDZ 字成交量截断")
-                    bar["volume"] = float(struct.unpack_from("<H", data, pos)[0])
+                        raise WdzError("WDZ 紧凑最低价截断")
+                    low_raw = struct.unpack_from("<H", data, pos)[0]
+                    pos += 2
+                    low = low_raw / rate
+                else:
+                    if pos + 4 > end:
+                        raise WdzError("WDZ 最低价截断")
+                    low = struct.unpack_from("<f", data, pos)[0]
+                    pos += 4
+                    low_raw = int(low * rate)
+                if pos + 3 > end:
+                    raise WdzError("WDZ 紧凑价格截断")
+                open_ = (low_raw + data[pos]) / rate
+                high = (low_raw + data[pos + 1]) / rate
+                close = (low_raw + data[pos + 2]) / rate
+                pos += 3
+            volume_mode = flag & 24
+            if volume_mode == 0:
+                if pos + 4 > end:
+                    raise WdzError("WDZ 成交量截断")
+                volume = struct.unpack_from("<f", data, pos)[0]
+                pos += 4
+            elif volume_mode == 8:
+                if pos + 1 > end:
+                    raise WdzError("WDZ 字节成交量截断")
+                volume = float(data[pos])
+                pos += 1
+            elif volume_mode == 16:
+                if pos + 2 > end:
+                    raise WdzError("WDZ 字成交量截断")
+                volume = float(struct.unpack_from("<H", data, pos)[0])
+                pos += 2
+            else:
+                volume = 0.0
+            if flag & 4:
+                if pos + 2 > end:
+                    raise WdzError("WDZ 紧凑成交额截断")
+                amount_delta = struct.unpack_from("<H", data, pos)[0]
+                pos += 2
+                amount = low_raw * volume + amount_delta
+            else:
+                if pos + 4 > end:
+                    raise WdzError("WDZ 成交额截断")
+                amount = struct.unpack_from("<f", data, pos)[0]
+                pos += 4
+            if self.rate1 == 100:
+                if flag & 2:
+                    oi = 0.0
+                else:
+                    if pos + 4 > end:
+                        raise WdzError("WDZ 持仓字段截断")
+                    oi = struct.unpack_from("<f", data, pos)[0]
+                    pos += 4
+            else:
+                if flag & 2:
+                    if pos + 2 > end:
+                        raise WdzError("WDZ 紧凑持仓字段截断")
+                    oi = float(struct.unpack_from("<H", data, pos)[0])
                     pos += 2
                 else:
-                    bar["volume"] = 0.0
-                if flag & 4:
-                    if pos + 2 > end:
-                        raise WdzError("WDZ 紧凑成交额截断")
-                    amount_delta = struct.unpack_from("<H", data, pos)[0]
-                    pos += 2
-                    bar["amount"] = low_raw * bar["volume"] + amount_delta
-                else:
                     if pos + 4 > end:
-                        raise WdzError("WDZ 成交额截断")
-                    bar["amount"] = struct.unpack_from("<f", data, pos)[0]
+                        raise WdzError("WDZ 持仓字段截断")
+                    oi = struct.unpack_from("<f", data, pos)[0]
                     pos += 4
-                if self.rate1 == 100:
-                    if flag & 2:
-                        bar["oi"] = 0.0
-                    else:
-                        if pos + 4 > end:
-                            raise WdzError("WDZ 持仓字段截断")
-                        bar["oi"] = struct.unpack_from("<f", data, pos)[0]
-                        pos += 4
-                else:
-                    if flag & 2:
-                        if pos + 2 > end:
-                            raise WdzError("WDZ 紧凑持仓字段截断")
-                        bar["oi"] = float(struct.unpack_from("<H", data, pos)[0])
-                        pos += 2
-                    else:
-                        if pos + 4 > end:
-                            raise WdzError("WDZ 持仓字段截断")
-                        bar["oi"] = struct.unpack_from("<f", data, pos)[0]
-                        pos += 4
-                bars.append(bar)
-        return bars
+            c_date.append(previous_date)
+            c_open.append(open_)
+            c_high.append(high)
+            c_low.append(low)
+            c_close.append(close)
+            c_volume.append(volume)
+            c_amount.append(amount)
+            c_oi.append(oi)
+        return previous_date
+
+
+def iter_wdz_sections(
+    path: os.PathLike[str] | str,
+    keep: Callable[[str], bool],
+    *,
+    sky_file: Optional[os.PathLike[str] | str] = None,
+) -> Iterator[tuple[int, str, dict[str, list[float]]]]:
+    """逐段产出 ``(块序号, 证券, 列表列)``：列 = ``_COLUMNS``，``date`` 为文件内整数秒
+    （墙上时间按 UTC 纪元编码，见 :func:`_wall_time`）。只解 ``keep`` 为真的证券；
+    块 / 段边界异常一律报错。全量转换（如 60 分钟缓存）走这里，避免逐根建字典。"""
+    sample = Path(path)
+    if not sample.is_file():
+        raise WdzError(f"WDZ 文件不存在: {sample}")
+    raw = sample.read_bytes()
+    sky = _sky_text(sky_file)
+    decoder = _WddDecoder()
+    for block_index, plain in _iter_blocks(raw, sky, sample.name):
+        for symbol, cols in decoder.decode(plain, block_index == 1, keep):
+            yield block_index, symbol, cols
 
 
 def load_wdz_month(
@@ -332,22 +385,19 @@ def load_wdz_month(
     sample = Path(path)
     if not sample.is_file():
         raise WdzError(f"WDZ 文件不存在: {sample}")
-    raw = sample.read_bytes()
-    sky = _sky_text(sky_file)
-    decoder = _WddDecoder()
-    bars_by_symbol: dict[str, list[dict[str, float | int | str]]] = {
-        symbol: [] for symbol in wanted
-    }
-    for block_index, plain in _iter_blocks(raw, sky, sample.name):
-        for bar in decoder.decode(plain, block_index == 1, wanted):
-            bar["block"] = block_index
-            bars_by_symbol[str(bar["symbol"])].append(bar)
+    parts: dict[str, list[pd.DataFrame]] = {symbol: [] for symbol in wanted}
+    for block_index, symbol, cols in iter_wdz_sections(
+        sample, wanted.__contains__, sky_file=sky_file
+    ):
+        part = pd.DataFrame(cols)
+        part["block"] = block_index
+        parts[symbol].append(part)
     result: dict[str, pd.DataFrame] = {}
     for symbol in sorted(wanted):
-        rows = bars_by_symbol[symbol]
+        rows = [part for part in parts[symbol] if len(part)]
         if not rows:
             raise WdzError(f"WDZ 无 {symbol} 记录: {sample.name}")
-        frame = pd.DataFrame(rows)
+        frame = pd.concat(rows, ignore_index=True)
         frame["datetime"] = frame["date"].map(_wall_time)
         frame["date"] = frame["datetime"].dt.strftime("%Y-%m-%d")
         if start:
@@ -448,16 +498,11 @@ def to_60m(frame: pd.DataFrame) -> pd.DataFrame:
         raise WdzError("60 分钟合成输入为空")
     work = frame.copy()
     minutes = work["datetime"].dt.hour * 60 + work["datetime"].dt.minute
-    work["session"] = pd.cut(
-        minutes,
-        bins=[-1, 630, 690, 840, 900],
-        labels=[1, 2, 3, 4],
-        include_lowest=True,
-    )
-    work = work[work["session"].notna()].copy()
+    work["session"] = session_of(minutes.to_numpy())
+    work = work[work["session"] > 0].copy()
     if work.empty:
         raise WdzError("60 分钟合成后无有效交易时段记录")
-    grouped = work.groupby(["date", "session"], observed=True, sort=True)
+    grouped = work.groupby(["date", "session"], sort=True)
     out = grouped.agg(
         datetime=("datetime", "last"),
         open=("open", "first"),
@@ -475,4 +520,12 @@ def to_60m(frame: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("datetime").reset_index(drop=True)
 
 
-__all__ = ["WdzError", "file_period", "load_wdz_month", "scan_wdz_file", "to_60m"]
+__all__ = [
+    "WdzError",
+    "file_period",
+    "iter_wdz_sections",
+    "load_wdz_month",
+    "scan_wdz_file",
+    "to_60m",
+    "wall_date_minute",
+]

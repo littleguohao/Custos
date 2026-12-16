@@ -380,6 +380,49 @@ def margin_delta_bounds(
     return out
 
 
+def paired_mean_bounds(
+    diff: Any,
+    cids: Any,
+    *,
+    seed: Any,
+    n_boot: int = 400,
+) -> dict[str, Any]:
+    """逐信号配对差（臂 − 参照，同一批信号）均值的簇 bootstrap 95% 区间（单一来源，v0.693 R55 用）。
+
+    主量是「每个信号的资金收益率」（放弃的信号记 0）时用它；只比已实现交易的 margin 用
+    ``margin_delta_bounds``。整簇重抽，均值 = Σ w_c·S_c / Σ w_c·n_c（S_c 簇内差值和、n_c 簇内信号数）。
+    返回 ``{delta, lo, hi, se, n_clusters}``；簇数 < 2 ⇒ 区间 None（点估计照给）；
+    有效重抽 < max(20, n_boot/2) ⇒ 区间 None。"""
+    import numpy as np  # noqa: PLC0415
+
+    d = np.asarray(diff, dtype=float)
+    out: dict[str, Any] = {
+        "delta": None,
+        "lo": None,
+        "hi": None,
+        "se": None,
+        "n_clusters": 0,
+    }
+    if not len(d):
+        return out
+    s, n = cluster_sums(cids, d, np.ones(len(d)))
+    k = len(s)
+    out["n_clusters"] = int(k)
+    out["delta"] = float(s.sum() / n.sum())
+    if k < 2:
+        return out
+    rng = np.random.default_rng(seed)
+    w = rng.multinomial(k, np.full(k, 1.0 / k), size=n_boot).astype(float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        m = (w @ s) / (w @ n)
+    m = m[np.isfinite(m)]
+    if len(m) >= max(20, n_boot // 2):
+        out["lo"] = float(np.quantile(m, 0.025))
+        out["hi"] = float(np.quantile(m, 0.975))
+        out["se"] = float(np.std(m, ddof=1))
+    return out
+
+
 #: 交易汇总五项（单笔可加，按日 / 按段求和后仍可算 margin）：笔数、盈笔、亏笔、盈利和、亏损绝对值和
 MARGIN_SUM_KEYS = ("n", "nw", "nl", "sw", "sl")
 
@@ -532,7 +575,8 @@ def main(_argv: Optional[list[str]] = None) -> int:
         "  c4_state_of（空池 indeterminate/池未满 provisional）/\n"
         "  assemble_c4_pool（v0.317 族重抽至过门臂满 N 或上限 10×N）/\n"
         "  cluster_ids + cluster_draw（v0.335 簇构造——C4 打乱按簇不按笔）/\n"
-        "  cluster_ratio_bounds / margin_delta_bounds / yearly_stability（v0.501 质量门 + 近年逐年稳定性）\n"
+        "  cluster_ratio_bounds / margin_delta_bounds / paired_mean_bounds（v0.693 逐信号配对均值差）/\n"
+        "  yearly_stability（v0.501 质量门 + 近年逐年稳定性）\n"
         "rdd 相对门=strategy_grid.rdd_gate_ok；C5 判决=exit_c5_terminal.apply_c5"
         "（均已有单源，勿再抄）。"
     )

@@ -126,6 +126,16 @@ TOOLS: dict[str, tuple[str, str]] = {
         "R55 / TODO #134 60 分钟定义校准：WDZ 只读按需加载 → 5 分钟合成 60 分钟 → 前复权 + BBI/KDJ，"
         "只读挖掘 A/B 的成立与参数边界图集；不跑交易、不读判定段 / holdout",
     ),
+    "minute60_cache": (
+        "diagnostic",
+        "R55 / TODO #134 60 分钟线研究缓存：WDZ（挖掘 A / B，判定段与 holdout 文件不打开）+ lc5 拼接"
+        "（重叠期比对通过才拼）→ 每段每票未复权 60 分钟 npz + manifest；只服务研究",
+    ),
+    "right_side_60m_study": (
+        "study",
+        "R55 B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场 vs 当根进：逐信号 60 分钟重放，"
+        "主臂 M 判 C1~C4（criteria_kit 单源，C4 = 整簇随机延后进场 200 臂），敏感 / 拆解臂只描述；只读挖掘 A∪B",
+    ),
     "wdz_coverage": (
         "diagnostic",
         "R55 / TODO #134 WDZ 五分钟线覆盖普查：逐文件只列证券（不解价格），"

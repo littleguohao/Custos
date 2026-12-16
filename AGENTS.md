@@ -253,6 +253,8 @@ stock_pool / 研究 provenance / holdout 月报都落当时的版本表。
 - **代码冻结**（`core/code_freeze.py`，v0.497）：`python -m custos.research <工具>` 启动即快照 src/custos，子进程 / worker 的 custos import 走快照（`CUSTOS_CODE_FREEZE`）；做源码哈希的地方用 `code_freeze.read_source/read_bytes`，勿直接读盘。测试直接调 `main()` 缺省不冻结。
 - **指标盘缓存**（`research/indicator_cache.py`）：不得服务 live、不得服务 as-of 重播种
   路径；指标实现任何改动必须 bump `INDICATOR_PACK_VERSION`。
+- **60 分钟缓存**（`research/minute60_cache.py`，v0.693，R55）：只服务研究；覆盖判定段 / holdout 月份的 WDZ 文件不打开、lc5 截到 2026-09-04；
+  存未复权根，读取侧按同日日线因子复权；manifest 记源码摘要，代码变了研究终端拒用、须重建。
 
 ## 6. 多 agent / 多机协作纪律
 

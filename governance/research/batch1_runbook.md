@@ -242,6 +242,17 @@ git commit -m "batch b1 reads" && git push
 - 复核：`yearly`（每年个股数 `n_wdz`、覆盖月数 `months`、占 vipdoc 在市个股 `ratio`、vipdoc 没有的 `n_wdz_only`）、`segments`（挖掘 A / 判定段 / 挖掘 B 各自有数据的年数与占比区间）、`errors`。
 - 结果（2026-12-16，`wdz_cov_v1`）：165/165 成功、零错误；挖掘 A 17 个完整年、判定段 5 个；挖掘 B 为 2022~2024 完整年 + 2025-06。占比分母含北交所，用于功效前须另拆沪深 / 北交所。
 
+## R55 右侧入场 + 两段出场（owner 2026-12-16 定窗口，TODO #144；只读挖掘 A∪B，不开批）
+
+1. 建 60 分钟缓存：`uv run python -m custos.research minute60_cache --wdz-root <WDZ 根> --sky-file <密钥文件> --tdx-root <通达信根> --procs <物理核数-2> --tag m60_v1`，然后 `result_digest minute60_cache artifacts/logs/minute60_cache__m60_v1.json --tag m60_v1 --write --backfill`。
+   - 耗时（估）：开发机合成文件实测解码约 1.5 微秒 / 根 5 分钟线，挖掘 A + B 约 5.5 亿根 ⇒ 并行后约 10~30 分钟；磁盘约 1~2 GB、内存峰值约 1~2 GB（都是估）。stderr `[m60] k/N` 逐文件进度。
+   - 复核：`splice.pass`、`splice.match_rate`、`splice.cover_rate`、`segments.mining_b.range`（拼接不过 ⇒ 止于 20241231）、`skipped_files`（只应是跨判定段的文件）、`segments.*.n_short_bars`。
+   - 比对不过时先把 `splice` 块发回，不要改阈值重跑。
+2. 跑 R55：`uv run python -m custos.research right_side_60m_study --warm-procs <物理核数-2> --tag r55_v1`，然后 `result_digest r55 artifacts/logs/right_side_60m/_right_side_60m__r55_v1.json --tag r55_v1 --write --backfill`。
+   - 耗时（估）：开发机合成数据每个信号约 3.5 毫秒（含 39 档随机进场重放），信号量同 R52 ⇒ 约 1~2 小时，主要看日线加载。stderr `[R55] k/N` 进度。
+   - 缓存与代码必须同一版本：源码变了会报「须重建」，先重跑第 1 步。
+   - 复核：`segments`、`cache.splice`、`drops`（no_minute / no_warm / gap / edge）、`arms.M.windows`、`arms.M.c4`、`verdicts`、`describe_M`、`cost_sensitivity`、`power`。
+
 ## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
 
 - 命令：`uv run python -m custos.research vol_exit_study --warm-procs <物理核数-2> --tag r57_v1`，
