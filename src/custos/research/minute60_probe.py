@@ -14,7 +14,6 @@ import argparse
 import csv
 import html
 import json
-import re
 import sys
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -30,7 +29,7 @@ import pandas as pd
 from custos.core.code_utils import market_of
 from custos.core.indicators import bbi_series, kdj_series
 from custos.datasource.local_tdx.adjust_factors import apply_qfq, get_xdxr
-from custos.datasource.local_tdx.wdz_history import load_wdz_month, to_60m
+from custos.datasource.local_tdx.wdz_history import file_period, load_wdz_month, to_60m
 from custos.research import load_window as _lw
 from custos.research import provenance as _provenance
 from custos.research import universe as _universe
@@ -64,15 +63,10 @@ def month_file(root: Path, year_month: str) -> Path:
         return direct
     candidates = []
     for path in sorted((root / directory).glob("wstock_SHSZ_*_5Min.wdz")):
-        match = re.fullmatch(
-            r"wstock_SHSZ_(\d{4})(\d{2})?(?:-(\d{4})(\d{2})?)?_5Min\.wdz",
-            path.name,
-        )
-        if not match:
+        period = file_period(path.name)
+        if period is None:
             continue
-        start = f"{match.group(1)}{match.group(2) or '01'}"
-        end = f"{match.group(3) or match.group(1)}{match.group(4) or match.group(2) or '12'}"
-        if start <= compact <= end:
+        if period[0] <= compact <= period[1]:
             candidates.append(path)
     if len(candidates) == 1:
         return candidates[0]

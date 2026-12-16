@@ -113,3 +113,135 @@ def test_to_60m_four_sessions():
     assert out.iloc[0]["low"] == -1
     assert out.iloc[0]["volume"] == 1200
     assert out.iloc[0]["amount"] == 12000
+
+
+# —— v0.691：块 / 段边界 fail-closed、未点名证券跳过、覆盖扫描 ——
+
+
+def _header(version: int = 261) -> bytes:
+    fields = [-1315, version, 0, 0, 1, 0, 100, 1000, 10000, 2688] + [0] * 7
+    return struct.pack("<" + "i" * len(fields), *fields).ljust(68, b"\0")
+
+
+def _bar(day: dt.datetime, close: float) -> bytes:
+    timestamp = int(day.replace(tzinfo=dt.timezone.utc).timestamp())
+    return (
+        b"\0"
+        + struct.pack("<i", timestamp)
+        + struct.pack(
+            "<fffffff", close - 0.05, close, close + 0.05, close, 1.0, 1.0, 0.0
+        )
+    )
+
+
+def _section(symbol: str, body: bytes, length: int | None = None) -> bytes:
+    size = len(body) if length is None else length
+    return (
+        symbol.encode().ljust(12, b"\0") + b"\0" * 16 + struct.pack("<i", size) + body
+    )
+
+
+def _file(sections: bytes, sky: str, *, version: int = 261, tail: bytes = b"\0" * 4):
+    return _pack_block(_header(version), sky) + _pack_block(sections, sky) + tail
+
+
+def _write(tmp_path, data: bytes, sky: str = "k"):
+    path = tmp_path / "x.wdz"
+    path.write_bytes(data)
+    sky_file = tmp_path / "sky.txt"
+    sky_file.write_text(sky, encoding="utf-8")
+    return path, sky_file
+
+
+_DAY = dt.datetime(2024, 2, 1, 9, 35)
+
+
+def test_small_v256_file_skips_unwanted_symbols(tmp_path):
+    """原厂「v256 小文件全解」分支曾对未点名证券抛 KeyError。"""
+    body = _section("SH600000", _bar(_DAY, 6.8)) + _section("SZ000001", _bar(_DAY, 9.1))
+    path, sky = _write(tmp_path, _file(body, "k", version=256))
+    result = wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+    assert list(result) == ["SH600000"]
+    assert result["SH600000"].iloc[0]["close"] == pytest.approx(6.8)
+
+
+def test_corrupt_block_header_with_nonzero_tail_raises(tmp_path):
+    body = _section("SH600000", _bar(_DAY, 6.8))
+    garbage = struct.pack("<ii", 100, -1) + b"\x01" * 16
+    path, sky = _write(tmp_path, _file(body, "k", tail=garbage))
+    with pytest.raises(wh.WdzError, match="疑似文件损坏"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+    with pytest.raises(wh.WdzError, match="疑似文件损坏"):
+        wh.scan_wdz_file(path, sky_file=sky)
+
+
+def test_short_nonzero_tail_raises_zero_tail_ok(tmp_path):
+    body = _section("SH600000", _bar(_DAY, 6.8))
+    path, sky = _write(tmp_path, _file(body, "k", tail=b"\0\0\x07"))
+    with pytest.raises(wh.WdzError, match="疑似文件损坏"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+    path, sky = _write(tmp_path, _file(body, "k", tail=b""))
+    assert len(wh.load_wdz_month(path, ["SH600000"], sky_file=sky)["SH600000"]) == 1
+
+
+def test_negative_section_length_in_skipped_symbol_raises(tmp_path):
+    """跳过的段同样校验段长（负数曾可能让游标倒退）。"""
+    body = _section("SZ000001", b"", length=-40) + _section("SH600000", _bar(_DAY, 6.8))
+    path, sky = _write(tmp_path, _file(body, "k"))
+    with pytest.raises(wh.WdzError, match="段长度非法"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+
+
+def test_overlong_section_in_skipped_symbol_raises(tmp_path):
+    body = _section("SZ000001", _bar(_DAY, 9.1), length=4096)
+    path, sky = _write(tmp_path, _file(body, "k"))
+    with pytest.raises(wh.WdzError, match="段长度非法"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+
+
+def test_bad_zlib_payload_raises_wdz_error(tmp_path):
+    payload = b"\x00" * 32
+    block = struct.pack("<ii", len(payload) + 4, 64) + payload
+    path, sky = _write(tmp_path, _pack_block(_header(), "k") + block)
+    with pytest.raises(wh.WdzError, match="解压失败"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+
+
+def test_xor_matches_reference():
+    import random
+
+    rng = random.Random(7)
+    for size in (0, 1, 127, 128, 129, 5000):
+        data = bytes(rng.randrange(256) for _ in range(size))
+        key = bytes(rng.randrange(256) for _ in range(rng.choice((1, 3, 128))))
+        expected = bytes(v ^ key[i % len(key)] for i, v in enumerate(data))
+        assert wh._xor_bytes(data, key) == expected
+
+
+def test_scan_wdz_file_lists_symbols_without_prices(tmp_path):
+    later = _DAY + dt.timedelta(days=5)
+    body = (
+        _section(
+            "SH600000", _bar(_DAY, 6.8) + _bar(_DAY + dt.timedelta(minutes=5), 6.9)
+        )
+        + _section("SZ000001", _bar(_DAY, 9.1))
+        + _section("SH600000", _bar(later, 7.0))
+    )
+    path, sky = _write(tmp_path, _file(body, "k"))
+    scanned = wh.scan_wdz_file(path, sky_file=sky)
+    assert scanned["version"] == 261
+    assert scanned["blocks"] == 2
+    info = scanned["symbols"]["SH600000"]
+    assert info["sections"] == 2
+    assert info["bytes"] == 3 * 33
+    assert info["first_date"] == "2024-02-01"
+    assert info["last_section_date"] == "2024-02-06"
+    assert scanned["symbols"]["SZ000001"]["sections"] == 1
+    assert set(scanned["symbols"]) == {"SH600000", "SZ000001"}  # 首块头后的空段不计
+
+
+def test_file_period_names():
+    assert wh.file_period("wstock_SHSZ_2000_5Min.wdz") == ("200001", "200012")
+    assert wh.file_period("wstock_SHSZ_200801-200806_5Min.wdz") == ("200801", "200806")
+    assert wh.file_period("wstock_SHSZ_202402_5Min.wdz") == ("202402", "202402")
+    assert wh.file_period("other.wdz") is None

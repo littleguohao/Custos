@@ -40,7 +40,7 @@
 | R52 owner 批语入场规则（等条件再进 / 风险过滤） | ❌ 判毕 falsified（2026-12-13，`r52_v1`）：8 臂 C1 全过、C2 全不过，0 candidate | 不进入判定段、不改 live；第二批第 3 步完成（#129） |
 | R53 0AMV 两日合计 >4% 翻多 × B1 交易质量（探索） | ✅ 探索判毕（2026-12-09，`r53_v1`）：值得验证（L1） | 不入批、不改 live；另立验证单元须 owner 拍板 |
 | R54 R53 判定段验证（两日翻多 × B1） | ❌ 判毕 falsified（2026-12-09，`r54_v1`）：Δ = −11.93pp，E margin = −7.74%，C2 / C3 不过 | `b1` 已读并关批；不晋级、不改 live |
-| R55 B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场 | 📋 预注册草案（2026-12-11，TODO #144） | R47 / R52 读数已齐；#134 图集 8/8 校准完成（2026-12-16），待窗口 / 判据 / 功效定稿 |
+| R55 B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场 | 📋 预注册草案（2026-12-11，TODO #144） | R47 / R52 读数已齐；#134 图集 8/8 校准完成（2026-12-16）；等生产机 `wdz_coverage` 覆盖读数后定窗口 / 判据 / 功效 |
 | R56 B1 组合层（持仓宽度 × 仓位方式 × 排序 × 0AMV 状态化仓位） | ✅ 挖掘段 candidate（2026-12-15，`r56_v1`）：`w8_risk_rnd_c100` / `w8_eq_rnd_c100`（L2） | 判定段未读、live 80%/30% 不变；V0 排序 18 格全灭；TODO #117 闭环 |
 | R57 B1 出场宽度按个股波动缩放 | 📋 预注册定稿，工具 ✅（v0.689 `vol_exit_study`） | 生产机全宇宙跑挖掘 A / B（命令见 runbook「R57」） |
 | R36 adx_gt_60 | ⏹ 撤出第一批（owner 2026-10-21） | 旧口径 untested 维持；选股侧改走 R48 |
@@ -530,6 +530,8 @@ append-only、生产机写入提交）：
 | `plan_shadow_review` | #60 | live 影子台账分歧段事后打分（N=5/10） |
 | `factor_ic_profile` | 分诊 | 截面 RankIC/ICIR 可比表——**分诊镜，不是晋级判据** |
 | `data_coverage_probe` | #91 | 数据覆盖探针：vipdoc 个股/板块指数 + 0AMV 台账 + sector_index csv 覆盖普查（定挖掘 A 起点） |
+| `minute60_probe` | R55 / #134 | 60 分钟定义校准图集：WDZ 五分钟线合成 60 分钟 + 前复权 + BBI / KDJ，抽成立与参数边界案例 |
+| `wdz_coverage` | R55 / #134 | WDZ 五分钟线覆盖普查：逐文件只列证券不解价格，每年个股数 / 覆盖月数 / 占 vipdoc 在市比例 |
 | `power_mde` / `load_window` / `window_usage` / `criteria_kit` / `provenance` / `cost_sensitivity` | 基础件 | 见上「研究纪律」 |
 
 **LLM 进化引擎口径**：LLM 只做假设生成/变异/杂交与解读；live 链路零 LLM；候选晋级 live

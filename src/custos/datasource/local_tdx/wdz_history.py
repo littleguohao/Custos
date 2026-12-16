@@ -12,11 +12,13 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import os
+import re
 import struct
 import zlib
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any, Iterable, Iterator, Optional
 
+import numpy as np
 import pandas as pd
 
 _MAGIC_HEADER = -1315
@@ -32,14 +34,23 @@ def _md5_upper(data: bytes | bytearray) -> str:
 
 
 def _xor_bytes(data: bytes, key: bytes) -> bytes:
-    return bytes(value ^ key[index % len(key)] for index, value in enumerate(data))
+    """按位异或（密钥循环）。numpy 向量化：纯 Python 逐字节约 0.09 秒 / MB，全量普查跑不动。"""
+    if not data:
+        return b""
+    buf = np.frombuffer(data, dtype=np.uint8)
+    pad = np.frombuffer(key, dtype=np.uint8)
+    reps = -(-len(buf) // len(pad))
+    return (buf ^ np.tile(pad, reps)[: len(buf)]).tobytes()
 
 
 def _uncompress(data: bytes) -> bytes:
     try:
         return zlib.decompress(data)
     except zlib.error:
-        return zlib.decompress(data, -15)
+        try:
+            return zlib.decompress(data, -15)
+        except zlib.error as exc:
+            raise WdzError(f"WDZ 块解压失败: {exc}") from exc
 
 
 def _block_key(password: str, packed_length: int, original_length: int) -> bytes:
@@ -62,6 +73,29 @@ def _normalize_symbol(data: bytes) -> str:
     return text.split("\0", 1)[0]
 
 
+def _wall_time(value: int) -> _dt.datetime:
+    """文件里的整数秒 = 交易所本地墙上时间按 UTC 纪元编码，原样还原、不做时区换算。"""
+    return _dt.datetime.fromtimestamp(int(value), _dt.timezone.utc).replace(tzinfo=None)
+
+
+_FILE_RE = re.compile(r"wstock_SHSZ_(\d{4})(\d{2})?(?:-(\d{4})(\d{2})?)?_5Min\.wdz")
+
+
+def file_period(name: str) -> Optional[tuple[str, str]]:
+    """WDZ 文件名 → 覆盖月份闭区间 ``(YYYYMM, YYYYMM)``；不是 WDZ 五分钟文件名 ⇒ None。
+
+    支持年度（``2000``）、多月（``200801-200806``）与单月（``202402``）三种命名。
+    """
+    match = _FILE_RE.fullmatch(name)
+    if not match:
+        return None
+    start = f"{match.group(1)}{match.group(2) or '01'}"
+    end = (
+        f"{match.group(3) or match.group(1)}{match.group(4) or match.group(2) or '12'}"
+    )
+    return start, end
+
+
 def _sky_text(sky_file: Optional[os.PathLike[str] | str]) -> str:
     configured = str(sky_file or os.environ.get(_SKY_ENV, "")).strip()
     if not configured:
@@ -75,6 +109,57 @@ def _sky_text(sky_file: Optional[os.PathLike[str] | str]) -> str:
     return value
 
 
+def _check_tail(raw: bytes, pos: int, name: str) -> None:
+    """块头读不出时：剩余字节全为 0 才算正常结尾，否则视为损坏，拒绝返回部分数据。"""
+    tail = raw[pos:]
+    if tail.strip(b"\0"):
+        raise WdzError(
+            f"WDZ {name} 偏移 {pos} 块头非法且剩余 {len(tail)} 字节不全为 0："
+            "疑似文件损坏，拒绝返回部分数据"
+        )
+
+
+def _iter_blocks(raw: bytes, sky: str, name: str) -> Iterator[tuple[int, bytes]]:
+    """逐块解密、解压，产出 ``(块序号, 明文)``；块边界任何异常都报错（fail-closed）。"""
+    pos = 0
+    index = 0
+    while pos < len(raw):
+        if pos + 8 > len(raw):
+            _check_tail(raw, pos, name)
+            return
+        packed_length, original_length = struct.unpack_from("<ii", raw, pos)
+        payload_length = packed_length - 4
+        if original_length <= 0 or payload_length <= 0:
+            _check_tail(raw, pos, name)
+            return
+        if pos + 8 + payload_length > len(raw):
+            raise WdzError(f"WDZ {name} 块载荷截断: {pos}")
+        payload = raw[pos + 8 : pos + 8 + payload_length]
+        index += 1
+        key = _block_key(sky, packed_length, original_length)
+        plain = _uncompress(_xor_bytes(payload, key))
+        if len(plain) != original_length:
+            raise WdzError(
+                f"WDZ {name} 第 {index} 块解压长度不符: {len(plain)} != {original_length}"
+            )
+        yield index, plain
+        pos += 8 + payload_length
+
+
+def _sections(data: bytes, first_block: bool) -> Iterator[tuple[str, int, int]]:
+    """块内逐段产出 ``(证券, 段体起点, 段体终点)``；段长为负或越过块尾一律报错。"""
+    pos = 36 if first_block else 0
+    while pos + 32 <= len(data):
+        symbol = _normalize_symbol(data[pos : pos + 12])
+        section_length = struct.unpack_from("<i", data, pos + 28)[0]
+        start = pos + 32
+        end = start + section_length
+        if section_length < 0 or end > len(data):
+            raise WdzError(f"WDZ {symbol} 段长度非法: {section_length}")
+        yield symbol, start, end
+        pos = end
+
+
 class _WddDecoder:
     def __init__(self) -> None:
         self.version = 0
@@ -84,46 +169,32 @@ class _WddDecoder:
         self.rate2 = 1000
         self.rate3 = 10000
 
+    def read_header(self, data: bytes) -> None:
+        if len(data) < 36 or struct.unpack_from("<i", data, 0)[0] != _MAGIC_HEADER:
+            raise WdzError("WDZ 首块头或魔数不正确")
+        self.version = struct.unpack_from("<i", data, 4)[0]
+        self.unknown = struct.unpack_from("<i", data, 32)[0]
+        self.min_flag = struct.unpack_from("<i", data, 12)[0]
+        self.rate1 = struct.unpack_from("<i", data, 20)[0] or 100
+        self.rate2 = struct.unpack_from("<i", data, 24)[0] or 1000
+        self.rate3 = struct.unpack_from("<i", data, 28)[0] or 10000
+
     def decode(
         self,
         data: bytes,
         first_block: bool,
-        file_length: int,
         wanted: set[str],
     ) -> list[dict[str, float | int | str]]:
+        """解出点名证券的记录。没点名的段整段跳过（含原厂「小文件全解」分支：
+        全解后结果也只留点名证券，跳过等价且不会因未点名证券报 KeyError）。"""
         if first_block:
-            if len(data) < 36 or struct.unpack_from("<i", data, 0)[0] != _MAGIC_HEADER:
-                raise WdzError("WDZ 首块头或魔数不正确")
-            self.version = struct.unpack_from("<i", data, 4)[0]
-            self.unknown = struct.unpack_from("<i", data, 32)[0]
-            self.min_flag = struct.unpack_from("<i", data, 12)[0]
-            self.rate1 = struct.unpack_from("<i", data, 20)[0] or 100
-            self.rate2 = struct.unpack_from("<i", data, 24)[0] or 1000
-            self.rate3 = struct.unpack_from("<i", data, 28)[0] or 10000
-        pos = 36 if first_block else 0
+            self.read_header(data)
         previous_date = 0
         bars: list[dict[str, float | int | str]] = []
-        while pos + 32 <= len(data):
-            symbol = _normalize_symbol(data[pos : pos + 12])
-            process = (
-                self.version == 256 and file_length < 1024000
-            ) or symbol in wanted
-            if not process:
-                pos += 28
-                if pos + 4 > len(data):
-                    break
-                section_length = struct.unpack_from("<i", data, pos)[0]
-                pos += 4 + section_length
+        for symbol, pos, end in _sections(data, first_block):
+            if symbol not in wanted:
                 continue
-            pos += 28
-            if pos + 4 > len(data):
-                raise WdzError("WDZ 段长度截断")
-            section_length = struct.unpack_from("<i", data, pos)[0]
-            pos += 4
-            if section_length < 0 or pos + section_length > len(data):
-                raise WdzError(f"WDZ 段长度非法: {section_length}")
-            end = pos + section_length
-            while pos < end and pos < len(data):
+            while pos < end:
                 flag = data[pos]
                 pos += 1
                 if flag & 128:
@@ -224,7 +295,6 @@ class _WddDecoder:
                         bar["oi"] = struct.unpack_from("<f", data, pos)[0]
                         pos += 4
                 bars.append(bar)
-            pos = end
         return bars
 
 
@@ -253,47 +323,17 @@ def load_wdz_month(
     bars_by_symbol: dict[str, list[dict[str, float | int | str]]] = {
         symbol: [] for symbol in wanted
     }
-    pos = 1
-    first_block = True
-    block_index = 0
-    while pos < len(raw):
-        start_pos = pos - 1
-        if start_pos + 8 > len(raw):
-            break
-        packed_length, original_length = struct.unpack_from("<ii", raw, start_pos)
-        payload_length = packed_length - 4
-        if original_length <= 0 or payload_length <= 0:
-            break
-        if start_pos + 8 + payload_length > len(raw):
-            raise WdzError(f"WDZ 块载荷截断: {start_pos}")
-        payload = raw[start_pos + 8 : start_pos + 8 + payload_length]
-        next_pos = pos + packed_length + 4
-        if next_pos <= pos:
-            raise WdzError("WDZ 块游标未前进")
-        block_index += 1
-        key = _block_key(sky, packed_length, original_length)
-        plain = _uncompress(_xor_bytes(payload, key))
-        if len(plain) != original_length:
-            raise WdzError(
-                f"WDZ 第 {block_index} 块解压长度不符: {len(plain)} != {original_length}"
-            )
-        decoded = decoder.decode(plain, first_block, len(raw), wanted)
-        for bar in decoded:
+    for block_index, plain in _iter_blocks(raw, sky, sample.name):
+        for bar in decoder.decode(plain, block_index == 1, wanted):
             bar["block"] = block_index
             bars_by_symbol[str(bar["symbol"])].append(bar)
-        first_block = False
-        pos = next_pos
     result: dict[str, pd.DataFrame] = {}
     for symbol in sorted(wanted):
         rows = bars_by_symbol[symbol]
         if not rows:
             raise WdzError(f"WDZ 无 {symbol} 记录: {sample.name}")
         frame = pd.DataFrame(rows)
-        frame["datetime"] = frame["date"].map(
-            lambda value: _dt.datetime.fromtimestamp(
-                int(value), _dt.timezone.utc
-            ).replace(tzinfo=None)
-        )
+        frame["datetime"] = frame["date"].map(_wall_time)
         frame["date"] = frame["datetime"].dt.strftime("%Y-%m-%d")
         if start:
             frame = frame[frame["date"] >= str(start)[:10]]
@@ -318,6 +358,73 @@ def load_wdz_month(
         frame["source"] = "wdz"
         result[symbol] = frame.reset_index(drop=True)
     return result
+
+
+def _section_first_date(data: bytes, start: int, end: int) -> Optional[str]:
+    """段内首条记录的日期（只认绝对日期；增量日期或解不出 ⇒ None）。不读价格。"""
+    if end - start < 5 or data[start] & 128:
+        return None
+    try:
+        moment = _wall_time(struct.unpack_from("<i", data, start + 1)[0])
+    except (OverflowError, OSError, ValueError):
+        return None
+    if not 1990 <= moment.year <= 2100:
+        return None
+    return moment.strftime("%Y-%m-%d")
+
+
+def scan_wdz_file(
+    path: os.PathLike[str] | str,
+    *,
+    sky_file: Optional[os.PathLike[str] | str] = None,
+) -> dict[str, Any]:
+    """只列证券、不解 K 线价格：一个 WDZ 文件里有哪些证券、各占几段几字节、段首日期。
+
+    返回 ``{"file", "bytes", "version", "blocks", "symbols": {证券: {"sections",
+    "bytes", "first_date", "last_section_date"}}}``。``last_section_date`` 是各段首条
+    记录日期的最大值，只是末日的下界。块边界与段长度异常同 :func:`load_wdz_month` 报错。
+    """
+    sample = Path(path)
+    if not sample.is_file():
+        raise WdzError(f"WDZ 文件不存在: {sample}")
+    raw = sample.read_bytes()
+    sky = _sky_text(sky_file)
+    decoder = _WddDecoder()
+    symbols: dict[str, dict[str, Any]] = {}
+    blocks = 0
+    for block_index, plain in _iter_blocks(raw, sky, sample.name):
+        blocks = block_index
+        if block_index == 1:
+            decoder.read_header(plain)
+        for symbol, start, end in _sections(plain, block_index == 1):
+            if not symbol or start == end:
+                continue  # 空段（首块头后的填充区会被读成一个空段），没有记录
+            info = symbols.setdefault(
+                symbol,
+                {
+                    "sections": 0,
+                    "bytes": 0,
+                    "first_date": None,
+                    "last_section_date": None,
+                },
+            )
+            info["sections"] += 1
+            info["bytes"] += end - start
+            day = _section_first_date(plain, start, end)
+            if day is not None:
+                if info["first_date"] is None or day < info["first_date"]:
+                    info["first_date"] = day
+                if info["last_section_date"] is None or day > info["last_section_date"]:
+                    info["last_section_date"] = day
+    if not blocks:
+        raise WdzError(f"WDZ {sample.name} 无有效数据块")
+    return {
+        "file": sample.name,
+        "bytes": len(raw),
+        "version": decoder.version,
+        "blocks": blocks,
+        "symbols": symbols,
+    }
 
 
 def to_60m(frame: pd.DataFrame) -> pd.DataFrame:
@@ -353,4 +460,4 @@ def to_60m(frame: pd.DataFrame) -> pd.DataFrame:
     return out.sort_values("datetime").reset_index(drop=True)
 
 
-__all__ = ["WdzError", "load_wdz_month", "to_60m"]
+__all__ = ["WdzError", "file_period", "load_wdz_month", "scan_wdz_file", "to_60m"]

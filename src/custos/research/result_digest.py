@@ -110,6 +110,19 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             *_PROV,
         ],
     ),
+    "wdz_coverage": (
+        "R55",
+        [
+            "generated_at",
+            "holdout_month",
+            "n_files",
+            "n_scanned",
+            "errors",
+            "yearly",
+            "segments",
+            *_PROV,
+        ],
+    ),
     "r36_frozen": (
         "R36",
         [

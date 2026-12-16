@@ -126,6 +126,11 @@ TOOLS: dict[str, tuple[str, str]] = {
         "R55 / TODO #134 60 分钟定义校准：WDZ 只读按需加载 → 5 分钟合成 60 分钟 → 前复权 + BBI/KDJ，"
         "只读挖掘 A/B 的成立与参数边界图集；不跑交易、不读判定段 / holdout",
     ),
+    "wdz_coverage": (
+        "diagnostic",
+        "R55 / TODO #134 WDZ 五分钟线覆盖普查：逐文件只列证券（不解价格），"
+        "每年个股数 / 覆盖月数 / 占 vipdoc 当年在市个股比例；holdout 月份文件跳过",
+    ),
     "window_usage": (
         "diagnostic",
         "受保护判定窗使用台账（v0.321，owner 方法论 review #1；v0.356 换代）："
