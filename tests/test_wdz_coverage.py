@@ -50,6 +50,11 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
         ["SH600000"],
         dt.datetime(2026, 9, 7, 9, 35),
     )
+    _wdz(
+        root / "2024/wstock_SHSZ_202413_5Min.wdz",
+        ["SH600000"],
+        dt.datetime(2024, 12, 2, 9, 35),
+    )
     (root / "2024/readme.wdz").write_bytes(b"")
     tdx = tmp_path / "tdx"
     _day_file(tdx / "vipdoc/sh/lday/sh600000.day", "2012-01-04", 3300)
@@ -93,6 +98,7 @@ def test_coverage_yearly_ratio_and_holdout_skip(tmp_path):
     assert yearly[2024]["missing_examples"] == ["SZ000002"]
     reasons = {item["file"]: item["reason"] for item in payload["skipped"]}
     assert "holdout" in reasons["2026/wstock_SHSZ_202609_5Min.wdz"]
+    assert "2024/wstock_SHSZ_202413_5Min.wdz" in reasons
     assert "2024/readme.wdz" in reasons
     assert payload["n_scanned"] == 2 and payload["errors"] == []
     seg = payload["segments"]

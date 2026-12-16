@@ -82,18 +82,23 @@ _FILE_RE = re.compile(r"wstock_SHSZ_(\d{4})(\d{2})?(?:-(\d{4})(\d{2})?)?_5Min\.w
 
 
 def file_period(name: str) -> Optional[tuple[str, str]]:
-    """WDZ 文件名 → 覆盖月份闭区间 ``(YYYYMM, YYYYMM)``；不是 WDZ 五分钟文件名 ⇒ None。
+    """WDZ 文件名 → 覆盖月份闭区间 ``(YYYYMM, YYYYMM)``；非法命名 ⇒ None。
 
     支持年度（``2000``）、多月（``200801-200806``）与单月（``202402``）三种命名。
+    月份必须为 01~12，结束月份不得早于开始月份，避免非法文件在普查中触发日期异常。
     """
     match = _FILE_RE.fullmatch(name)
     if not match:
         return None
-    start = f"{match.group(1)}{match.group(2) or '01'}"
-    end = (
-        f"{match.group(3) or match.group(1)}{match.group(4) or match.group(2) or '12'}"
-    )
-    return start, end
+    start_year = int(match.group(1))
+    start_month = int(match.group(2) or 1)
+    end_year = int(match.group(3) or match.group(1))
+    end_month = int(match.group(4) or match.group(2) or 12)
+    if not (1 <= start_month <= 12 and 1 <= end_month <= 12):
+        return None
+    if (end_year, end_month) < (start_year, start_month):
+        return None
+    return f"{start_year:04d}{start_month:02d}", f"{end_year:04d}{end_month:02d}"
 
 
 def _sky_text(sky_file: Optional[os.PathLike[str] | str]) -> str:
@@ -109,28 +114,35 @@ def _sky_text(sky_file: Optional[os.PathLike[str] | str]) -> str:
     return value
 
 
-def _check_tail(raw: bytes, pos: int, name: str) -> None:
-    """块头读不出时：剩余字节全为 0 才算正常结尾，否则视为损坏，拒绝返回部分数据。"""
+def _check_tail(
+    raw: bytes, pos: int, name: str, last_block_start: Optional[int]
+) -> None:
+    """校验文件尾部：真实 WDZ 以末块起始偏移作 4 字节尾标；其余只接受全零填充。"""
     tail = raw[pos:]
-    if tail.strip(b"\0"):
-        raise WdzError(
-            f"WDZ {name} 偏移 {pos} 块头非法且剩余 {len(tail)} 字节不全为 0："
-            "疑似文件损坏，拒绝返回部分数据"
-        )
+    if len(tail) == 4 and last_block_start is not None:
+        if struct.unpack("<i", tail)[0] == last_block_start:
+            return
+    if not tail.strip(b"\0"):
+        return
+    raise WdzError(
+        f"WDZ {name} 偏移 {pos} 的 {len(tail)} 字节尾部既不是末块起始偏移，"
+        "也不全为 0：疑似文件损坏，拒绝返回部分数据"
+    )
 
 
 def _iter_blocks(raw: bytes, sky: str, name: str) -> Iterator[tuple[int, bytes]]:
     """逐块解密、解压，产出 ``(块序号, 明文)``；块边界任何异常都报错（fail-closed）。"""
     pos = 0
     index = 0
+    last_block_start: Optional[int] = None
     while pos < len(raw):
         if pos + 8 > len(raw):
-            _check_tail(raw, pos, name)
+            _check_tail(raw, pos, name, last_block_start)
             return
         packed_length, original_length = struct.unpack_from("<ii", raw, pos)
         payload_length = packed_length - 4
         if original_length <= 0 or payload_length <= 0:
-            _check_tail(raw, pos, name)
+            _check_tail(raw, pos, name, last_block_start)
             return
         if pos + 8 + payload_length > len(raw):
             raise WdzError(f"WDZ {name} 块载荷截断: {pos}")
@@ -142,12 +154,13 @@ def _iter_blocks(raw: bytes, sky: str, name: str) -> Iterator[tuple[int, bytes]]
             raise WdzError(
                 f"WDZ {name} 第 {index} 块解压长度不符: {len(plain)} != {original_length}"
             )
+        last_block_start = pos
         yield index, plain
         pos += 8 + payload_length
 
 
 def _sections(data: bytes, first_block: bool) -> Iterator[tuple[str, int, int]]:
-    """块内逐段产出 ``(证券, 段体起点, 段体终点)``；段长为负或越过块尾一律报错。"""
+    """块内逐段产出 ``(证券, 段体起点, 段体终点)``；段长与段尾异常均报错。"""
     pos = 36 if first_block else 0
     while pos + 32 <= len(data):
         symbol = _normalize_symbol(data[pos : pos + 12])
@@ -158,6 +171,8 @@ def _sections(data: bytes, first_block: bool) -> Iterator[tuple[str, int, int]]:
             raise WdzError(f"WDZ {symbol} 段长度非法: {section_length}")
         yield symbol, start, end
         pos = end
+    if data[pos:].strip(b"\0"):
+        raise WdzError(f"WDZ 段尾存在 {len(data) - pos} 个非零残段字节")
 
 
 class _WddDecoder:

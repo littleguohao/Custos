@@ -48,7 +48,9 @@ def _sample_wdz(sky: str) -> bytes:
         + struct.pack("<fffffff", 6.78, 6.8, 6.85, 6.83, 1200.0, 82000.0, 0.0)
     )
     section += struct.pack("<i", len(bar)) + bar
-    return _pack_block(header, sky) + _pack_block(section, sky) + b"\0" * 4
+    first = _pack_block(header, sky)
+    last = _pack_block(section, sky)
+    return first + last + struct.pack("<i", len(first))  # 尾标 = 末块起始偏移
 
 
 def test_load_wdz_month_and_to_60m(tmp_path):
@@ -141,8 +143,12 @@ def _section(symbol: str, body: bytes, length: int | None = None) -> bytes:
     )
 
 
-def _file(sections: bytes, sky: str, *, version: int = 261, tail: bytes = b"\0" * 4):
-    return _pack_block(_header(version), sky) + _pack_block(sections, sky) + tail
+def _file(sections: bytes, sky: str, *, version: int = 261, tail: bytes | None = None):
+    first = _pack_block(_header(version), sky)
+    last = _pack_block(sections, sky)
+    if tail is None:
+        tail = struct.pack("<i", len(first))  # 与真实 WDZ 一致：末块起始偏移
+    return first + last + tail
 
 
 def _write(tmp_path, data: bytes, sky: str = "k"):
@@ -182,6 +188,25 @@ def test_short_nonzero_tail_raises_zero_tail_ok(tmp_path):
         wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
     path, sky = _write(tmp_path, _file(body, "k", tail=b""))
     assert len(wh.load_wdz_month(path, ["SH600000"], sky_file=sky)["SH600000"]) == 1
+
+
+def test_wrong_last_block_offset_raises(tmp_path):
+    """不能为了兼容真实尾标而接受任意四字节。"""
+    body = _section("SH600000", _bar(_DAY, 6.8))
+    path, sky = _write(tmp_path, _file(body, "k", tail=struct.pack("<i", 1)))
+    with pytest.raises(wh.WdzError, match="疑似文件损坏"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+    with pytest.raises(wh.WdzError, match="疑似文件损坏"):
+        wh.scan_wdz_file(path, sky_file=sky)
+
+
+def test_partial_nonzero_section_tail_raises(tmp_path):
+    body = _section("SH600000", _bar(_DAY, 6.8)) + b"\x01" * 7
+    path, sky = _write(tmp_path, _file(body, "k"))
+    with pytest.raises(wh.WdzError, match="非零残段字节"):
+        wh.load_wdz_month(path, ["SH600000"], sky_file=sky)
+    with pytest.raises(wh.WdzError, match="非零残段字节"):
+        wh.scan_wdz_file(path, sky_file=sky)
 
 
 def test_negative_section_length_in_skipped_symbol_raises(tmp_path):
@@ -245,3 +270,6 @@ def test_file_period_names():
     assert wh.file_period("wstock_SHSZ_200801-200806_5Min.wdz") == ("200801", "200806")
     assert wh.file_period("wstock_SHSZ_202402_5Min.wdz") == ("202402", "202402")
     assert wh.file_period("other.wdz") is None
+    assert wh.file_period("wstock_SHSZ_202400_5Min.wdz") is None
+    assert wh.file_period("wstock_SHSZ_202413_5Min.wdz") is None
+    assert wh.file_period("wstock_SHSZ_202406-202401_5Min.wdz") is None

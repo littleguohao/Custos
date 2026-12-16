@@ -709,6 +709,7 @@
 | 2026-12-15 | v0.689 | R57 工具 `vol_exit_study`（只读挖掘 A∪B）：止损 −10%×σ/σ中位（夹 7%~10%）、BBI 跌破线下移 0.5/1 倍 120 日波动，对现行出场的 Δmargin；归因对照 = 所有票同幅下移；C4 = σ 整簇打乱 200 臂。回测引擎 `simulate_b1_trade` 增 `bbi_exit_band`（缺省 0 逐位不变） | owner 2026-12-15 | test_vol_exit_study |
 | 2026-12-15 | v0.690 | R55 数据与 60 分钟定义校准：新增 WDZ 只读按需加载器（纯 Python）与 `minute60_probe`（5 分钟合成 60 分钟 + 前复权 + BBI/KDJ），首批成立/边界各 4 例；只读挖掘段，不启动回测，不改 live | owner 2026-12-15 | test_wdz_history / test_minute60_probe |
 | 2026-12-16 | v0.691 | WDZ 加载器改 fail-closed（owner review）：块头非法且剩余字节不全为 0、段长为负或越过块尾一律报错，不再静默返回部分数据；v256 小文件对未点名证券的 KeyError 修掉；解压失败统一 WdzError；异或改 numpy。新增 `wdz_coverage`：逐文件只列证券不解价格，出每年个股数 / 覆盖月数 / 占 vipdoc 在市比例；holdout 月份文件跳过 | owner 2026-12-16 | test_wdz_history / test_wdz_coverage |
+| 2026-12-16 | v0.692 | WDZ review 修复：识别并校验「末块起始偏移」4 字节真实尾标（现有 165 文件全符合），不错误拒读正常文件，也不接受任意尾部；块内不足 32 字节的非零残段改为报错；文件名月份与起止顺序非法时跳过，避免覆盖普查崩溃。真实 2024-02 文件恢复 76 块 / SH600000 720 根 | owner 2026-12-16 | test_wdz_history / test_wdz_coverage |
 
 ## 写入规范（2026-08-29 v0.144 起）
 
