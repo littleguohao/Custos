@@ -8,6 +8,7 @@
 |---|---|
 | `local_tdx_data.py` | 日线读取总入口：vipdoc 本地日线、`get_ohlcv_table`（默认前复权）、在线兜底、财务 Affair |
 | `adjust_factors.py` | 前复权因子：按通达信权息（xdxr）本地计算并缓存 |
+| `wdz_history.py` | 微盛 WDZ 历史五分钟线只读按需加载：纯 Python 解密/解压、点名证券、5 分钟合成 60 分钟；密钥只从显式文件读取，不执行厂商转换程序、不写回 WDZ / TDX |
 | `tq_http.py` | TQ-Local HTTP JSON-RPC 薄封装（`http://127.0.0.1:17709/`，需 TdxW 运行） |
 | `tq_sector.py` | TQ 板块数据：板块成分、行业映射、板块名称表 |
 | `tdx_block_files.py` | 通达信本地板块 / 行业文件解析（纯格式解析） |

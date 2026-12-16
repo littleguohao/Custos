@@ -99,6 +99,17 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             "timing?",
         ],
     ),
+    "minute60_probe": (
+        "R55",
+        [
+            "generated_at",
+            "samples",
+            "cases",
+            "counts",
+            "gallery",
+            *_PROV,
+        ],
+    ),
     "r36_frozen": (
         "R36",
         [

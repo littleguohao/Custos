@@ -1,0 +1,348 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "cases": [
+      {
+        "bbi": 18.1262,
+        "close": 17.87,
+        "datetime": "2015-06-18 14:00:00",
+        "id": 1,
+        "j": 11.37,
+        "kind": "hit",
+        "next_bbi": 18.0648,
+        "next_close": 17.73,
+        "pattern": "BBI受压",
+        "sample": "2015-06",
+        "symbol": "SH600000"
+      },
+      {
+        "bbi": 8.2002,
+        "close": 8.27,
+        "datetime": "2024-06-27 11:30:00",
+        "id": 2,
+        "j": 80.45,
+        "kind": "hit",
+        "next_bbi": 8.2034,
+        "next_close": 8.22,
+        "pattern": "上穿站稳",
+        "sample": "2024-06",
+        "symbol": "SH600000"
+      },
+      {
+        "bbi": 186.4865,
+        "close": 187.71,
+        "datetime": "2024-06-24 10:30:00",
+        "id": 3,
+        "j": 60.38,
+        "kind": "hit",
+        "next_bbi": 186.6829,
+        "next_close": 187.13,
+        "pattern": "上穿站稳",
+        "sample": "2024-06",
+        "symbol": "SZ300750"
+      },
+      {
+        "bbi": 241.8258,
+        "close": 247.56,
+        "datetime": "2025-06-24 10:30:00",
+        "id": 4,
+        "j": 88.0,
+        "kind": "hit",
+        "next_bbi": 242.5534,
+        "next_close": 245.06,
+        "pattern": "上穿站稳",
+        "sample": "2025-06",
+        "symbol": "SZ300750"
+      },
+      {
+        "bbi": 18.1751,
+        "close": 18.2,
+        "datetime": "2015-06-18 11:30:00",
+        "id": 5,
+        "j": 19.54,
+        "kind": "boundary",
+        "next_bbi": 18.1262,
+        "next_close": 17.87,
+        "pattern": "上穿后未站稳",
+        "sample": "2015-06",
+        "symbol": "SH600000"
+      },
+      {
+        "bbi": 8.1776,
+        "close": 8.2,
+        "datetime": "2024-06-21 14:00:00",
+        "id": 6,
+        "j": 40.4,
+        "kind": "boundary",
+        "next_bbi": 8.178,
+        "next_close": 8.17,
+        "pattern": "上穿后未站稳",
+        "sample": "2024-06",
+        "symbol": "SH600000"
+      },
+      {
+        "bbi": 189.4734,
+        "close": 185.6,
+        "datetime": "2024-06-12 15:00:00",
+        "id": 7,
+        "j": 9.64,
+        "kind": "boundary",
+        "next_bbi": 189.3491,
+        "next_close": 188.04,
+        "pattern": "BBI受压边界",
+        "sample": "2024-06",
+        "symbol": "SZ300750"
+      },
+      {
+        "bbi": 247.1122,
+        "close": 247.4,
+        "datetime": "2025-06-17 11:30:00",
+        "id": 8,
+        "j": 35.39,
+        "kind": "boundary",
+        "next_bbi": 247.0607,
+        "next_close": 246.86,
+        "pattern": "上穿后未站稳",
+        "sample": "2025-06",
+        "symbol": "SZ300750"
+      }
+    ],
+    "counts": {
+      "bars_5m": 17232,
+      "bars_60m": 1436,
+      "boundary": 4,
+      "files": 6,
+      "hit": 4,
+      "symbols": 6
+    },
+    "gallery": "artifacts\\reports\\calibration\\minute60__r55_calib_v1\\index.html",
+    "generated_at": "2026-12-15T23:57:10.671876+08:00",
+    "provenance.cmdline": "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\minute60_probe.py --sky-file artifacts/cache/wdz_converter/modern_bundle/wdz_session_sky.local.txt --tag r55_calib_v1",
+    "provenance.data_last_date": "2025-06-30",
+    "provenance.git_dirty": true,
+    "provenance.git_sha": "e9ea6ecd2d",
+    "provenance.n_codes": 6,
+    "provenance.universe_rule": "codes_file",
+    "provenance.universe_sha256": "2f01f395cecef008",
+    "samples": [
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 672,
+        "bars_60m": 56,
+        "first": "2015-06-01 09:35:00",
+        "last": "2015-06-30 15:00:00",
+        "sample": "2015-06",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 288,
+        "bars_60m": 24,
+        "first": "2016-02-01 09:35:00",
+        "last": "2016-02-15 15:00:00",
+        "sample": "2016-02",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2016-03-11 09:35:00",
+        "last": "2016-03-31 15:00:00",
+        "sample": "2016-03",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SH600036"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SH600519"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SH601318"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SZ000001"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 720,
+        "bars_60m": 60,
+        "first": "2024-02-01 09:35:00",
+        "last": "2024-02-29 15:00:00",
+        "sample": "2024-02",
+        "symbol": "SZ300750"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SH600036"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 1,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SH600519"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SH601318"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SZ000001"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 912,
+        "bars_60m": 76,
+        "first": "2024-06-03 09:35:00",
+        "last": "2024-06-28 15:00:00",
+        "sample": "2024-06",
+        "symbol": "SZ300750"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SH600000"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SH600036"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 1,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SH600519"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 1,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SH601318"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SZ000001"
+      },
+      {
+        "adjust": "qfq",
+        "adjust_events": 0,
+        "bars_5m": 960,
+        "bars_60m": 80,
+        "first": "2025-06-03 09:35:00",
+        "last": "2025-06-30 15:00:00",
+        "sample": "2025-06",
+        "symbol": "SZ300750"
+      }
+    ]
+  },
+  "kind": "minute60_probe",
+  "missing": [],
+  "path": "results/R55/r55_calib_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "minute60_probe__r55_calib_v1.json",
+  "source_sha256": "363757c3017832aa48fd5731be485213af2aeb9069521459bc89c1913e10de30",
+  "tag": "r55_calib_v1",
+  "unit": "R55"
+}

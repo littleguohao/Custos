@@ -52,7 +52,7 @@ flowchart TB
     end
 
     subgraph L1["L1 · datasource/ 采集（厂商库只许此层）"]
-        TDX["local_tdx/ 通达信封装<br/>vipdoc 日线 · 权息 · 板块文件"]
+        TDX["local_tdx/ 通达信封装 + WDZ 只读历史源<br/>vipdoc 日线 · 权息 · 板块文件 · wdz_history"]
         COL["collect/ 持仓/指数报价 · 资金流 · 增量行情"]
         NEWS["news/ RSS 采集过滤"]
         KMI["kimiwork_data + kimiwork_agent_gw<br/>内置 Yahoo / 东财 / Wind / CLS"]

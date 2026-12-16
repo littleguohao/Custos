@@ -121,6 +121,11 @@ TOOLS: dict[str, tuple[str, str]] = {
         "（criteria_kit 单源）；判据全冻结；v2 布局（v0.357）：缺省三段"
         "+隔离带，legacy 显式窗兼容（C5 已退役）",
     ),
+    "minute60_probe": (
+        "diagnostic",
+        "R55 / TODO #134 60 分钟定义校准：WDZ 只读按需加载 → 5 分钟合成 60 分钟 → 前复权 + BBI/KDJ，"
+        "只读挖掘 A/B 的成立与参数边界图集；不跑交易、不读判定段 / holdout",
+    ),
     "window_usage": (
         "diagnostic",
         "受保护判定窗使用台账（v0.321，owner 方法论 review #1；v0.356 换代）："
