@@ -41,8 +41,8 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
 - owner 2026-12-16 复核结论：8 个案例全部为「对」，标签已写入 `artifacts/reports/calibration/minute60__r55_calib_v1/labels.csv`。这只确认形态识别与既定口径一致，不构成收益或晋级证据。
 - 2026-12-16 开发机 review（v0.691）：加载器原先在块头非法时静默停止、跳过段不校验段长，文件中段损坏会返回部分数据而不报错，已改为报错；v256 小文件对未点名证券的 KeyError 已修。
 - 二次 review 修复（v0.692）：真实尾标是末块起始偏移，不是必须全零；现有 165 个文件均符合该关系。加载器现严格校验尾标、拒绝块内非零残段，并在文件名月份非法时跳过；真实 2024-02 文件已复核为 76 块 / SH600000 720 根，与旧解析一致。
-- 覆盖普查（v0.691 `wdz_coverage`，待生产机跑）：152 个文件的全量解析只验证了 SH600000，挖掘 A 每年有多少只个股有五分钟线还不知道，功效估不了。普查逐文件只列证券、不解价格，出每年个股数、覆盖月数、占 vipdoc 当年在市个股的比例。
-- 下一步：拿到覆盖读数后写死窗口、判据和功效，随后实现 R55 事件驱动工具。2017~2021 判定段只走 `judgment_batch`，不得零散读取。
+- 覆盖普查（`wdz_cov_v1`，2026-12-16）：165/165 文件成功，`errors=[]`。挖掘 A 17/17 个完整年度，占 vipdoc 比例 99.65%~99.90%；判定段 5/5 个完整年度，比例 98.26%~100%；挖掘 B 有 2022~2025 四年，2022~2024 为完整年度，2025 仅 6 月一个文件，比例 93.87%~96.73%。比例分母含北交所，而文件名范围为 SHSZ；2020 后缺失示例以 BJ 为主，功效估算须另拆市场，不把该比例直接当沪深覆盖率。
+- 下一步：基于覆盖读数写死窗口、判据和功效，随后实现 R55 事件驱动工具。2017~2021 判定段只走 `judgment_batch`，不得零散读取。
 
 ### 规则定义（owner 2026-12-11 口径；coder 的解读标「解读」，定稿前 owner 复核）
 
@@ -109,6 +109,28 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
   5. WDZ 与 TDX 拼接段要做重叠期价格核对，前向 holdout（≥2026-09-05）一律截掉。
 
 ### 回填区（跑数摘要）
+
+<!-- digest:results/R55/wdz_cov_v1.json -->
+**跑数摘要** `wdz_cov_v1`（kind=wdz_coverage，产物 `wdz_coverage__wdz_cov_v1.json` sha256 `302f2723b6187145`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `errors` | [] |
+| `generated_at` | "2026-12-16T15:32:05.508578+08:00" |
+| `holdout_month` | "202609" |
+| `n_files` | 165 |
+| `n_scanned` | 165 |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\wdz_coverage.py --wdz-root artifacts/cache/wdz_history --sky-file artifacts/cache/wdz_converter/modern_bundle/wdz_session_sky.local.txt --tdx-root E:\\new_tdx64 --tag wdz_cov_v1" |
+| `provenance.data_last_date` | "2025-06-30" |
+| `provenance.git_dirty` | false |
+| `provenance.git_sha` | "e4817ab7a7" |
+| `provenance.n_codes` | null |
+| `provenance.universe_rule` | null |
+| `provenance.universe_sha256` | null |
+| `segments` | {"judgment": {"full_years": 5, "n_wdz_max": 4618, "n_wdz_min": 3465, "ratio_max": 1.0, "ratio_min": 0.9826, "years_total": 5, "years_with_data": 5}, "mining_a": {"full_years": 17, "n_wdz_max": 3033, "n_wdz_min": 1060, "ratio_max": 0.999, "ratio_min": 0.9965, "years_total": 17, "years_with_data": 17}, "mining_b": {"full_years": 3, "n_wdz_max": 5169, "n_wdz_min": 4946, "ratio_max": 0.9673, "ratio_min": 0.9387, "years_total": 5, "years_with_data": 4}} |
+| `yearly` | [{"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 862, "n_vipdoc": 865, "n_wdz": 1060, "n_wdz_only": 198, "ratio": 0.9965, "year": 2000}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 934, "n_vipdoc": 937, "n_wdz": 1144, "n_wdz_only": 210, "ratio": 0.9968, "year": 2001}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 998, "n_vipdoc": 1001, "n_wdz": 1211, "n_wdz_only": 213, "ratio": 0.997, "year": 2002}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1061, "n_vipdoc": 1064, "n_wdz": 1415, "n_wdz_only": 354, "ratio": 0.9972, "year": 2003}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1154, "n_vipdoc": 1157, "n_wdz": 1416, "n_wdz_only": 262, "ratio": 0.9974, "year": 2004}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1168, "n_vipdoc": 1171, "n_wdz": 1365, "n_wdz_only": 197, "ratio": 0.9974, "year": 2005}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1229, "n_vipdoc": 1232, "n_wdz": 1418, "n_wdz_only": 189, "ratio": 0.9976, "year": 2006}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1341, "n_vipdoc": 1344, "n_wdz": 1516, "n_wdz_only": 175, "ratio": 0.9978, "year": 2007}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1407, "n_vipdoc": 1410, "n_wdz": 1576, "n_wdz_only": 169, "ratio": 0.9979, "year": 2008}, {"missing_examples": ["SH601607", "SZ001872", "SZ001914"], "months": 12, "n_both": 1500, "n_vipdoc": 1503, "n_wdz": 1679, "n_wdz_only": 179, "ratio": 0.998, "year": 2009}, {"missing_examples": ["SZ001872", "SZ001914"], "months": 12, "n_both": 1820, "n_vipdoc": 1822, "n_wdz": 2020, "n_wdz_only": 200, "ratio": 0.9989, "year": 2010}, {"missing_examples": ["SZ001872", "SZ001914"], "months": 12, "n_both": 2086, "n_vipdoc": 2088, "n_wdz": 2301, "n_wdz_only": 215, "ratio": 0.999, "year": 2011}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 2228, "n_vipdoc": 2231, "n_wdz": 2456, "n_wdz_only": 228, "ratio": 0.9987, "year": 2012}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 2243, "n_vipdoc": 2246, "n_wdz": 2470, "n_wdz_only": 227, "ratio": 0.9987, "year": 2013}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 2360, "n_vipdoc": 2363, "n_wdz": 2592, "n_wdz_only": 232, "ratio": 0.9987, "year": 2014}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 2574, "n_vipdoc": 2577, "n_wdz": 2811, "n_wdz_only": 237, "ratio": 0.9988, "year": 2015}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 2800, "n_vipdoc": 2803, "n_wdz": 3033, "n_wdz_only": 233, "ratio": 0.9989, "year": 2016}, {"missing_examples": ["SH601360", "SZ001872", "SZ001914"], "months": 12, "n_both": 3228, "n_vipdoc": 3231, "n_wdz": 3465, "n_wdz_only": 237, "ratio": 0.9991, "year": 2017}, {"missing_examples": ["SZ001914"], "months": 12, "n_both": 3335, "n_vipdoc": 3336, "n_wdz": 3570, "n_wdz_only": 235, "ratio": 0.9997, "year": 2018}, {"missing_examples": [], "months": 12, "n_both": 3538, "n_vipdoc": 3538, "n_wdz": 3767, "n_wdz_only": 229, "ratio": 1.0, "year": 2019}, {"missing_examples": ["BJ920000", "BJ920010", "BJ920021", "BJ920030", "BJ920047", "BJ920149", "BJ920163", "BJ920167", "BJ920184", "BJ920185"], "months": 12, "n_both": 3932, "n_vipdoc": 3970, "n_wdz": 4153, "n_wdz_only": 221, "ratio": 0.9904, "year": 2020}, {"missing_examples": ["BJ920000", "BJ920010", "BJ920021", "BJ920030", "BJ920039", "BJ920047", "BJ920077", "BJ920089", "BJ920090", "BJ920092"], "months": 12, "n_both": 4413, "n_vipdoc": 4491, "n_wdz": 4618, "n_wdz_only": 205, "ratio": 0.9826, "year": 2021}, {"missing_examples": ["BJ920000", "BJ920001", "BJ920010", "BJ920014", "BJ920021", "BJ920030", "BJ920033", "BJ920039", "BJ920046", "BJ920047"], "months": 12, "n_both": 4758, "n_vipdoc": 4919, "n_wdz": 4946, "n_wdz_only": 188, "ratio": 0.9673, "year": 2022}, {"missing_examples": ["BJ920000", "BJ920001", "BJ920006", "BJ920010", "BJ920014", "BJ920017", "BJ920021", "BJ920023", "BJ920026", "BJ920030"], "months": 12, "n_both": 4994, "n_vipdoc": 5232, "n_wdz": 5140, "n_wdz_only": 146, "ratio": 0.9545, "year": 2023}, {"missing_examples": ["BJ920000", "BJ920001", "BJ920002", "BJ920006", "BJ920008", "BJ920010", "BJ920014", "BJ920016", "BJ920017", "BJ920019"], "months": 12, "n_both": 5071, "n_vipdoc": 5332, "n_wdz": 5169, "n_wdz_only": 98, "ratio": 0.9511, "year": 2024}, {"missing_examples": ["BJ920000", "BJ920001", "BJ920002", "BJ920003", "BJ920005", "BJ920006", "BJ920007", "BJ920008", "BJ920009", "BJ920010"], "months": 1, "n_both": 5114, "n_vipdoc": 5448, "n_wdz": 5147, "n_wdz_only": 33, "ratio": 0.9387, "year": 2025}] |
+<!-- /digest -->
+
 
 <!-- digest:results/R55/r55_calib_v1.json -->
 **跑数摘要** `r55_calib_v1`（kind=minute60_probe，产物 `minute60_probe__r55_calib_v1.json` sha256 `363757c3017832aa`，digest v1；数字只来自产物，勿手改）

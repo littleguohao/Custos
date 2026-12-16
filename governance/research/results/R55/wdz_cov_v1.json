@@ -1,0 +1,454 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "errors": [],
+    "generated_at": "2026-12-16T15:32:05.508578+08:00",
+    "holdout_month": "202609",
+    "n_files": 165,
+    "n_scanned": 165,
+    "provenance.cmdline": "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\wdz_coverage.py --wdz-root artifacts/cache/wdz_history --sky-file artifacts/cache/wdz_converter/modern_bundle/wdz_session_sky.local.txt --tdx-root E:\\new_tdx64 --tag wdz_cov_v1",
+    "provenance.data_last_date": "2025-06-30",
+    "provenance.git_dirty": false,
+    "provenance.git_sha": "e4817ab7a7",
+    "provenance.n_codes": null,
+    "provenance.universe_rule": null,
+    "provenance.universe_sha256": null,
+    "segments": {
+      "judgment": {
+        "full_years": 5,
+        "n_wdz_max": 4618,
+        "n_wdz_min": 3465,
+        "ratio_max": 1.0,
+        "ratio_min": 0.9826,
+        "years_total": 5,
+        "years_with_data": 5
+      },
+      "mining_a": {
+        "full_years": 17,
+        "n_wdz_max": 3033,
+        "n_wdz_min": 1060,
+        "ratio_max": 0.999,
+        "ratio_min": 0.9965,
+        "years_total": 17,
+        "years_with_data": 17
+      },
+      "mining_b": {
+        "full_years": 3,
+        "n_wdz_max": 5169,
+        "n_wdz_min": 4946,
+        "ratio_max": 0.9673,
+        "ratio_min": 0.9387,
+        "years_total": 5,
+        "years_with_data": 4
+      }
+    },
+    "yearly": [
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 862,
+        "n_vipdoc": 865,
+        "n_wdz": 1060,
+        "n_wdz_only": 198,
+        "ratio": 0.9965,
+        "year": 2000
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 934,
+        "n_vipdoc": 937,
+        "n_wdz": 1144,
+        "n_wdz_only": 210,
+        "ratio": 0.9968,
+        "year": 2001
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 998,
+        "n_vipdoc": 1001,
+        "n_wdz": 1211,
+        "n_wdz_only": 213,
+        "ratio": 0.997,
+        "year": 2002
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1061,
+        "n_vipdoc": 1064,
+        "n_wdz": 1415,
+        "n_wdz_only": 354,
+        "ratio": 0.9972,
+        "year": 2003
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1154,
+        "n_vipdoc": 1157,
+        "n_wdz": 1416,
+        "n_wdz_only": 262,
+        "ratio": 0.9974,
+        "year": 2004
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1168,
+        "n_vipdoc": 1171,
+        "n_wdz": 1365,
+        "n_wdz_only": 197,
+        "ratio": 0.9974,
+        "year": 2005
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1229,
+        "n_vipdoc": 1232,
+        "n_wdz": 1418,
+        "n_wdz_only": 189,
+        "ratio": 0.9976,
+        "year": 2006
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1341,
+        "n_vipdoc": 1344,
+        "n_wdz": 1516,
+        "n_wdz_only": 175,
+        "ratio": 0.9978,
+        "year": 2007
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1407,
+        "n_vipdoc": 1410,
+        "n_wdz": 1576,
+        "n_wdz_only": 169,
+        "ratio": 0.9979,
+        "year": 2008
+      },
+      {
+        "missing_examples": [
+          "SH601607",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1500,
+        "n_vipdoc": 1503,
+        "n_wdz": 1679,
+        "n_wdz_only": 179,
+        "ratio": 0.998,
+        "year": 2009
+      },
+      {
+        "missing_examples": [
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 1820,
+        "n_vipdoc": 1822,
+        "n_wdz": 2020,
+        "n_wdz_only": 200,
+        "ratio": 0.9989,
+        "year": 2010
+      },
+      {
+        "missing_examples": [
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2086,
+        "n_vipdoc": 2088,
+        "n_wdz": 2301,
+        "n_wdz_only": 215,
+        "ratio": 0.999,
+        "year": 2011
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2228,
+        "n_vipdoc": 2231,
+        "n_wdz": 2456,
+        "n_wdz_only": 228,
+        "ratio": 0.9987,
+        "year": 2012
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2243,
+        "n_vipdoc": 2246,
+        "n_wdz": 2470,
+        "n_wdz_only": 227,
+        "ratio": 0.9987,
+        "year": 2013
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2360,
+        "n_vipdoc": 2363,
+        "n_wdz": 2592,
+        "n_wdz_only": 232,
+        "ratio": 0.9987,
+        "year": 2014
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2574,
+        "n_vipdoc": 2577,
+        "n_wdz": 2811,
+        "n_wdz_only": 237,
+        "ratio": 0.9988,
+        "year": 2015
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 2800,
+        "n_vipdoc": 2803,
+        "n_wdz": 3033,
+        "n_wdz_only": 233,
+        "ratio": 0.9989,
+        "year": 2016
+      },
+      {
+        "missing_examples": [
+          "SH601360",
+          "SZ001872",
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 3228,
+        "n_vipdoc": 3231,
+        "n_wdz": 3465,
+        "n_wdz_only": 237,
+        "ratio": 0.9991,
+        "year": 2017
+      },
+      {
+        "missing_examples": [
+          "SZ001914"
+        ],
+        "months": 12,
+        "n_both": 3335,
+        "n_vipdoc": 3336,
+        "n_wdz": 3570,
+        "n_wdz_only": 235,
+        "ratio": 0.9997,
+        "year": 2018
+      },
+      {
+        "missing_examples": [],
+        "months": 12,
+        "n_both": 3538,
+        "n_vipdoc": 3538,
+        "n_wdz": 3767,
+        "n_wdz_only": 229,
+        "ratio": 1.0,
+        "year": 2019
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920010",
+          "BJ920021",
+          "BJ920030",
+          "BJ920047",
+          "BJ920149",
+          "BJ920163",
+          "BJ920167",
+          "BJ920184",
+          "BJ920185"
+        ],
+        "months": 12,
+        "n_both": 3932,
+        "n_vipdoc": 3970,
+        "n_wdz": 4153,
+        "n_wdz_only": 221,
+        "ratio": 0.9904,
+        "year": 2020
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920010",
+          "BJ920021",
+          "BJ920030",
+          "BJ920039",
+          "BJ920047",
+          "BJ920077",
+          "BJ920089",
+          "BJ920090",
+          "BJ920092"
+        ],
+        "months": 12,
+        "n_both": 4413,
+        "n_vipdoc": 4491,
+        "n_wdz": 4618,
+        "n_wdz_only": 205,
+        "ratio": 0.9826,
+        "year": 2021
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920001",
+          "BJ920010",
+          "BJ920014",
+          "BJ920021",
+          "BJ920030",
+          "BJ920033",
+          "BJ920039",
+          "BJ920046",
+          "BJ920047"
+        ],
+        "months": 12,
+        "n_both": 4758,
+        "n_vipdoc": 4919,
+        "n_wdz": 4946,
+        "n_wdz_only": 188,
+        "ratio": 0.9673,
+        "year": 2022
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920001",
+          "BJ920006",
+          "BJ920010",
+          "BJ920014",
+          "BJ920017",
+          "BJ920021",
+          "BJ920023",
+          "BJ920026",
+          "BJ920030"
+        ],
+        "months": 12,
+        "n_both": 4994,
+        "n_vipdoc": 5232,
+        "n_wdz": 5140,
+        "n_wdz_only": 146,
+        "ratio": 0.9545,
+        "year": 2023
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920001",
+          "BJ920002",
+          "BJ920006",
+          "BJ920008",
+          "BJ920010",
+          "BJ920014",
+          "BJ920016",
+          "BJ920017",
+          "BJ920019"
+        ],
+        "months": 12,
+        "n_both": 5071,
+        "n_vipdoc": 5332,
+        "n_wdz": 5169,
+        "n_wdz_only": 98,
+        "ratio": 0.9511,
+        "year": 2024
+      },
+      {
+        "missing_examples": [
+          "BJ920000",
+          "BJ920001",
+          "BJ920002",
+          "BJ920003",
+          "BJ920005",
+          "BJ920006",
+          "BJ920007",
+          "BJ920008",
+          "BJ920009",
+          "BJ920010"
+        ],
+        "months": 1,
+        "n_both": 5114,
+        "n_vipdoc": 5448,
+        "n_wdz": 5147,
+        "n_wdz_only": 33,
+        "ratio": 0.9387,
+        "year": 2025
+      }
+    ]
+  },
+  "kind": "wdz_coverage",
+  "missing": [],
+  "path": "results/R55/wdz_cov_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "wdz_coverage__wdz_cov_v1.json",
+  "source_sha256": "302f2723b6187145fc845e19a4b8808af0448d413fb307a906e3bcac5188006d",
+  "tag": "wdz_cov_v1",
+  "unit": "R55"
+}

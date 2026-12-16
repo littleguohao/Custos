@@ -237,9 +237,10 @@ git commit -m "batch b1 reads" && git push
 
 - 命令：`uv run python -m custos.research wdz_coverage --wdz-root <WDZ 根> --sky-file <密钥文件> --tdx-root <通达信根> --tag wdz_cov_v1`，
   然后 `result_digest wdz_coverage artifacts/logs/wdz_coverage__wdz_cov_v1.json --tag wdz_cov_v1 --write --backfill`。
-- 耗时（估）：只做解密解压和段头遍历，约 10~30 分钟，主要看 WDZ 总字节数；stderr `[wdz] k/N` 逐文件进度。
+- 耗时：只做解密解压和段头遍历，本次实测约 2 分钟（原估 10~30 分钟）；stderr `[wdz] k/N` 逐文件进度。
 - 退出码：0 = 全部解开；1 = 有文件解不开（照常写产物，`errors` 列出文件与原因，先把 errors 发回再定是否重下文件）；2 = 0 个文件解开，不写产物。
 - 复核：`yearly`（每年个股数 `n_wdz`、覆盖月数 `months`、占 vipdoc 在市个股 `ratio`、vipdoc 没有的 `n_wdz_only`）、`segments`（挖掘 A / 判定段 / 挖掘 B 各自有数据的年数与占比区间）、`errors`。
+- 结果（2026-12-16，`wdz_cov_v1`）：165/165 成功、零错误；挖掘 A 17 个完整年、判定段 5 个；挖掘 B 为 2022~2024 完整年 + 2025-06。占比分母含北交所，用于功效前须另拆沪深 / 北交所。
 
 ## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
 
