@@ -1,0 +1,59 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "code_sha": "d751956f38cbca97",
+    "generated_at": "2026-12-16T19:11:11.677288+08:00",
+    "n_files": {
+      "mining_a": 56,
+      "mining_b": 37
+    },
+    "provenance.cmdline": "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\minute60_cache.py --wdz-root artifacts/cache/wdz_history --sky-file artifacts/cache/wdz_converter/modern_bundle/wdz_session_sky.local.txt --tdx-root E:\\new_tdx64 --procs 4 --tag m60_v1",
+    "provenance.data_last_date": "2024-12-31",
+    "provenance.git_dirty": false,
+    "provenance.git_sha": "9e8d159f3b",
+    "provenance.n_codes": null,
+    "provenance.universe_rule": null,
+    "provenance.universe_sha256": null,
+    "segments": {
+      "mining_a": {
+        "lc5": false,
+        "n_bars": 27439909,
+        "n_short_bars": 441709,
+        "n_symbols": 3210,
+        "range": [
+          20000101,
+          20161231
+        ]
+      },
+      "mining_b": {
+        "lc5": false,
+        "n_bars": 14352828,
+        "n_short_bars": 0,
+        "n_symbols": 5259,
+        "range": [
+          20220101,
+          20241231
+        ]
+      }
+    },
+    "skipped_files": [],
+    "splice": {
+      "cover_rate": 0.0,
+      "match_rate": 0.98453,
+      "n_agree": 401312,
+      "n_compared": 407616,
+      "n_cover_base": 5117,
+      "n_covered": 0,
+      "pass": false,
+      "rule": "比对根数 ≥10000 且 OHLC 差 ≤0.0101 的一致率 ≥0.99，且 2024-12 有 WDZ 数据的个股中 lc5 首日 ≤20250102 的比例 ≥0.9"
+    }
+  },
+  "kind": "minute60_cache",
+  "missing": [],
+  "path": "results/R55/m60_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "minute60_cache__m60_v1.json",
+  "source_sha256": "b6ba8f9f730c92659a12a0f7d56cf8659aea2dd71f2ee7a68bd8dba5ba08dcbc",
+  "tag": "m60_v1",
+  "unit": "R55"
+}

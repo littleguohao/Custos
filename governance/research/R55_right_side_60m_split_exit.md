@@ -1,8 +1,8 @@
-# R55 · B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场（预注册定稿）
+# R55 · B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场（判毕）
 
 > **家族**：交易管理 × 入场时点 × 出场（B1 信号已定，改「什么时候进、仓位分两半怎么出」）　|
-> **证据等级**：L0（预注册定稿 2026-12-16：规则口径 owner 2026-12-11 已定，窗口 / 判据 / 功效写死；工具 ✅ v0.693，未跑数）　|
-> **状态**：📋 预注册定稿（2026-12-16，TODO #144）；工具 `minute60_cache` + `right_side_60m_study`（v0.693）；待生产机建缓存并跑挖掘 A / B　|
+> **证据等级**：L2（双挖掘窗 + 簇配对 bootstrap + M 整簇随机延后 200 臂；判定段未读）　|
+> **状态**：❌ **判毕 falsified（2026-12-16，`r55_v1`）**——M 的 C1 过、C2 / C3 不过；不进入判定段、不改 live；工具 `minute60_cache` + `right_side_60m_study`（v0.693）　|
 > **依赖**：上游：owner 2026-12-11 整体 review 问答（「赢家拿不住」、改右侧、底仓 + 60 分钟加减仓）｜R52（日线版「等条件再进」：开发机 200 票摸底 W1~W4 两窗皆负，全量在第二批第 3 步）｜R47（保本止损从多少浮盈启动）｜R41 / R44（止损锚定低点太近、止损宽度寻优均判否）｜N 型结构 = `b1_structure.macd_platform_segments`（全项目唯一定义）｜数据：WDZ 历史五分钟线（`datasource/local_tdx/wdz_history.py`，v0.690）+ vipdoc fzline `.lc5`（`data_coverage_probe --minute`，v0.684）
 > 索引与主图见 [`README.md`](README.md)。
 
@@ -20,18 +20,30 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
 
 ## 结论
 
-尚未跑数。预注册 2026-12-16 定稿：规则口径 owner 2026-12-11 定下，窗口 / 数据拼接 / 判据 / 功效见下文「数据与窗口」「窗口与判据」「功效」三节，跑数前不再改；改动走预注册修订并留注记。
+**❌ 判毕 falsified（L2，2026-12-16，`r55_v1`）。**
+
+| 窗口 | 信号数 | M 参与率 | M / B0 每信号收益均值 | M−B0［簇 95%］ |
+|---|---:|---:|---:|---:|
+| 挖掘 A（2000~2016） | 175,276 | 36.56% | 0.6326% / 0.6344% | −0.0019pp［−0.1394，+0.1383］ |
+| 挖掘 B（2022~2024） | 261,840 | 34.09% | −0.1335% / +0.0322% | −0.1658pp［−0.2421，−0.0852］ |
+
+- **机械判决**：C1 过；C2 双窗下界 >0 不过（A 跨 0、B 全负）；C3 不过（2022 / 2024 显著反向，2023 为正）；C4 虽 confirmed_pass（M 合并 Δ=−0.1000pp > 随机判定线 −0.1789pp，200/200 臂），但不能越过双窗 C2 与逐年 C3。
+- **成本与执行**：50bp 下 A 转为 +0.1522pp、B 仍为 −0.0038pp，不构成双窗稳定优势；下一根开盘副读数相对 B0 更差（A −2.1853pp、B −3.6281pp）。拆解臂与敏感臂也只作描述，不能另挑为正的一窗晋级。
+- **功效与数据边界**：MDE 约 A 0.198pp / B 0.111pp。拼接比对一致率 98.453% <99%，lc5 覆盖率 0 <90%，按预注册 B 止于 2024-12-31，未调阈值；判定段未读、不改 live。
+- **审计注记**：301661 / 688827 / 688845 权息取数失败后按未复权回退，保留为局限；未事后删样或改口径。
+- **不能读成什么**：只否决本次写死的「60 分钟右侧确认 + 两段出场」M，不证明其他分钟线规则无效；C4 过线也不等于绝对收益为正。
+
 已有的相关读数偏负面（2026-12-14 更新）：
 - R52 全量（`r52_v1`，falsified）：日线版「等条件再进」四臂两窗全负，Δmargin 区间都在 0 以下（A −1.75~−2.68pp、B −2.59~−8.56pp）；等待后进场普遍更差。
 - R47 全量（`r47_scan`，falsified）：保本止损三档（浮盈 5% / 8% / 12% 启动）与移动止损都不如现行出场；浮盈 5% 就启动保本时 margin 5.71pp → 5.13pp、胜率 43.6% → 35.5%。
-  本单元「有浮盈就算盈转亏」的启动门比 5% 更紧，按 R47 的方向预计更差，主臂照 owner 口径跑，浮盈 ≥3% 启动作对照臂。
-本单元与这两份的区别在 60 分钟级别的入场确认和两段仓位，读数出来之前不能把右侧入场当成已知改进，live 不改。
+  本单元「有浮盈就算盈转亏」的启动门比 5% 更紧，主臂已照 owner 口径跑完，浮盈 ≥3% 启动作对照臂。
+本单元实际读数未支持 60 分钟入场确认和两段仓位，live 不改。
 
 ---
 
 ## 证据与过程
 
-### 数据与探针进度（2026-12-16，仅校准，未跑策略）
+### 数据与探针进度（2026-12-16，校准与数据准备；正式策略结果见「结论」）
 
 - 历史源：2000~2024 共 152 个 WDZ 文件已完成 SH600000 全量解析，合计 284,524 根五分钟记录；2025~2026 可衔接现有 TDX 最近 700 天数据。WDZ 与当前 TDX 并非完全同版本，保留独立来源，不覆盖、不混写。汇总见 `artifacts/logs/wdz_r55_readiness.json`。
 - 多只沪深股票与除权钉测通过：贵州茅台 2025-06-26、中国平安 2025-06-30 的原始价格与 TDX 一致，现有前复权公式可复用；2015~2016 的集中缺口已核实为真实停牌，不当作随机文件损坏。见 `artifacts/logs/wdz_ex_dividend_validation.json`。
@@ -73,7 +85,7 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
 仓位口径：每个信号分配 1 份资金，底仓、加仓各 0.5 份；没加仓的时段，那 0.5 份收益记 0。
 成本：每次买卖往返 25bp（与 R52 同），50bp 作副读数。成交价：触发那根 60 分钟收盘（偏乐观）；副读数用下一根开盘。
 
-**定稿补充解读（2026-12-16，写进工具，跑数前 owner 可改）**：
+**定稿补充解读（2026-12-16，已写进工具并用于 `r55_v1`；后续改动须走预注册修订）**：
 
 1. 上穿只认观察开始后的根（信号日次日第 1 根起），最早在次日第 2 根进场；等待根数 = 进场根 − 次日第 1 根，取值 1~39。
 2. 每根最多记一次受压；上穿后跌回 BBI 下方的那根已记一次，不再作「触及 BBI 收在下方」的受压候选。
@@ -141,6 +153,97 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
   5. WDZ 与 TDX 拼接段要做重叠期价格核对，前向 holdout（≥2026-09-05）一律截掉。
 
 ### 回填区（跑数摘要）
+
+<!-- digest:results/R55/r55_v1.json -->
+**跑数摘要** `r55_v1`（kind=r55，产物 `_right_side_60m__r55_v1.json` sha256 `659878b16108acd4`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `arms.D1.C1` | true |
+| `arms.D1.C2` | false |
+| `arms.D1.C3` | false |
+| `arms.D1.merged_delta` | -0.08556305780290195 |
+| `arms.D1.role` | "descriptive" |
+| `arms.D1.windows` | {"mining_a": {"delta": -0.30075650350427535, "hi": -0.2071533674111434, "lo": -0.3999852934979796, "margin": 0.056899085699343155, "margin_b0": 0.04196194819818544, "margin_delta": 0.014937137501157716, "margin_hi": 0.02070794259104248, "margin_lo": 0.008895116289284605, "mean": 0.3337, "mean_b0": 0.6344, "n_clusters_part": 42256, "n_part": 64074, "n_signals": 175276, "p_big": 0.057, "participation": 0.3656, "se": 0.04893528651315254}, "mining_b": {"delta": 0.058487684592278065, "hi": 0.12170650115994652, "lo": -0.009228285295451066, "margin": 0.020179969891933103, "margin_b0": 0.0024286828586800313, "margin_delta": 0.01775128703325307, "margin_hi": 0.02220485207135659, "margin_lo": 0.012787085965085581, "mean": 0.0907, "mean_b0": 0.0322, "n_clusters_part": 53917, "n_part": 89263, "n_signals": 261840, "p_big": 0.0449, "participation": 0.3409, "se": 0.03128699766801923}} |
+| `arms.D1.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.3612679316157725, "judged": true, "lo": -1.5543756209552342, "n_clusters": 17146, "point": -1.4641668602656264, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.9417652748679416, "judged": true, "lo": 0.7934137429411805, "n_clusters": 26465, "point": 0.869523566107738, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": 0.05374516881179864, "judged": true, "lo": -0.3375631334572974, "n_clusters": 10363, "point": -0.13346148359982116, "same_direction": false, "significantly_reversed": false}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.D2.C1` | true |
+| `arms.D2.C2` | false |
+| `arms.D2.C3` | false |
+| `arms.D2.merged_delta` | 0.009387913189223584 |
+| `arms.D2.role` | "descriptive" |
+| `arms.D2.windows` | {"mining_a": {"delta": 0.7874424093331849, "hi": 0.9304251054173585, "lo": 0.6569592383008128, "margin": 0.06609682651700563, "margin_b0": 0.04196194819818544, "margin_delta": 0.02413487831882019, "margin_hi": 0.03230652675520646, "margin_lo": 0.016439258037612123, "mean": 1.4219, "mean_b0": 0.6344, "n_clusters_part": 65089, "n_part": 175276, "n_signals": 175276, "p_big": 0.0334, "participation": 1.0, "se": 0.0710080193207294}, "mining_b": {"delta": -0.5114426698619869, "hi": -0.43791113296975165, "lo": -0.5892828681345393, "margin": -0.055902559079086436, "margin_b0": 0.0024286828586800313, "margin_delta": -0.05833124193776647, "margin_hi": -0.05180355378781244, "margin_lo": -0.06535718824986866, "mean": -0.4792, "mean_b0": 0.0322, "n_clusters_part": 68947, "n_part": 261840, "n_signals": 261840, "p_big": 0.0121, "participation": 1.0, "se": 0.037052774017093344}} |
+| `arms.D2.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.902999746072583, "judged": true, "lo": -2.1489565877743178, "n_clusters": 20566, "point": -2.0341307919229084, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.6022121013767529, "judged": true, "lo": 0.42303717770759625, "n_clusters": 33050, "point": 0.5124619965770096, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -1.1589369616393783, "judged": true, "lo": -1.6626034102712848, "n_clusters": 15493, "point": -1.4159433316289314, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.M.C1` | true |
+| `arms.M.C2` | false |
+| `arms.M.C3` | false |
+| `arms.M.c4` | {"evaluated": 200, "gate_pass_rate": 1.0, "m": 1, "pool_n": 200, "state": "confirmed_pass", "threshold": -0.1789301103485958} |
+| `arms.M.merged_delta` | -0.10003299325443264 |
+| `arms.M.role` | "candidate" |
+| `arms.M.verdict` | "falsified" |
+| `arms.M.windows` | {"mining_a": {"delta": -0.0018564332868333982, "hi": 0.13825369295016351, "lo": -0.1393953066978605, "margin": 0.06491303472364907, "margin_b0": 0.04196194819818544, "margin_delta": 0.022951086525463626, "margin_hi": 0.03190223401794779, "margin_lo": 0.014129901284213996, "mean": 0.6326, "mean_b0": 0.6344, "n_clusters_part": 42256, "n_part": 64074, "n_signals": 175276, "p_big": 0.0366, "participation": 0.3656, "se": 0.07070736554147998}, "mining_b": {"delta": -0.16575249648113952, "hi": -0.08519910032236253, "lo": -0.24209654012711734, "margin": -0.03651702950343512, "margin_b0": 0.0024286828586800313, "margin_delta": -0.03894571236211515, "margin_hi": -0.03239000146305698, "margin_lo": -0.04610815428503939, "mean": -0.1335, "mean_b0": 0.0322, "n_clusters_part": 53917, "n_part": 89263, "n_signals": 261840, "p_big": 0.0143, "participation": 0.3409, "se": 0.03964503495039508}} |
+| `arms.M.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.8626396639531304, "judged": true, "lo": -2.1148991290048156, "n_clusters": 17146, "point": -1.9932069991423131, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.1938387517370688, "judged": true, "lo": 1.0039190810534186, "n_clusters": 26465, "point": 1.0997830776253186, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -1.1188209371958653, "judged": true, "lo": -1.6197072184876502, "n_clusters": 10363, "point": -1.3741345196557024, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S1.C1` | true |
+| `arms.S1.C2` | false |
+| `arms.S1.C3` | false |
+| `arms.S1.merged_delta` | -0.09307276388189391 |
+| `arms.S1.role` | "descriptive" |
+| `arms.S1.windows` | {"mining_a": {"delta": 0.012442153678041884, "hi": 0.14628454909418717, "lo": -0.1209860583460545, "margin": 0.06795072336119296, "margin_b0": 0.04196194819818544, "margin_delta": 0.025988775163007516, "margin_hi": 0.034287922334158595, "margin_lo": 0.018012399986786387, "mean": 0.6469, "mean_b0": 0.6344, "n_clusters_part": 42256, "n_part": 64074, "n_signals": 175276, "p_big": 0.0371, "participation": 0.3656, "se": 0.06763280296019485}, "mining_b": {"delta": -0.1637045722008494, "hi": -0.09202301150287329, "lo": -0.2409591654591277, "margin": -0.0367748110624314, "margin_b0": 0.0024286828586800313, "margin_delta": -0.03920349392111143, "margin_hi": -0.032220470824568394, "margin_lo": -0.047255578451915324, "mean": -0.1315, "mean_b0": 0.0322, "n_clusters_part": 53917, "n_part": 89263, "n_signals": 261840, "p_big": 0.0147, "participation": 0.3409, "se": 0.038726847550760696}} |
+| `arms.S1.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.8385944706157644, "judged": true, "lo": -2.08728965159393, "n_clusters": 17146, "point": -1.967531024817976, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.1839168438044478, "judged": true, "lo": 0.9966606987224856, "n_clusters": 26465, "point": 1.091831131347654, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -1.1280654303617685, "judged": true, "lo": -1.622539356758218, "n_clusters": 10363, "point": -1.377763357921718, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S2.C1` | true |
+| `arms.S2.C2` | false |
+| `arms.S2.C3` | false |
+| `arms.S2.merged_delta` | -0.09248746542158638 |
+| `arms.S2.role` | "descriptive" |
+| `arms.S2.windows` | {"mining_a": {"delta": 0.004071769578247173, "hi": 0.13976234684480032, "lo": -0.1261296474378398, "margin": 0.054383368061504914, "margin_b0": 0.04196194819818544, "margin_delta": 0.012421419863319474, "margin_hi": 0.020434795668315183, "margin_lo": 0.004359027278402694, "mean": 0.6385, "mean_b0": 0.6344, "n_clusters_part": 42256, "n_part": 64074, "n_signals": 175276, "p_big": 0.0363, "participation": 0.3656, "se": 0.06866188724544449}, "mining_b": {"delta": -0.15712432943713334, "hi": -0.08032352533130455, "lo": -0.23527324319306225, "margin": -0.02762256306801464, "margin_b0": 0.0024286828586800313, "margin_delta": -0.03005124592669467, "margin_hi": -0.023416128245779516, "margin_lo": -0.037041456971245626, "mean": -0.1249, "mean_b0": 0.0322, "n_clusters_part": 53917, "n_part": 89263, "n_signals": 261840, "p_big": 0.0138, "participation": 0.3409, "se": 0.040321354700938006}} |
+| `arms.S2.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.857075511089871, "judged": true, "lo": -2.1096446803614493, "n_clusters": 17146, "point": -1.9884729826152343, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.2063930096687303, "judged": true, "lo": 1.0159671661292176, "n_clusters": 26465, "point": 1.1136687686250448, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -1.1240050549073632, "judged": true, "lo": -1.6251545770359952, "n_clusters": 10363, "point": -1.3766538538863498, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S3.C1` | true |
+| `arms.S3.C2` | false |
+| `arms.S3.C3` | false |
+| `arms.S3.merged_delta` | -0.12183705121810379 |
+| `arms.S3.role` | "descriptive" |
+| `arms.S3.windows` | {"mining_a": {"delta": 0.2391992225299353, "hi": 0.373777845217175, "lo": 0.10239760468074363, "margin": 0.09405971436415352, "margin_b0": 0.04196194819818544, "margin_delta": 0.052097766165968076, "margin_hi": 0.06119916012683292, "margin_lo": 0.04274787266350488, "mean": 0.8736, "mean_b0": 0.6344, "n_clusters_part": 42256, "n_part": 64074, "n_signals": 175276, "p_big": 0.0569, "participation": 0.3656, "se": 0.07061562168644502}, "mining_b": {"delta": -0.36351515203333945, "hi": -0.2846977354916805, "lo": -0.44088824967078083, "margin": -0.08010293981083919, "margin_b0": 0.0024286828586800313, "margin_delta": -0.08253162266951922, "margin_hi": -0.07506124654677662, "margin_lo": -0.09039519148195647, "mean": -0.3313, "mean_b0": 0.0322, "n_clusters_part": 53917, "n_part": 89263, "n_signals": 261840, "p_big": 0.0218, "participation": 0.3409, "se": 0.04054181053547997}} |
+| `arms.S3.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.9540579213794853, "judged": true, "lo": -2.201231421712706, "n_clusters": 17146, "point": -2.0824715401632483, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.8995793051739779, "judged": true, "lo": 0.7112387902410702, "n_clusters": 26465, "point": 0.8094345522869381, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -1.1951914915268325, "judged": true, "lo": -1.6836740133017833, "n_clusters": 10363, "point": -1.441739415906621, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `cache` | {"built_at": "2026-12-16T19:11:11.677288+08:00", "code_sha": "d751956f38cbca97", "splice": {"cover_rate": 0.0, "match_rate": 0.98453, "n_agree": 401312, "n_compared": 407616, "n_cover_base": 5117, "n_covered": 0, "pass": false, "rule": "比对根数 ≥10000 且 OHLC 差 ≤0.0101 的一致率 ≥0.99，且 2024-12 有 WDZ 数据的个股中 lc5 首日 ≤20250102 的比例 ≥0.9"}} |
+| `cost_sensitivity` | {"base_bps": 25.0, "deltas": {"D1_vs_B0_mining_a": {"base": -0.30076, "flip": false, "side": -0.14215}, "D1_vs_B0_mining_b": {"base": 0.05849, "flip": false, "side": 0.22326}, "D2_vs_B0_mining_a": {"base": 0.78744, "flip": false, "side": 0.74749}, "D2_vs_B0_mining_b": {"base": -0.51144, "flip": false, "side": -0.53852}, "M_vs_B0_mining_a": {"base": -0.00186, "flip": true, "side": 0.1522}, "M_vs_B0_mining_b": {"base": -0.16575, "flip": false, "side": -0.00375}, "S1_vs_B0_mining_a": {"base": 0.01244, "flip": false, "side": 0.16461}, "S1_vs_B0_mining_b": {"base": -0.1637, "flip": false, "side": -0.00378}, "S2_vs_B0_mining_a": {"base": 0.00407, "flip": false, "side": 0.16288}, "S2_vs_B0_mining_b": {"base": -0.15712, "flip": true, "side": 0.01181}, "S3_vs_B0_mining_a": {"base": 0.2392, "flip": false, "side": 0.34571}, "S3_vs_B0_mining_b": {"base": -0.36352, "flip": false, "side": -0.24244}}, "side_bps": 50.0} |
+| `criteria_version` | "v0.693" |
+| `describe_M` | {"mining_a": {"abandoned_b0_mean": -1.2224, "adds_mean": 1.0996, "capture_median": -0.2667, "exit_reasons": {"loss": 4394, "n_low": 9283, "profit_to_loss": 50397}, "hold_bars_mean": 47.4442, "mae_mean": -0.0189, "mfe_mean": 0.1151, "next_open_delta_vs_b0_entered": -2.1853, "outcomes": {"entry": 64074, "new_low": 62916, "pressure": 48168, "timeout": 118}, "wait_mean": 3.7517}, "mining_b": {"abandoned_b0_mean": -1.6324, "adds_mean": 1.065, "capture_median": -0.2569, "exit_reasons": {"loss": 6046, "n_low": 15217, "profit_to_loss": 68000}, "hold_bars_mean": 44.2686, "mae_mean": -0.0189, "mfe_mean": 0.0697, "next_open_delta_vs_b0_entered": -3.6281, "outcomes": {"entry": 89263, "new_low": 100571, "pressure": 71866, "timeout": 140}, "wait_mean": 3.0648}} |
+| `drops` | {"mining_a.b0_unfilled": 0, "mining_a.edge": 12104, "mining_a.gap": 9166, "mining_a.no_minute": 2482, "mining_a.no_warm": 19, "mining_b.b0_unfilled": 0, "mining_b.edge": 17180, "mining_b.gap": 0, "mining_b.no_minute": 462, "mining_b.no_warm": 0} |
+| `n_codes_excluded_bj` | 360 |
+| `n_signals` | {"mining_a": 175276, "mining_b": 261840} |
+| `power` | {"mining_a": {"mde_pp": 0.198, "n_signals": 175276, "se_pp": 0.0707}, "mining_b": {"mde_pp": 0.111, "n_signals": 261840, "se_pp": 0.0396}} |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\right_side_60m_study.py --warm-procs 4 --tag r55_v1" |
+| `provenance.data_last_date` | "2024-09-30" |
+| `provenance.git_dirty` | true |
+| `provenance.git_sha` | "9e8d159f3b" |
+| `provenance.n_codes` | 5589 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "458268848aa9aeb3" |
+| `segments` | {"mining_a": ["2000-01-01", "2016-12-31"], "mining_b": ["2022-01-01", "2024-12-31"]} |
+| `verdicts` | {"M": "falsified"} |
+| `window_usage` | {"k": null, "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记", "window": "not_read"} |
+<!-- /digest -->
+
+
+<!-- digest:results/R55/m60_v1.json -->
+**跑数摘要** `m60_v1`（kind=minute60_cache，产物 `minute60_cache__m60_v1.json` sha256 `b6ba8f9f730c9265`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `code_sha` | "d751956f38cbca97" |
+| `generated_at` | "2026-12-16T19:11:11.677288+08:00" |
+| `n_files` | {"mining_a": 56, "mining_b": 37} |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\minute60_cache.py --wdz-root artifacts/cache/wdz_history --sky-file artifacts/cache/wdz_converter/modern_bundle/wdz_session_sky.local.txt --tdx-root E:\\new_tdx64 --procs 4 --tag m60_v1" |
+| `provenance.data_last_date` | "2024-12-31" |
+| `provenance.git_dirty` | false |
+| `provenance.git_sha` | "9e8d159f3b" |
+| `provenance.n_codes` | null |
+| `provenance.universe_rule` | null |
+| `provenance.universe_sha256` | null |
+| `segments` | {"mining_a": {"lc5": false, "n_bars": 27439909, "n_short_bars": 441709, "n_symbols": 3210, "range": [20000101, 20161231]}, "mining_b": {"lc5": false, "n_bars": 14352828, "n_short_bars": 0, "n_symbols": 5259, "range": [20220101, 20241231]}} |
+| `skipped_files` | [] |
+| `splice` | {"cover_rate": 0.0, "match_rate": 0.98453, "n_agree": 401312, "n_compared": 407616, "n_cover_base": 5117, "n_covered": 0, "pass": false, "rule": "比对根数 ≥10000 且 OHLC 差 ≤0.0101 的一致率 ≥0.99，且 2024-12 有 WDZ 数据的个股中 lc5 首日 ≤20250102 的比例 ≥0.9"} |
+<!-- /digest -->
+
 
 <!-- digest:results/R55/wdz_cov_v1.json -->
 **跑数摘要** `wdz_cov_v1`（kind=wdz_coverage，产物 `wdz_coverage__wdz_cov_v1.json` sha256 `302f2723b6187145`，digest v1；数字只来自产物，勿手改）
@@ -221,6 +324,3 @@ owner 2026-12-11 提出改成偏右侧：J<13 之后先观察，60 分钟级别�
 | "qfq" | 0 | 960 | 80 | "2025-06-03 09:35:00" | "2025-06-30 15:00:00" | "2025-06" | "SZ000001" |
 | "qfq" | 0 | 960 | 80 | "2025-06-03 09:35:00" | "2025-06-30 15:00:00" | "2025-06" | "SZ300750" |
 <!-- /digest -->
-
-
-（未跑）

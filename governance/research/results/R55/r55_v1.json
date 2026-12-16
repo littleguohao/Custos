@@ -1,0 +1,752 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "arms.D1.C1": true,
+    "arms.D1.C2": false,
+    "arms.D1.C3": false,
+    "arms.D1.merged_delta": -0.08556305780290195,
+    "arms.D1.role": "descriptive",
+    "arms.D1.windows": {
+      "mining_a": {
+        "delta": -0.30075650350427535,
+        "hi": -0.2071533674111434,
+        "lo": -0.3999852934979796,
+        "margin": 0.056899085699343155,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.014937137501157716,
+        "margin_hi": 0.02070794259104248,
+        "margin_lo": 0.008895116289284605,
+        "mean": 0.3337,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 42256,
+        "n_part": 64074,
+        "n_signals": 175276,
+        "p_big": 0.057,
+        "participation": 0.3656,
+        "se": 0.04893528651315254
+      },
+      "mining_b": {
+        "delta": 0.058487684592278065,
+        "hi": 0.12170650115994652,
+        "lo": -0.009228285295451066,
+        "margin": 0.020179969891933103,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": 0.01775128703325307,
+        "margin_hi": 0.02220485207135659,
+        "margin_lo": 0.012787085965085581,
+        "mean": 0.0907,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 53917,
+        "n_part": 89263,
+        "n_signals": 261840,
+        "p_big": 0.0449,
+        "participation": 0.3409,
+        "se": 0.03128699766801923
+      }
+    },
+    "arms.D1.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.3612679316157725,
+          "judged": true,
+          "lo": -1.5543756209552342,
+          "n_clusters": 17146,
+          "point": -1.4641668602656264,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 0.9417652748679416,
+          "judged": true,
+          "lo": 0.7934137429411805,
+          "n_clusters": 26465,
+          "point": 0.869523566107738,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": 0.05374516881179864,
+          "judged": true,
+          "lo": -0.3375631334572974,
+          "n_clusters": 10363,
+          "point": -0.13346148359982116,
+          "same_direction": false,
+          "significantly_reversed": false
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.D2.C1": true,
+    "arms.D2.C2": false,
+    "arms.D2.C3": false,
+    "arms.D2.merged_delta": 0.009387913189223584,
+    "arms.D2.role": "descriptive",
+    "arms.D2.windows": {
+      "mining_a": {
+        "delta": 0.7874424093331849,
+        "hi": 0.9304251054173585,
+        "lo": 0.6569592383008128,
+        "margin": 0.06609682651700563,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.02413487831882019,
+        "margin_hi": 0.03230652675520646,
+        "margin_lo": 0.016439258037612123,
+        "mean": 1.4219,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 65089,
+        "n_part": 175276,
+        "n_signals": 175276,
+        "p_big": 0.0334,
+        "participation": 1.0,
+        "se": 0.0710080193207294
+      },
+      "mining_b": {
+        "delta": -0.5114426698619869,
+        "hi": -0.43791113296975165,
+        "lo": -0.5892828681345393,
+        "margin": -0.055902559079086436,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": -0.05833124193776647,
+        "margin_hi": -0.05180355378781244,
+        "margin_lo": -0.06535718824986866,
+        "mean": -0.4792,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 68947,
+        "n_part": 261840,
+        "n_signals": 261840,
+        "p_big": 0.0121,
+        "participation": 1.0,
+        "se": 0.037052774017093344
+      }
+    },
+    "arms.D2.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2024
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.902999746072583,
+          "judged": true,
+          "lo": -2.1489565877743178,
+          "n_clusters": 20566,
+          "point": -2.0341307919229084,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 0.6022121013767529,
+          "judged": true,
+          "lo": 0.42303717770759625,
+          "n_clusters": 33050,
+          "point": 0.5124619965770096,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": -1.1589369616393783,
+          "judged": true,
+          "lo": -1.6626034102712848,
+          "n_clusters": 15493,
+          "point": -1.4159433316289314,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.M.C1": true,
+    "arms.M.C2": false,
+    "arms.M.C3": false,
+    "arms.M.c4": {
+      "evaluated": 200,
+      "gate_pass_rate": 1.0,
+      "m": 1,
+      "pool_n": 200,
+      "state": "confirmed_pass",
+      "threshold": -0.1789301103485958
+    },
+    "arms.M.merged_delta": -0.10003299325443264,
+    "arms.M.role": "candidate",
+    "arms.M.verdict": "falsified",
+    "arms.M.windows": {
+      "mining_a": {
+        "delta": -0.0018564332868333982,
+        "hi": 0.13825369295016351,
+        "lo": -0.1393953066978605,
+        "margin": 0.06491303472364907,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.022951086525463626,
+        "margin_hi": 0.03190223401794779,
+        "margin_lo": 0.014129901284213996,
+        "mean": 0.6326,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 42256,
+        "n_part": 64074,
+        "n_signals": 175276,
+        "p_big": 0.0366,
+        "participation": 0.3656,
+        "se": 0.07070736554147998
+      },
+      "mining_b": {
+        "delta": -0.16575249648113952,
+        "hi": -0.08519910032236253,
+        "lo": -0.24209654012711734,
+        "margin": -0.03651702950343512,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": -0.03894571236211515,
+        "margin_hi": -0.03239000146305698,
+        "margin_lo": -0.04610815428503939,
+        "mean": -0.1335,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 53917,
+        "n_part": 89263,
+        "n_signals": 261840,
+        "p_big": 0.0143,
+        "participation": 0.3409,
+        "se": 0.03964503495039508
+      }
+    },
+    "arms.M.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2024
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.8626396639531304,
+          "judged": true,
+          "lo": -2.1148991290048156,
+          "n_clusters": 17146,
+          "point": -1.9932069991423131,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 1.1938387517370688,
+          "judged": true,
+          "lo": 1.0039190810534186,
+          "n_clusters": 26465,
+          "point": 1.0997830776253186,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": -1.1188209371958653,
+          "judged": true,
+          "lo": -1.6197072184876502,
+          "n_clusters": 10363,
+          "point": -1.3741345196557024,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.S1.C1": true,
+    "arms.S1.C2": false,
+    "arms.S1.C3": false,
+    "arms.S1.merged_delta": -0.09307276388189391,
+    "arms.S1.role": "descriptive",
+    "arms.S1.windows": {
+      "mining_a": {
+        "delta": 0.012442153678041884,
+        "hi": 0.14628454909418717,
+        "lo": -0.1209860583460545,
+        "margin": 0.06795072336119296,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.025988775163007516,
+        "margin_hi": 0.034287922334158595,
+        "margin_lo": 0.018012399986786387,
+        "mean": 0.6469,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 42256,
+        "n_part": 64074,
+        "n_signals": 175276,
+        "p_big": 0.0371,
+        "participation": 0.3656,
+        "se": 0.06763280296019485
+      },
+      "mining_b": {
+        "delta": -0.1637045722008494,
+        "hi": -0.09202301150287329,
+        "lo": -0.2409591654591277,
+        "margin": -0.0367748110624314,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": -0.03920349392111143,
+        "margin_hi": -0.032220470824568394,
+        "margin_lo": -0.047255578451915324,
+        "mean": -0.1315,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 53917,
+        "n_part": 89263,
+        "n_signals": 261840,
+        "p_big": 0.0147,
+        "participation": 0.3409,
+        "se": 0.038726847550760696
+      }
+    },
+    "arms.S1.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2024
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.8385944706157644,
+          "judged": true,
+          "lo": -2.08728965159393,
+          "n_clusters": 17146,
+          "point": -1.967531024817976,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 1.1839168438044478,
+          "judged": true,
+          "lo": 0.9966606987224856,
+          "n_clusters": 26465,
+          "point": 1.091831131347654,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": -1.1280654303617685,
+          "judged": true,
+          "lo": -1.622539356758218,
+          "n_clusters": 10363,
+          "point": -1.377763357921718,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.S2.C1": true,
+    "arms.S2.C2": false,
+    "arms.S2.C3": false,
+    "arms.S2.merged_delta": -0.09248746542158638,
+    "arms.S2.role": "descriptive",
+    "arms.S2.windows": {
+      "mining_a": {
+        "delta": 0.004071769578247173,
+        "hi": 0.13976234684480032,
+        "lo": -0.1261296474378398,
+        "margin": 0.054383368061504914,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.012421419863319474,
+        "margin_hi": 0.020434795668315183,
+        "margin_lo": 0.004359027278402694,
+        "mean": 0.6385,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 42256,
+        "n_part": 64074,
+        "n_signals": 175276,
+        "p_big": 0.0363,
+        "participation": 0.3656,
+        "se": 0.06866188724544449
+      },
+      "mining_b": {
+        "delta": -0.15712432943713334,
+        "hi": -0.08032352533130455,
+        "lo": -0.23527324319306225,
+        "margin": -0.02762256306801464,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": -0.03005124592669467,
+        "margin_hi": -0.023416128245779516,
+        "margin_lo": -0.037041456971245626,
+        "mean": -0.1249,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 53917,
+        "n_part": 89263,
+        "n_signals": 261840,
+        "p_big": 0.0138,
+        "participation": 0.3409,
+        "se": 0.040321354700938006
+      }
+    },
+    "arms.S2.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2024
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.857075511089871,
+          "judged": true,
+          "lo": -2.1096446803614493,
+          "n_clusters": 17146,
+          "point": -1.9884729826152343,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 1.2063930096687303,
+          "judged": true,
+          "lo": 1.0159671661292176,
+          "n_clusters": 26465,
+          "point": 1.1136687686250448,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": -1.1240050549073632,
+          "judged": true,
+          "lo": -1.6251545770359952,
+          "n_clusters": 10363,
+          "point": -1.3766538538863498,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.S3.C1": true,
+    "arms.S3.C2": false,
+    "arms.S3.C3": false,
+    "arms.S3.merged_delta": -0.12183705121810379,
+    "arms.S3.role": "descriptive",
+    "arms.S3.windows": {
+      "mining_a": {
+        "delta": 0.2391992225299353,
+        "hi": 0.373777845217175,
+        "lo": 0.10239760468074363,
+        "margin": 0.09405971436415352,
+        "margin_b0": 0.04196194819818544,
+        "margin_delta": 0.052097766165968076,
+        "margin_hi": 0.06119916012683292,
+        "margin_lo": 0.04274787266350488,
+        "mean": 0.8736,
+        "mean_b0": 0.6344,
+        "n_clusters_part": 42256,
+        "n_part": 64074,
+        "n_signals": 175276,
+        "p_big": 0.0569,
+        "participation": 0.3656,
+        "se": 0.07061562168644502
+      },
+      "mining_b": {
+        "delta": -0.36351515203333945,
+        "hi": -0.2846977354916805,
+        "lo": -0.44088824967078083,
+        "margin": -0.08010293981083919,
+        "margin_b0": 0.0024286828586800313,
+        "margin_delta": -0.08253162266951922,
+        "margin_hi": -0.07506124654677662,
+        "margin_lo": -0.09039519148195647,
+        "mean": -0.3313,
+        "mean_b0": 0.0322,
+        "n_clusters_part": 53917,
+        "n_part": 89263,
+        "n_signals": 261840,
+        "p_big": 0.0218,
+        "participation": 0.3409,
+        "se": 0.04054181053547997
+      }
+    },
+    "arms.S3.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 3,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2024
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -1.9540579213794853,
+          "judged": true,
+          "lo": -2.201231421712706,
+          "n_clusters": 17146,
+          "point": -2.0824715401632483,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": 0.8995793051739779,
+          "judged": true,
+          "lo": 0.7112387902410702,
+          "n_clusters": 26465,
+          "point": 0.8094345522869381,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2024": {
+          "hi": -1.1951914915268325,
+          "judged": true,
+          "lo": -1.6836740133017833,
+          "n_clusters": 10363,
+          "point": -1.441739415906621,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": null,
+          "judged": false,
+          "lo": null,
+          "n_clusters": 0,
+          "point": null,
+          "same_direction": null,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "cache": {
+      "built_at": "2026-12-16T19:11:11.677288+08:00",
+      "code_sha": "d751956f38cbca97",
+      "splice": {
+        "cover_rate": 0.0,
+        "match_rate": 0.98453,
+        "n_agree": 401312,
+        "n_compared": 407616,
+        "n_cover_base": 5117,
+        "n_covered": 0,
+        "pass": false,
+        "rule": "比对根数 ≥10000 且 OHLC 差 ≤0.0101 的一致率 ≥0.99，且 2024-12 有 WDZ 数据的个股中 lc5 首日 ≤20250102 的比例 ≥0.9"
+      }
+    },
+    "cost_sensitivity": {
+      "base_bps": 25.0,
+      "deltas": {
+        "D1_vs_B0_mining_a": {
+          "base": -0.30076,
+          "flip": false,
+          "side": -0.14215
+        },
+        "D1_vs_B0_mining_b": {
+          "base": 0.05849,
+          "flip": false,
+          "side": 0.22326
+        },
+        "D2_vs_B0_mining_a": {
+          "base": 0.78744,
+          "flip": false,
+          "side": 0.74749
+        },
+        "D2_vs_B0_mining_b": {
+          "base": -0.51144,
+          "flip": false,
+          "side": -0.53852
+        },
+        "M_vs_B0_mining_a": {
+          "base": -0.00186,
+          "flip": true,
+          "side": 0.1522
+        },
+        "M_vs_B0_mining_b": {
+          "base": -0.16575,
+          "flip": false,
+          "side": -0.00375
+        },
+        "S1_vs_B0_mining_a": {
+          "base": 0.01244,
+          "flip": false,
+          "side": 0.16461
+        },
+        "S1_vs_B0_mining_b": {
+          "base": -0.1637,
+          "flip": false,
+          "side": -0.00378
+        },
+        "S2_vs_B0_mining_a": {
+          "base": 0.00407,
+          "flip": false,
+          "side": 0.16288
+        },
+        "S2_vs_B0_mining_b": {
+          "base": -0.15712,
+          "flip": true,
+          "side": 0.01181
+        },
+        "S3_vs_B0_mining_a": {
+          "base": 0.2392,
+          "flip": false,
+          "side": 0.34571
+        },
+        "S3_vs_B0_mining_b": {
+          "base": -0.36352,
+          "flip": false,
+          "side": -0.24244
+        }
+      },
+      "side_bps": 50.0
+    },
+    "criteria_version": "v0.693",
+    "describe_M": {
+      "mining_a": {
+        "abandoned_b0_mean": -1.2224,
+        "adds_mean": 1.0996,
+        "capture_median": -0.2667,
+        "exit_reasons": {
+          "loss": 4394,
+          "n_low": 9283,
+          "profit_to_loss": 50397
+        },
+        "hold_bars_mean": 47.4442,
+        "mae_mean": -0.0189,
+        "mfe_mean": 0.1151,
+        "next_open_delta_vs_b0_entered": -2.1853,
+        "outcomes": {
+          "entry": 64074,
+          "new_low": 62916,
+          "pressure": 48168,
+          "timeout": 118
+        },
+        "wait_mean": 3.7517
+      },
+      "mining_b": {
+        "abandoned_b0_mean": -1.6324,
+        "adds_mean": 1.065,
+        "capture_median": -0.2569,
+        "exit_reasons": {
+          "loss": 6046,
+          "n_low": 15217,
+          "profit_to_loss": 68000
+        },
+        "hold_bars_mean": 44.2686,
+        "mae_mean": -0.0189,
+        "mfe_mean": 0.0697,
+        "next_open_delta_vs_b0_entered": -3.6281,
+        "outcomes": {
+          "entry": 89263,
+          "new_low": 100571,
+          "pressure": 71866,
+          "timeout": 140
+        },
+        "wait_mean": 3.0648
+      }
+    },
+    "drops": {
+      "mining_a.b0_unfilled": 0,
+      "mining_a.edge": 12104,
+      "mining_a.gap": 9166,
+      "mining_a.no_minute": 2482,
+      "mining_a.no_warm": 19,
+      "mining_b.b0_unfilled": 0,
+      "mining_b.edge": 17180,
+      "mining_b.gap": 0,
+      "mining_b.no_minute": 462,
+      "mining_b.no_warm": 0
+    },
+    "n_codes_excluded_bj": 360,
+    "n_signals": {
+      "mining_a": 175276,
+      "mining_b": 261840
+    },
+    "power": {
+      "mining_a": {
+        "mde_pp": 0.198,
+        "n_signals": 175276,
+        "se_pp": 0.0707
+      },
+      "mining_b": {
+        "mde_pp": 0.111,
+        "n_signals": 261840,
+        "se_pp": 0.0396
+      }
+    },
+    "provenance.cmdline": "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\right_side_60m_study.py --warm-procs 4 --tag r55_v1",
+    "provenance.data_last_date": "2024-09-30",
+    "provenance.git_dirty": true,
+    "provenance.git_sha": "9e8d159f3b",
+    "provenance.n_codes": 5589,
+    "provenance.universe_rule": "ashare_full_asof",
+    "provenance.universe_sha256": "458268848aa9aeb3",
+    "segments": {
+      "mining_a": [
+        "2000-01-01",
+        "2016-12-31"
+      ],
+      "mining_b": [
+        "2022-01-01",
+        "2024-12-31"
+      ]
+    },
+    "verdicts": {
+      "M": "falsified"
+    },
+    "window_usage": {
+      "k": null,
+      "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记",
+      "window": "not_read"
+    }
+  },
+  "kind": "r55",
+  "missing": [],
+  "path": "results/R55/r55_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "_right_side_60m__r55_v1.json",
+  "source_sha256": "659878b16108acd43f60efe54cfdec149d0b3fb4dc1b9e0a7143c7ed1f63d5b8",
+  "tag": "r55_v1",
+  "unit": "R55"
+}

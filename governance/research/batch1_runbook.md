@@ -252,6 +252,7 @@ git commit -m "batch b1 reads" && git push
    - 耗时（估）：开发机合成数据每个信号约 3.5 毫秒（含 39 档随机进场重放），信号量同 R52 ⇒ 约 1~2 小时，主要看日线加载。stderr `[R55] k/N` 进度。
    - 缓存与代码必须同一版本：源码变了会报「须重建」，先重跑第 1 步。
    - 复核：`segments`、`cache.splice`、`drops`（no_minute / no_warm / gap / edge）、`arms.M.windows`、`arms.M.c4`、`verdicts`、`describe_M`、`cost_sensitivity`、`power`。
+   - 结果（2026-12-16，`r55_v1`）：M falsified（L2）；A Δ=−0.0019pp（区间跨 0），B Δ=−0.1658pp（区间全负），C2 / C3 不过；C4 confirmed_pass 不能越过双窗门。拼接未过 ⇒ B 止于 2024；判定段未读、不改 live，TODO #144 闭环。
 
 ## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
 
