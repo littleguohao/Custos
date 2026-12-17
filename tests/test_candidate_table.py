@@ -193,6 +193,8 @@ def test_daily_signal_summary_section():
     assert (
         "1 只" in wait_line and "600008" not in wait_line and "300001" not in sec
     )  # v0.543：只给计数
+    assert "J<13 + QSX>DKX + 无否决" in wait_line and "仅缺 0AMV" in wait_line
+    assert "其他 J<13 + 无风控否决" in obs_line  # v0.697：QSX≤DKX 也归观察
 
 
 def test_daily_signal_summary_bear_discipline():
@@ -381,14 +383,13 @@ def test_no_bucket_sections_or_letters():
     ):
         assert gone not in md, gone
     assert (
-        "## 📋 候选总表（2 只，按状态排序，同状态内按板块分组、板块内按技术分降序）"
-        in md
+        "## 📋 候选总表（2 只，按状态排序，同状态内按技术分降序）" in md
         and "## 📖 列含义" in md
     )
 
 
 def test_status_column_keeps_invariants():
-    """原各区不变量收进「状态」列：A+三面=🐂可买；B+三面=观察价位；未到市场腿=待0AMV做多；
+    """原各区不变量收进「状态」列：A+三面=✅可买；B+三面=观察价位；未到市场腿=待0AMV做多；
     共振但 C/D=🔍受限·非可买（带风险原因）；不共振=-。"""
     wait = _cand("600008", "庚", "Y", "A", "优", 3, False)
     pool = {
@@ -412,9 +413,9 @@ def test_status_column_keeps_invariants():
         ],
     }
     r = _rows(ct.render_table(pool, "2026-11-03"))
-    assert r["600000"][6] == "🐂可买"
-    assert r["600007"][6] == "🐂观察价位"
-    assert r["600008"][6] == "待0AMV做多"
+    assert r["600000"][6] == "✅可买"
+    assert r["600007"][6] == "👀观察价位"
+    assert r["600008"][6] == "⏳待0AMV做多"
     assert r["600003"][6] == "🔍受限·非可买" and "出货（高，否决）" in r["600003"][10]
     assert r["300001"][6] == "-"
     assert list(r)[:2] == ["600000", "600007"]  # 状态一级（可买 → 观察价位）
@@ -424,7 +425,7 @@ def test_bear_waits_for_amv_v0529():
     """v0.529：空头前哨撤销——空头期满足 B1 条件的候选统一显示「待0AMV做多」（b1_status 由打分侧给出）。"""
     c = _cand("600100", "哨", "半导体", "B", "优", 3, False, status="待0AMV做多")
     bear = {"status": "ok", "amv_state": "空头", "candidates": [c]}
-    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][6] == "待0AMV做多"
+    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][6] == "⏳待0AMV做多"
     assert "空头前哨" not in ct.render_table(bear, "2026-11-03")
 
 
@@ -484,7 +485,7 @@ def test_market_cap_after_fundamental_v0668():
     cols = [cell.strip() for cell in header.split("|")[1:-1]]
     assert cols[3:7] == ["基本面", "市值", "技术分", "状态"]
     rows = _rows(md)
-    assert rows["600000"][3:7] == ["优", "123.45 亿", "55.0", "🐂可买"]
+    assert rows["600000"][3:7] == ["优", "123.45 亿", "55.0", "✅可买"]
     assert rows["000001"][4] == "-"
     assert "- **市值**：总市值（亿元）" in md
 
@@ -554,8 +555,8 @@ def test_unified_table_sorted_by_status_then_score():
     assert order[:6] == ["5", "3", "4", "6", "2", "1"]
 
 
-def test_sorted_by_status_then_sector_then_score_v0687():
-    """v0.687（owner 2026-12-15）：同状态内按板块分组（只数多的板块在前、同数按名称、「未知」最后），板块内技术分降序；信号一览同序。"""
+def test_sorted_by_status_then_score_v0697():
+    """v0.697（owner 2026-12-17）：状态优先，同状态技术分降序；板块不再影响阅读顺序。"""
 
     def c(code, sec, tech, st="可买"):
         return {
@@ -578,21 +579,14 @@ def test_sorted_by_status_then_sector_then_score_v0687():
             c("6", "半导体", 20, st="观察价位"),
         ],
     }
-    md = ct.render_table(pool, "2026-12-15")
+    md = ct.render_table(pool, "2026-12-17")
     order = [
         ln.split("|")[1].strip()
         for ln in md.splitlines()
         if ln.startswith("| ") and ln.split("|")[1].strip().isdigit()
     ]
-    assert order == [
-        "3",
-        "2",
-        "5",
-        "1",
-        "4",
-        "6",
-    ]  # 半导体 2 只在前；医药 / 银行各 1 只按名称；未知最后
-    assert "3 n3、2 n2、5 n5、1 n1、4 n4" in md  # 今日信号一览「可买」名单同序
+    assert order == ["4", "1", "3", "5", "2", "6"]
+    assert "4 n4、1 n1、3 n3、5 n5、2 n2" in md  # 今日信号一览「可买」名单同序
 
 
 def test_fundamental_cell_you_three_lows_v0583():

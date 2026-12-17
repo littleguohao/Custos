@@ -998,8 +998,9 @@ def _b1_status(
     b1_point: bool,
     qsx_gt_dkx: bool,
 ) -> str:
-    """v0.529（owner 2026-11-16）：可买 = 0AMV 做多 ∧ J<13 ∧ QSX>DKX ∧ 无风控否决；
-    观察价位 = 同上但 QSX≤DKX；待0AMV做多 = 0AMV 非做多、其余都满足；受限 = B1 点但被风控否决。
+    """v0.697（owner 2026-12-17）：可买 = 0AMV 做多 ∧ J<13 ∧ QSX>DKX ∧ 无风控否决；
+    待0AMV做多 = J<13 ∧ QSX>DKX ∧ 无否决，仅缺 0AMV；观察价位 = 其他 J<13 ∧ 无否决；
+    受限 = B1 点但被风控否决。QSX≤DKX 时无论 0AMV 状态都只进观察，不进等待。
     风控否决 = 做多口径下从 A 起算被任何封顶规则压下（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、顶背离、出货 watch 只留痕不否决）。"""
     if not b1_point:
         return "-"
@@ -1008,9 +1009,9 @@ def _b1_status(
     )
     if capped != "A":
         return "受限"
-    if normalize_regime(amv_state) != "做多":
-        return "待0AMV做多"
-    return "可买" if qsx_gt_dkx else "观察价位"
+    if not qsx_gt_dkx:
+        return "观察价位"
+    return "可买" if normalize_regime(amv_state) == "做多" else "待0AMV做多"
 
 
 def _sector_score_parts(

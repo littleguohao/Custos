@@ -178,23 +178,17 @@ def _sector_of(c: dict) -> str:
 
 
 def _ordered(candidates: list[dict]) -> list[dict]:
-    """排序（v0.687，owner 2026-12-15「按照板块来，板块内部按照技术分」）：状态一级 → 同状态内按板块分组
-    （该状态内只数多的板块在前，同数按板块名，「未知」最后）→ 板块内技术分降序 → 代码。
-    🔄 原「同状态内技术分降序」（v0.544）：R56（`r56_v1`）组合层两段里，每天按技术分从高往低取，
-    35 / 36 次对比都差于同结构随机取，B 段选中的 ≥+20% 大单比例只有候选池的 0.61~0.86 倍。"""
-    from collections import Counter  # noqa: PLC0415
+    """排序（v0.697，owner 2026-12-17）：状态一级 → 同状态内技术分降序 → 代码。
+    🔄 v0.687 的板块分组撤销；技术分只影响阅读顺序。R56 的负证据仍是「按分选取」，
+    不反对 owner 按分浏览，不恢复技术分的决策 / 分层作用。"""
 
     def st(c: dict) -> int:
         return STATUS_ORDER.get(str(c.get("b1_status") or ""), len(STATUS_ORDER))
 
-    n = Counter((st(c), _sector_of(c)) for c in candidates)
     return sorted(
         candidates,
         key=lambda c: (
             st(c),
-            _sector_of(c) == "未知",
-            -n[(st(c), _sector_of(c))],
-            _sector_of(c),
             -((c.get("score_detail") or {}).get("technical_score") or 0),
             str(c.get("code")),
         ),
@@ -202,15 +196,15 @@ def _ordered(candidates: list[dict]) -> list[dict]:
 
 
 def _by_status(candidates: list[dict], status: str) -> list[dict]:
-    """b1_status == status 的候选，排序同总表（``_ordered``：板块分组、板块内技术分降序）。"""
+    """b1_status == status 的候选，排序同总表（状态 → 技术分降序）。"""
     return _ordered([c for c in candidates if c.get("b1_status") == status])
 
 
 def _signal_overview(lines, is_bear, candidates):
-    """⭐ 今日信号一览（v0.529，owner 2026-11-16，TODO #124）：按 B1 规则状态 ``b1_status`` 分组。
+    """⭐ 今日信号一览（v0.697，owner 2026-12-17）：按 B1 规则状态 ``b1_status`` 分组。
 
-    可买 = 0AMV 做多 ∧ J<13 ∧ QSX>DKX ∧ 无风控否决；观察价位 = 同上但 QSX≤DKX；
-    待0AMV做多 = 0AMV 非做多、其余都满足。⚠️ 空头 regime 先打禁买提示。
+    可买 = 0AMV 做多 ∧ J<13 ∧ QSX>DKX ∧ 无风控否决；待0AMV做多 = 同技术条件，仅缺 0AMV；
+    观察价位 = 其他 J<13 ∧ 无否决（含 QSX≤DKX）。⚠️ 空头 regime 先打禁买提示。
     """
     _buy = _by_status(candidates, "可买")
     _obs = _by_status(candidates, "观察价位")
@@ -225,11 +219,15 @@ def _signal_overview(lines, is_bear, candidates):
     lines.append(
         f"- **可买（0AMV 做多 + J<13 + QSX>DKX + 无风控否决）**：{_action_names_or_none(_buy)}"
     )
-    lines.append(f"- **观察价位（同上但 QSX≤DKX）**：{_action_names_or_none(_obs)}")
+    lines.append(
+        f"- **观察价位（其他 J<13 + 无风控否决，含 QSX≤DKX）**：{_action_names_or_none(_obs)}"
+    )
     if (
         _wait
     ):  # v0.543（owner 2026-11-18）：名单常有大片，只给计数，明细看总表「状态」列
-        lines.append(f"- **待0AMV做多**：{len(_wait)} 只（明细见候选总表「状态」列）")
+        lines.append(
+            f"- **待0AMV做多（J<13 + QSX>DKX + 无否决，仅缺 0AMV）**：{len(_wait)} 只（明细见候选总表「状态」列）"
+        )
     if any(_rd_hit(c) for c in [*_buy, *_obs]):
         # v0.678（TODO #132，owner 2026-12-10「压缩下」）：每日重复的长说明压成一句，R21 证据与止损口径移到文末「研究标注」列说明
         lines.append(
@@ -261,9 +259,9 @@ def _fq_disp(c):
 
 
 _STATUS_DISP = {
-    "可买": "🐂可买",
-    "观察价位": "🐂观察价位",
-    "待0AMV做多": "待0AMV做多",
+    "可买": "✅可买",
+    "观察价位": "👀观察价位",
+    "待0AMV做多": "⏳待0AMV做多",
     "受限": "🔍受限·非可买",
 }
 
@@ -330,11 +328,11 @@ COLUMN_LEGEND = [
     (
         "技术分",
         "八段 patterns 累加分（score_candidates.technical_score）；**未校准启发式**，R6/R19/R42 证排序无效，R56 组合层按技术分从高往低取两段都差于随机取，只作参考；"
-        "总表按状态排序，同状态内按板块分组（只数多的板块在前），板块内才按技术分",
+        "总表按状态排序，同状态内技术分降序；只决定阅读顺序，不恢复打分决策",
     ),
     (
         "状态",
-        "B1 规则（v0.529）：🐂可买 = 0AMV 做多 + J<13 + QSX>DKX + 无风控否决；🐂观察价位 = 同上但 QSX≤DKX；待0AMV做多 = 0AMV 非做多、其余满足；🔍受限 = B1 点但被风控否决（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、出货 watch 只标记）",
+        "B1 规则（v0.697）：✅可买 = 0AMV 做多 + J<13 + QSX>DKX + 无风控否决；⏳待0AMV做多 = J<13 + QSX>DKX + 无否决，仅缺 0AMV；👀观察价位 = 其他 J<13 + 无否决（含 QSX≤DKX）；🔍受限 = B1 点但被风控否决（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、出货 watch 只标记）",
     ),
     (
         "触发",
@@ -391,12 +389,8 @@ def _risk_cell(c: dict) -> str:
 def _unified_table(lines, candidates, is_bear, hot_hits=None):
     """v0.478（owner 2026-11-03）：去掉 A/B/C/D 分池与 Top5，全部候选一张表（技术分降序）。
     v0.529：状态列 = B1 规则状态；资金意图列去掉（TODO #124）。"""
-    rows = _ordered(
-        candidates
-    )  # v0.687：状态 → 板块分组 → 板块内技术分（🔄 原 v0.544 同状态内技术分降序）
-    lines.append(
-        f"## 📋 候选总表（{len(rows)} 只，按状态排序，同状态内按板块分组、板块内按技术分降序）"
-    )
+    rows = _ordered(candidates)  # v0.697：状态 → 技术分降序（板块分组撤回）
+    lines.append(f"## 📋 候选总表（{len(rows)} 只，按状态排序，同状态内按技术分降序）")
     lines.append("")
     if not rows:
         lines.append("（空）")

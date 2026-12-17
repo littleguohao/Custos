@@ -117,6 +117,21 @@ def test_b1_status_bear_and_veto_v0529():
     assert "sprint_wave_detected_cap_disabled" in remind["risk_flags"]
 
 
+def test_b1_status_wait_requires_qsx_and_observe_other_j_low_v0697():
+    """owner 2026-12-17：等待区只缺 0AMV；其余 J<13 合格候选一律观察。"""
+    for regime, expected in (
+        ("做多", "可买"),
+        ("空头", "待0AMV做多"),
+        ("中性", "待0AMV做多"),
+        ("未知", "待0AMV做多"),
+    ):
+        hit = sc.score_candidate(_mk(TECH_MID, qsx=True), SECTOR_STRONG, regime)
+        assert hit["b1_status"] == expected
+        other = sc.score_candidate(_mk(TECH_MID, qsx=False), SECTOR_STRONG, regime)
+        assert other["b1_status"] == "观察价位"
+        assert other["bucket"] == "B"
+
+
 def test_sector_does_not_cap_bucket_only_sets_trade_style():
     """同一强势个股在强/中/弱/无板块中 bucket 不变，只有 trade_style 变。
 
