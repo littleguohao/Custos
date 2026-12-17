@@ -260,4 +260,5 @@ git commit -m "batch b1 reads" && git push
   然后 `result_digest r57 artifacts/logs/vol_exit/_vol_exit__r57_v1.json --tag r57_v1 --write --backfill`。
 - 耗时（估）：不需要 V0 分；开发机 200 票端到端 94 秒（10 进程）⇒ 全宇宙约 1 小时（逐信号 46 档重放 + 200 随机臂查表）。以 stderr `[R57] k/N` 进度为准。
 - 复核：`sigma_med`、`n_no_sigma`（不足 120 根）、`n_edge_dropped`、`arms.*.c4`、`arms.V1/V2.beats_fixed_twin`、`desc.*.*.terciles_sigma120`、`desc.*.*.exit_mix`。
+- 结果（2026-12-16，`r57_v1`）：S / V1 / V2 全 falsified（L2），C2 / C3 全不过；V1 / V2 虽优于固定宽度对照，B 段仍每年全负；50bp 无翻号。不入判定段、不改 live，TODO #146 闭环。
 
