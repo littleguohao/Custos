@@ -711,6 +711,7 @@
 | 2026-12-16 | v0.691 | WDZ 加载器改 fail-closed（owner review）：块头非法且剩余字节不全为 0、段长为负或越过块尾一律报错，不再静默返回部分数据；v256 小文件对未点名证券的 KeyError 修掉；解压失败统一 WdzError；异或改 numpy。新增 `wdz_coverage`：逐文件只列证券不解价格，出每年个股数 / 覆盖月数 / 占 vipdoc 在市比例；holdout 月份文件跳过 | owner 2026-12-16 | test_wdz_history / test_wdz_coverage |
 | 2026-12-16 | v0.692 | WDZ review 修复：识别并校验「末块起始偏移」4 字节真实尾标（现有 165 文件全符合），不错误拒读正常文件，也不接受任意尾部；块内不足 32 字节的非零残段改为报错；文件名月份与起止顺序非法时跳过，避免覆盖普查崩溃。真实 2024-02 文件恢复 76 块 / SH600000 720 根 | owner 2026-12-16 | test_wdz_history / test_wdz_coverage |
 | 2026-12-16 | v0.693 | R55 预注册定稿 + 工具（owner「1 b」）：`minute60_cache` 建 60 分钟研究缓存（挖掘 A = WDZ 2000~2016；挖掘 B = WDZ 2022~2024 + 通达信 lc5 2025~2026-09-04，重叠期一致率 ≥99% 等三门过才拼；判定段 / holdout 文件不打开）；`right_side_60m_study` 只判 M，C4 = 整簇随机延后进场 200 臂；criteria_kit 增 `paired_mean_bounds`；只读挖掘段，不改 live | owner 2026-12-16 | test_minute60_cache / test_right_side_60m_study |
+| 2026-12-17 | v0.694 | R58 预注册定稿 + 工具 `daily_entry_60m_exit_study`（owner Q1「60 分钟 BBI 成为阻力位就卖」、Q2 a、Q3 a）：信号日收盘照常买，站稳前受压 1 次即卖、站稳后连续 2 根收盘跌破 BBI 即卖、−10% 止损；只判 N，C4 = 同持有长度整簇随机卖点 200 臂；沿用 R55 缓存 `m60_v1`；只读挖掘段，不改 live | owner 2026-12-17 | test_daily_entry_60m_exit_study |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

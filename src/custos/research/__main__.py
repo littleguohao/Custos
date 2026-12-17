@@ -136,6 +136,11 @@ TOOLS: dict[str, tuple[str, str]] = {
         "R55 B1 右侧入场（60 分钟 BBI 站稳）+ 底仓 / 加仓两段出场 vs 当根进：逐信号 60 分钟重放，"
         "主臂 M 判 C1~C4（criteria_kit 单源，C4 = 整簇随机延后进场 200 臂），敏感 / 拆解臂只描述；只读挖掘 A∪B",
     ),
+    "daily_entry_60m_exit_study": (
+        "study",
+        "R58 B1 日线入场 + 60 分钟 BBI 出场 vs 现行出场：信号日收盘买，站稳前 BBI 成为阻力就卖、站稳后连续 2 根跌破就卖、"
+        "−10% 止损；只判 N（C4 = 同持有长度整簇随机卖点 200 臂），S1 / S2 / D1 只描述；只读挖掘 A∪B",
+    ),
     "wdz_coverage": (
         "diagnostic",
         "R55 / TODO #134 WDZ 五分钟线覆盖普查：逐文件只列证券（不解价格），"

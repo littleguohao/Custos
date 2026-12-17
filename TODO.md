@@ -18,7 +18,7 @@
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
 | 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
 | 145 | 港股持仓两项核实（v0.635 遗留）：①投资账本港股 `stockCode` 原始格式（5 位 / 带 .HK / 补零 6 位）——决定 `account_hk_codes` 不靠 `HK_LEDGER_CODES` 登记能否认出港股；②港股 `marketValue` 是港币还是人民币——港币则 1700 仓位比例差一个汇率 | P3 | 生产机 | 看一次投资账本插件对港股那行的原始返回（stockCode、marketValue），对照券商 App 的人民币市值，结果回给 coder | owner 2026-12-15 |
-| 147 | R58 B1 日线入场 + 60 分钟 BBI 出场（owner 2026-12-17：信号日收盘照常买；站不稳 60 分钟 BBI 就卖，站稳后 2 次跌破就卖） | P1 | owner | 预注册草案已写（`R58_daily_entry_60m_bbi_exit.md`）；待 owner 定 Q1（站不稳何时卖）/ Q2（2 次跌破是否连续）/ Q3（其余出场保留哪些）→ 写工具（复用 R55 缓存 `m60_v1`）→ 生产机跑 | owner 2026-12-17 |
+| 147 | R58 B1 日线入场 + 60 分钟 BBI 出场（owner 2026-12-17：信号日收盘照常买；BBI 成为阻力就卖，站稳后连续 2 根跌破就卖） | P1 | 生产机 | 预注册定稿、工具已落地（v0.694 `daily_entry_60m_exit_study`）；生产机按 runbook「R58」跑 `--tag r58_v1`（沿用 R55 缓存 `m60_v1`，不用重建）+ `result_digest r58` 回填 | owner 2026-12-17 |
 
 ## 已闭环索引
 

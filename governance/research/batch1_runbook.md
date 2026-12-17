@@ -254,6 +254,13 @@ git commit -m "batch b1 reads" && git push
    - 复核：`segments`、`cache.splice`、`drops`（no_minute / no_warm / gap / edge）、`arms.M.windows`、`arms.M.c4`、`verdicts`、`describe_M`、`cost_sensitivity`、`power`。
    - 结果（2026-12-16，`r55_v1`）：M falsified（L2）；A Δ=−0.0019pp（区间跨 0），B Δ=−0.1658pp（区间全负），C2 / C3 不过；C4 confirmed_pass 不能越过双窗门。拼接未过 ⇒ B 止于 2024；判定段未读、不改 live，TODO #144 闭环。
 
+## R58 日线入场 + 60 分钟 BBI 出场（owner 2026-12-17，TODO #147；只读挖掘 A∪B，不开批）
+
+- 命令：`uv run python -m custos.research daily_entry_60m_exit_study --warm-procs <物理核数-2> --tag r58_v1`，然后 `result_digest r58 artifacts/logs/daily_entry_60m/_daily_entry_60m__r58_v1.json --tag r58_v1 --write --backfill`。
+- 前提：R55 的 60 分钟缓存 `artifacts/cache/minute60/`（`m60_v1`）还在；缓存相关源码没改，不用重建。报「须重建」时先按「R55」第 1 步重建。
+- 耗时（估）：日线加载同 R55，逐信号 60 分钟出场 4 条 + 240 根随机卖点表，约 1~2 小时。stderr `[R58] k/N` 进度。
+- 复核：`segments`（B 应止于 2024-12-31）、`drops`、`arms.N.windows`、`arms.N.c4`、`verdicts`、`describe_N`（离场原因、规则 1 卖出信号在 B0 下的收益、`share_over_hcap`）、`power`。
+
 ## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
 
 - 命令：`uv run python -m custos.research vol_exit_study --warm-procs <物理核数-2> --tag r57_v1`，
