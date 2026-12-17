@@ -1,0 +1,934 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "arms.S.C1": true,
+    "arms.S.C2": false,
+    "arms.S.C3": false,
+    "arms.S.beats_fixed_twin": null,
+    "arms.S.c4": {
+      "evaluated": 200,
+      "m": 3,
+      "pool_n": 200,
+      "pool_p50": -1.6772120645630606e-05,
+      "state": "confirmed_pass",
+      "threshold": 0.0005980185493865697
+    },
+    "arms.S.merged_delta": 0.0015291904991448502,
+    "arms.S.tail_ok": true,
+    "arms.S.verdict": "falsified",
+    "arms.S.windows": {
+      "mining_a": {
+        "delta": 0.00029658240280899806,
+        "hi": 0.0010580610195930274,
+        "lo": -0.0005012509353071223,
+        "margin": 0.07452846454896733,
+        "margin_b0": 0.07423188214615833,
+        "mean_ret": 1.2132,
+        "n_big": 10401,
+        "n_big_b0": 10523,
+        "n_clusters": 64437,
+        "n_trades": 172675,
+        "p_loss": 0.1452,
+        "p_loss_b0": 0.186
+      },
+      "mining_b": {
+        "delta": 0.0021134439896031143,
+        "hi": 0.0027101171286230837,
+        "lo": 0.001574917332766035,
+        "margin": 0.045396146856177155,
+        "margin_b0": 0.04328270286657404,
+        "mean_ret": 0.7088,
+        "n_big": 23225,
+        "n_big_b0": 23411,
+        "n_clusters": 100155,
+        "n_trades": 375289,
+        "p_loss": 0.1482,
+        "p_loss_b0": 0.1942
+      }
+    },
+    "arms.S.yearly_b": {
+      "agree": 1,
+      "evidence": "judged",
+      "judged": 4,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2023
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -0.005979959163048262,
+          "judged": true,
+          "lo": -0.008233215344043771,
+          "n_clusters": 19987,
+          "point": -0.007067939922638378,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": -0.0018609764260920667,
+          "judged": true,
+          "lo": -0.004917129147357096,
+          "n_clusters": 32522,
+          "point": -0.0033635697722786406,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2024": {
+          "hi": 0.005510974565325644,
+          "judged": true,
+          "lo": 0.003569717564900629,
+          "n_clusters": 23875,
+          "point": 0.004598502518941505,
+          "same_direction": true,
+          "significantly_reversed": false
+        },
+        "2025": {
+          "hi": 8.521028725086802e-05,
+          "judged": true,
+          "lo": -0.0017347031310957315,
+          "n_clusters": 10104,
+          "point": -0.0007269625762264531,
+          "same_direction": false,
+          "significantly_reversed": false
+        }
+      }
+    },
+    "arms.V1.C1": true,
+    "arms.V1.C2": false,
+    "arms.V1.C3": false,
+    "arms.V1.beats_fixed_twin": true,
+    "arms.V1.c4": {
+      "evaluated": 200,
+      "m": 3,
+      "pool_n": 200,
+      "pool_p50": -0.007972330561924701,
+      "state": "confirmed_pass",
+      "threshold": -0.006743803436442597
+    },
+    "arms.V1.merged_delta": -0.004851892578466299,
+    "arms.V1.tail_ok": true,
+    "arms.V1.verdict": "falsified",
+    "arms.V1.windows": {
+      "mining_a": {
+        "delta": 0.012502728993852963,
+        "hi": 0.01741103828439612,
+        "lo": 0.0074013370585965955,
+        "margin": 0.0867346111400113,
+        "margin_b0": 0.07423188214615833,
+        "mean_ret": 1.9258,
+        "n_big": 14512,
+        "n_big_b0": 10523,
+        "n_clusters": 64437,
+        "n_trades": 172675,
+        "p_loss": 0.2012,
+        "p_loss_b0": 0.186
+      },
+      "mining_b": {
+        "delta": -0.014326585800815805,
+        "hi": -0.011951971059748793,
+        "lo": -0.01663271620175897,
+        "margin": 0.028956117065758236,
+        "margin_b0": 0.04328270286657404,
+        "mean_ret": 0.5773,
+        "n_big": 30089,
+        "n_big_b0": 23411,
+        "n_clusters": 100155,
+        "n_trades": 375289,
+        "p_loss": 0.2093,
+        "p_loss_b0": 0.1942
+      }
+    },
+    "arms.V1.yearly_b": {
+      "agree": 0,
+      "evidence": "judged",
+      "judged": 4,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -0.012640807869963515,
+          "judged": true,
+          "lo": -0.02479108948641475,
+          "n_clusters": 19987,
+          "point": -0.018845104770703003,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": -0.01226500068495164,
+          "judged": true,
+          "lo": -0.024574218912361702,
+          "n_clusters": 32522,
+          "point": -0.018967912364032058,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2024": {
+          "hi": -0.004731673423279397,
+          "judged": true,
+          "lo": -0.011806056108055503,
+          "n_clusters": 23875,
+          "point": -0.008417035497552627,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": -0.034407781146542145,
+          "judged": true,
+          "lo": -0.0543409172223343,
+          "n_clusters": 10104,
+          "point": -0.04435956253064405,
+          "same_direction": false,
+          "significantly_reversed": true
+        }
+      }
+    },
+    "arms.V2.C1": true,
+    "arms.V2.C2": false,
+    "arms.V2.C3": false,
+    "arms.V2.beats_fixed_twin": true,
+    "arms.V2.c4": {
+      "evaluated": 200,
+      "m": 3,
+      "pool_n": 200,
+      "pool_p50": -0.013444328491011903,
+      "state": "confirmed_fail",
+      "threshold": -0.01207122179744008
+    },
+    "arms.V2.merged_delta": -0.013703994661342922,
+    "arms.V2.tail_ok": true,
+    "arms.V2.verdict": "falsified",
+    "arms.V2.windows": {
+      "mining_a": {
+        "delta": 0.028440041034601488,
+        "hi": 0.03552856868181366,
+        "lo": 0.02110324619510017,
+        "margin": 0.10267192318075982,
+        "margin_b0": 0.07423188214615833,
+        "mean_ret": 3.3564,
+        "n_big": 20122,
+        "n_big_b0": 10523,
+        "n_clusters": 64437,
+        "n_trades": 172675,
+        "p_loss": 0.2588,
+        "p_loss_b0": 0.186
+      },
+      "mining_b": {
+        "delta": -0.04012649705463117,
+        "hi": -0.03661649622451387,
+        "lo": -0.04327896869082908,
+        "margin": 0.0031562058119428693,
+        "margin_b0": 0.04328270286657404,
+        "mean_ret": 0.0813,
+        "n_big": 36043,
+        "n_big_b0": 23411,
+        "n_clusters": 100155,
+        "n_trades": 375289,
+        "p_loss": 0.2808,
+        "p_loss_b0": 0.1942
+      }
+    },
+    "arms.V2.yearly_b": {
+      "agree": 0,
+      "evidence": "judged",
+      "judged": 4,
+      "ok": false,
+      "reversed_years": [
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过",
+      "years": {
+        "2022": {
+          "hi": -0.061228990154734216,
+          "judged": true,
+          "lo": -0.07812476629805419,
+          "n_clusters": 19987,
+          "point": -0.06946151842757697,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2023": {
+          "hi": -0.020350811258091923,
+          "judged": true,
+          "lo": -0.03567856521775056,
+          "n_clusters": 32522,
+          "point": -0.02842725268906074,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2024": {
+          "hi": -0.03522552478126602,
+          "judged": true,
+          "lo": -0.044672741512338035,
+          "n_clusters": 23875,
+          "point": -0.03959781222851377,
+          "same_direction": false,
+          "significantly_reversed": true
+        },
+        "2025": {
+          "hi": -0.0592155845475019,
+          "judged": true,
+          "lo": -0.08427555861459872,
+          "n_clusters": 10104,
+          "point": -0.07172473393362427,
+          "same_direction": false,
+          "significantly_reversed": true
+        }
+      }
+    },
+    "audit": null,
+    "controls": {
+      "F1": {
+        "mining_a": {
+          "delta": 0.008378067480848128,
+          "hi": 0.013195901991900317,
+          "lo": 0.0036563019894497646,
+          "margin": 0.08260994962700646,
+          "margin_b0": 0.07423188214615833,
+          "mean_ret": 1.7805,
+          "n_big": 14175,
+          "n_big_b0": 10523,
+          "n_clusters": 64437,
+          "n_trades": 172675,
+          "p_loss": 0.1969,
+          "p_loss_b0": 0.186
+        },
+        "mining_b": {
+          "delta": -0.014952120676693603,
+          "hi": -0.012761181408018072,
+          "lo": -0.01709834267180351,
+          "margin": 0.028330582189880438,
+          "margin_b0": 0.04328270286657404,
+          "mean_ret": 0.552,
+          "n_big": 29255,
+          "n_big_b0": 23411,
+          "n_clusters": 100155,
+          "n_trades": 375289,
+          "p_loss": 0.2052,
+          "p_loss_b0": 0.1942
+        }
+      },
+      "F2": {
+        "mining_a": {
+          "delta": 0.022146896358833018,
+          "hi": 0.029880411906605862,
+          "lo": 0.01465008063167957,
+          "margin": 0.09637877850499135,
+          "margin_b0": 0.07423188214615833,
+          "mean_ret": 3.2068,
+          "n_big": 21138,
+          "n_big_b0": 10523,
+          "n_clusters": 64437,
+          "n_trades": 172675,
+          "p_loss": 0.2662,
+          "p_loss_b0": 0.186
+        },
+        "mining_b": {
+          "delta": -0.042478597625866865,
+          "hi": -0.038912357940768486,
+          "lo": -0.0456215331802292,
+          "margin": 0.0008041052407071758,
+          "margin_b0": 0.04328270286657404,
+          "mean_ret": 0.0207,
+          "n_big": 36427,
+          "n_big_b0": 23411,
+          "n_clusters": 100155,
+          "n_trades": 375289,
+          "p_loss": 0.2747,
+          "p_loss_b0": 0.1942
+        }
+      }
+    },
+    "cost_sensitivity": {
+      "base_bps": 25.0,
+      "deltas": {
+        "F1_vs_B0_mining_a": {
+          "base": 0.00838,
+          "flip": false,
+          "side": 0.0116
+        },
+        "F1_vs_B0_mining_b": {
+          "base": -0.01495,
+          "flip": false,
+          "side": -0.01175
+        },
+        "F2_vs_B0_mining_a": {
+          "base": 0.02215,
+          "flip": false,
+          "side": 0.02976
+        },
+        "F2_vs_B0_mining_b": {
+          "base": -0.04248,
+          "flip": false,
+          "side": -0.03577
+        },
+        "S_vs_B0_mining_a": {
+          "base": 0.0003,
+          "flip": false,
+          "side": 0.00012
+        },
+        "S_vs_B0_mining_b": {
+          "base": 0.00211,
+          "flip": false,
+          "side": 0.00191
+        },
+        "V1_vs_B0_mining_a": {
+          "base": 0.0125,
+          "flip": false,
+          "side": 0.01588
+        },
+        "V1_vs_B0_mining_b": {
+          "base": -0.01433,
+          "flip": false,
+          "side": -0.01088
+        },
+        "V2_vs_B0_mining_a": {
+          "base": 0.02844,
+          "flip": false,
+          "side": 0.03567
+        },
+        "V2_vs_B0_mining_b": {
+          "base": -0.04013,
+          "flip": false,
+          "side": -0.03342
+        }
+      },
+      "side_bps": 50.0
+    },
+    "criteria_version": "v0.689",
+    "desc": {
+      "B0": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 13.56,
+            "reasons": {
+              "bbi_exit": 140724,
+              "stop": 31951
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.0,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.0,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.0,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.0,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.0,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.0,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 13.99,
+            "reasons": {
+              "bbi_exit": 302675,
+              "stop": 72614
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.0,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.0,
+              "n": 125097
+            },
+            "mid": {
+              "delta": 0.0,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.0,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.0,
+              "n": 125097
+            },
+            "mid": {
+              "delta": 0.0,
+              "n": 125096
+            }
+          }
+        }
+      },
+      "F1": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 18.78,
+            "reasons": {
+              "bbi_exit": 139005,
+              "stop": 33670
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.00781,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.00722,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01101,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.00183,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.02324,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01237,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 18.68,
+            "reasons": {
+              "bbi_exit": 298976,
+              "stop": 76313
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": -0.01411,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.00286,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.01342,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.01632,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.00383,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.00869,
+              "n": 125096
+            }
+          }
+        }
+      },
+      "F2": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 30.59,
+            "reasons": {
+              "bbi_exit": 127530,
+              "stop": 45145
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.02792,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.0232,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01919,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.00021,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.06221,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.02443,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 29.39,
+            "reasons": {
+              "bbi_exit": 274017,
+              "stop": 101272
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": -0.03963,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.01672,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.04532,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.04258,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.01981,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.03735,
+              "n": 125096
+            }
+          }
+        }
+      },
+      "S": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 13.03,
+            "reasons": {
+              "bbi_exit": 136385,
+              "stop": 36290
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.0,
+              "n": 57558
+            },
+            "low": {
+              "delta": -0.00016,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.00054,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.0001,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.00301,
+              "n": 57559
+            },
+            "mid": {
+              "delta": -0.00222,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 13.49,
+            "reasons": {
+              "bbi_exit": 292618,
+              "stop": 82671
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.0,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.00462,
+              "n": 125097
+            },
+            "mid": {
+              "delta": 0.0003,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.0,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.00181,
+              "n": 125097
+            },
+            "mid": {
+              "delta": 0.00331,
+              "n": 125096
+            }
+          }
+        }
+      },
+      "V1": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 18.79,
+            "reasons": {
+              "bbi_exit": 138278,
+              "stop": 34397
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.01734,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.00167,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01088,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.00322,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.01998,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01915,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 18.89,
+            "reasons": {
+              "bbi_exit": 297388,
+              "stop": 77901
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": -0.02507,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.00098,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.01486,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.02504,
+              "n": 125096
+            },
+            "low": {
+              "delta": 0.00172,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.01123,
+              "n": 125096
+            }
+          }
+        }
+      },
+      "V2": {
+        "mining_a": {
+          "exit_mix": {
+            "hold_mean": 27.54,
+            "reasons": {
+              "bbi_exit": 128517,
+              "stop": 44158
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": 0.04221,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.00995,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.01904,
+              "n": 57558
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": 0.00526,
+              "n": 57558
+            },
+            "low": {
+              "delta": 0.05715,
+              "n": 57559
+            },
+            "mid": {
+              "delta": 0.03654,
+              "n": 57558
+            }
+          }
+        },
+        "mining_b": {
+          "exit_mix": {
+            "hold_mean": 27.27,
+            "reasons": {
+              "bbi_exit": 270883,
+              "stop": 104406
+            }
+          },
+          "terciles_sigma120": {
+            "high": {
+              "delta": -0.05858,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.00948,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.04461,
+              "n": 125096
+            }
+          },
+          "terciles_sigma60": {
+            "high": {
+              "delta": -0.06121,
+              "n": 125096
+            },
+            "low": {
+              "delta": -0.0126,
+              "n": 125097
+            },
+            "mid": {
+              "delta": -0.03358,
+              "n": 125096
+            }
+          }
+        }
+      }
+    },
+    "n_edge_dropped": {
+      "mining_a": 16519,
+      "mining_b": 17375
+    },
+    "n_no_sigma": {
+      "mining_a": 8302,
+      "mining_b": 10130
+    },
+    "n_signals": {
+      "mining_a": 172675,
+      "mining_b": 375289
+    },
+    "power": {
+      "mining_a": {
+        "mde_pp": {
+          "1.0": 0.39,
+          "1.5": 0.47,
+          "2.0": 0.55
+        },
+        "n_b0": 172675,
+        "n_clusters": 64437,
+        "wr_b0": 0.4455
+      },
+      "mining_b": {
+        "mde_pp": {
+          "1.0": 0.31,
+          "1.5": 0.38,
+          "2.0": 0.44
+        },
+        "n_b0": 375289,
+        "n_clusters": 100155,
+        "wr_b0": 0.4238
+      }
+    },
+    "provenance.cmdline": "/home/gh/agent/Custos/src/custos/research/vol_exit_study.py --universe-local --warm-procs 10 --tag snap_orig --out-dir artifacts/logs/dev_smoke/edge_audit",
+    "provenance.data_last_date": "2026-06-05",
+    "provenance.git_dirty": true,
+    "provenance.git_sha": "08d945f463",
+    "provenance.n_codes": 5555,
+    "provenance.universe_rule": "local_vipdoc",
+    "provenance.universe_sha256": "02a32ab303dcc7a2",
+    "sigma_bars": 120,
+    "sigma_med": 0.026927175704476867,
+    "stop_range": [
+      7.0,
+      10.0
+    ],
+    "verdicts": {
+      "S": "falsified",
+      "V1": "falsified",
+      "V2": "falsified"
+    },
+    "window_usage": {
+      "k": null,
+      "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记",
+      "window": "not_read"
+    }
+  },
+  "kind": "r57",
+  "missing": [],
+  "path": "results/R57/r57_snap_orig.json",
+  "schema": "result_digest/v1",
+  "source_name": "_vol_exit__snap_orig.json",
+  "source_sha256": "9191458d47a13b09238afd88d367ee8071a78ffba03eb74ee1543f19eb03b94d",
+  "tag": "r57_snap_orig",
+  "unit": "R57"
+}

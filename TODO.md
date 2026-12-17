@@ -18,6 +18,7 @@
 | 139 | 美股 AI 动态与国内标的：不预设对应表，按市场选（owner 2026-12-02）。v0.676 已落地 1700「美股 AI 事件 × A 股异动」节与台账 `data/news/us_ai_event_windows.jsonl` | P2 | 生产机 | ① 回填：`uv run python -m custos.pipeline.close_review.us_ai_event_window --backfill --start <新闻存档最早日> --end <昨天>`，更早的加 `--fetch-cls`（耗 credits，默认最多 20 天） ② 看几天读数再定起点口径 ③ 作证据须立研究单元 | owner 2026-12-02 / 12-09 |
 | 142 | 「走势」「一波流（提醒）」实盘读数观察（自 #121 挪出，owner 2026-12-10）：两项 v0.561 起只在 1800 候选表展示、不计分 | P3 | 观察中 | 积累几周实盘候选后，看两列有没有明显误判；有再出图集校准，没有就关闭 | owner 2026-12-10 |
 | 145 | 港股持仓两项核实（v0.635 遗留）：①投资账本港股 `stockCode` 原始格式（5 位 / 带 .HK / 补零 6 位）——决定 `account_hk_codes` 不靠 `HK_LEDGER_CODES` 登记能否认出港股；②港股 `marketValue` 是港币还是人民币——港币则 1700 仓位比例差一个汇率 | P3 | 生产机 | 看一次投资账本插件对港股那行的原始返回（stockCode、marketValue），对照券商 App 的人民币市值，结果回给 coder | owner 2026-12-15 |
+| 148 | 段末剔除偏差审计（owner 2026-12-17：先设 200 个交易日看看）：「任一臂段末未平 ⇒ 整笔剔除」会剔掉持有久的赢家 | P2 | 生产机 | R57 已在开发机快照全宇宙审计完、判决不变（`edge_drop_audit.md`）；生产机按 runbook「段末剔除偏差审计」跑 R55（`--max-hold 200 --keep-open-end --tag r55_audit_cap200`）→ owner 定新单元默认口径 | owner 2026-12-17 |
 
 ## 已闭环索引
 

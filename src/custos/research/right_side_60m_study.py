@@ -197,11 +197,16 @@ def hold(
     cfg: tuple[float, bool, float],
     *,
     fill: str = "close",
+    max_days: int = 0,
+    keep_open: bool = False,
 ) -> dict[str, Any]:
     """底仓在 e 根触发买入后的两段持有 → {gross, n_half, reason, adds, hold_bars, mfe, mae}。
 
     gross = 100 ×（0.5×底仓收益 + Σ 0.5×各次加仓收益），n_half = 半份往返次数。``fill="next_open"``
-    ⇒ 每次触发都按下一根开盘成交（副读数）。缺日 ⇒ ``_Gap``；走到末端未平 ⇒ ``_Edge``。"""
+    ⇒ 每次触发都按下一根开盘成交（副读数）。缺日 ⇒ ``_Gap``；走到末端未平 ⇒ ``_Edge``。
+
+    段末剔除偏差审计（v0.696，只作描述）：``max_days`` > 0 ⇒ 进场后第 N 个交易日第 4 根收盘全部离场（time）；
+    ``keep_open`` ⇒ 走到末端未平按最后一根收盘标记（open_end），不抛 ``_Edge``。"""
     loss, add_needs_profit, profit_start = cfg
     o, c, b, j, dayi, sess, ok = (
         a["o"],
@@ -222,6 +227,8 @@ def hold(
         if fill == "close":
             return float(c[m]), int(dayi[m])
         if m + 1 >= n:
+            if keep_open:
+                return float(c[m]), int(dayi[m])
             raise _Edge
         return float(o[m + 1]), int(dayi[m + 1])
 
@@ -244,16 +251,23 @@ def hold(
     base_ret = 0.0
     m = e + 1
     while True:
+        last = False
         if m >= n:
-            raise _Edge
-        if not ok[m]:
+            if not keep_open:
+                raise _Edge
+            m, last = n - 1, True
+        elif not ok[m]:
             raise _Gap
         dm = int(dayi[m])
         cm = float(c[m])
         r = cm / price - 1
         mfe, mae = max(mfe, r), min(mae, r)
         reason = None
-        if dm > d_in:
+        if last:
+            reason = "open_end"
+        elif max_days and dm - d_in >= max_days and sess[m] == 4:
+            reason = "time"
+        elif dm > d_in:
             if cm <= price * (1 - loss):
                 reason = "loss"
             elif went and cm < price:
@@ -270,10 +284,14 @@ def hold(
             gross += 50.0 * base_ret
             if add_px is not None:
                 mm = m
-                while int(dayi[mm]) <= d_add:  # T+1：加仓当日买的半份顺延到下一交易日
+                # T+1：加仓当日买的半份顺延到下一交易日（段末标记时按同一根收盘）
+                while reason != "open_end" and int(dayi[mm]) <= d_add:
                     mm += 1
                     if mm >= n:
-                        raise _Edge
+                        if not keep_open:
+                            raise _Edge
+                        mm = n - 1
+                        break
                     if not ok[mm]:
                         raise _Gap
                 sell, _ = px(mm)
@@ -330,13 +348,19 @@ def code_records(
     regime: dict[str, str],
     seg: str,
     seg_range: tuple[str, str],
+    *,
+    max_hold: int = 0,
+    keep_open: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """单票单段 → (信号记录, 剔除计数)。剔除：no_minute / no_warm / gap / edge / b0_unfilled。"""
+    """单票单段 → (信号记录, 剔除计数)。剔除：no_minute / no_warm / gap / edge / b0_unfilled。
+
+    ``max_hold`` / ``keep_open``：段末剔除偏差审计（v0.696，只作描述），所有臂（含 B0、D1、随机臂）同用。"""
     from custos.core.indicators import bbi_series  # noqa: PLC0415
     from custos.research import backtest_factors as bt  # noqa: PLC0415
     from custos.research import plan_rules_replay as prr  # noqa: PLC0415
 
     drops = {"no_minute": 0, "no_warm": 0, "gap": 0, "edge": 0, "b0_unfilled": 0}
+    hk: dict[str, Any] = {"max_days": max_hold, "keep_open": keep_open}
     s, e = seg_range
     ds = df["date"].astype(str).str[:10].tolist()
     inseg = [k for k, d in enumerate(ds) if d <= e]
@@ -364,8 +388,10 @@ def code_records(
     out: list[dict[str, Any]] = []
 
     def daily(i: int) -> Optional[tuple[float, int]]:
-        tr = bt.simulate_b1_trade(d, i, bbi_d, **prr.LIVE_PARAMS)
-        if bt.is_unrealized_reason(tr.get("reason")):
+        tr = bt.simulate_b1_trade(
+            d, i, bbi_d, **{**prr.LIVE_PARAMS, "time_stop_bars": max_hold}
+        )
+        if bt.is_unrealized_reason(tr.get("reason")) and not keep_open:
             raise _Edge
         if tr.get("skipped"):
             return None
@@ -401,25 +427,25 @@ def code_records(
                 if ent is None:
                     res[arm] = (0.0, 0)
                     continue
-                hz = hold(a, ent, low_e, CFG[arm])
+                hz = hold(a, ent, low_e, CFG[arm], **hk)
                 res[arm] = (hz["gross"], hz["n_half"])
                 if arm == "M":
                     m_desc = hz
             m_next = None
             if ent is not None:
-                hn = hold(a, ent, low_e, CFG["M"], fill="next_open")
+                hn = hold(a, ent, low_e, CFG["M"], fill="next_open", **hk)
                 m_next = _net(hn["gross"], hn["n_half"])
             if ent is None:
                 res["D1"] = (0.0, 0)
             else:
                 d1 = daily(int(a["dayi"][ent]))
                 res["D1"] = (0.0, 0) if d1 is None else d1
-            h2 = hold(a, t0 - 1, low0, CFG["D2"])
+            h2 = hold(a, t0 - 1, low0, CFG["D2"], **hk)
             res["D2"] = (h2["gross"], h2["n_half"])
             rand = np.full(N_WAIT, np.nan, dtype=np.float32)
             for w in range(1, N_WAIT):
                 lw_ = min(low0, float(np.min(a["l"][t0 : t0 + w + 1])))
-                hr = hold(a, t0 + w, lw_, CFG["M"])
+                hr = hold(a, t0 + w, lw_, CFG["M"], **hk)
                 rand[w] = _net(hr["gross"], hr["n_half"])
         except _Gap:
             drops["gap"] += 1
@@ -720,9 +746,21 @@ _W: dict[str, Any] = {}
 
 
 def _w_init(
-    regime: dict[str, str], count: int, cache_dir: str, segs: dict[str, tuple[str, str]]
+    regime: dict[str, str],
+    count: int,
+    cache_dir: str,
+    segs: dict[str, tuple[str, str]],
+    max_hold: int = 0,
+    keep_open: bool = False,
 ) -> None:
-    _W.update(regime=regime, count=count, cache_dir=cache_dir, segs=segs)
+    _W.update(
+        regime=regime,
+        count=count,
+        cache_dir=cache_dir,
+        segs=segs,
+        max_hold=max_hold,
+        keep_open=keep_open,
+    )
 
 
 def _w_code(code: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]:
@@ -739,7 +777,16 @@ def _w_code(code: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]
             res[seg] = []
             continue
         m60 = mc.load_symbol(Path(_W["cache_dir"]), seg, symbol)
-        recs, dr = code_records(code, df, m60, _W["regime"], seg, (s, e))
+        recs, dr = code_records(
+            code,
+            df,
+            m60,
+            _W["regime"],
+            seg,
+            (s, e),
+            max_hold=_W.get("max_hold", 0),
+            keep_open=_W.get("keep_open", False),
+        )
         res[seg] = recs
         for k, v in dr.items():
             drops[f"{seg}.{k}"] = drops.get(f"{seg}.{k}", 0) + v
@@ -787,7 +834,14 @@ def _production(args: Any) -> tuple[dict[str, list[dict[str, Any]]], dict[str, A
             drops[k] = drops.get(k, 0) + v
 
     procs = int(args.warm_procs or 0)
-    init = (regime, args.count, str(args.cache_dir), segs)
+    init = (
+        regime,
+        args.count,
+        str(args.cache_dir),
+        segs,
+        args.max_hold,
+        args.keep_open_end,
+    )
     if procs > 1:
         from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
 
@@ -845,6 +899,7 @@ def run_study(
         "n_signals": {s: len(v) for s, v in recs.items()},
         "drops": meta.get("drops"),
         "n_codes_excluded_bj": meta.get("n_codes_excluded_bj"),
+        "audit": audit_block(args),
         "arms": arms,
         "describe_M": describe(recs),
         "cost_sensitivity": cost_block(recs),
@@ -862,6 +917,19 @@ def run_study(
             pre_reg_doc=RESEARCH_DIR / "R55_right_side_60m_split_exit.md",
             data_last_date=last,
         ),
+    }
+
+
+def audit_block(args: Any) -> Optional[dict[str, Any]]:
+    """段末剔除偏差审计标记（v0.696）：开了 ``--max-hold`` / ``--keep-open-end`` 才有；读数只作描述，不替代原判决。"""
+    mh = int(getattr(args, "max_hold", 0) or 0)
+    ko = bool(getattr(args, "keep_open_end", False))
+    if not mh and not ko:
+        return None
+    return {
+        "max_hold": mh,
+        "keep_open_end": ko,
+        "note": "段末剔除偏差审计：所有臂统一持有上限 + 段末未平按收盘标记；只作描述，不替代预注册判决",
     }
 
 
@@ -892,6 +960,17 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="r55_v1")
     ap.add_argument("--out-dir", default=str(LOGS / "right_side_60m"))
+    ap.add_argument(
+        "--max-hold",
+        type=int,
+        default=0,
+        help="审计（v0.696）：所有臂统一持有上限（交易日，0 = 不设，预注册口径）",
+    )
+    ap.add_argument(
+        "--keep-open-end",
+        action="store_true",
+        help="审计（v0.696）：段末仍持仓按段末收盘标记、不整笔剔除（缺省 = 预注册的段末同剔）",
+    )
     return ap
 
 

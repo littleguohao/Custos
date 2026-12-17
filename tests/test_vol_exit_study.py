@@ -234,3 +234,34 @@ def test_main_writes_artifact_and_registered(tmp_path):
     out = tmp_path / "_vol_exit__m.json"
     assert rc == 0 and json.loads(out.read_text(encoding="utf-8"))["unit"] == "R57"
     assert "vol_exit_study" in entry.TOOLS
+
+
+def test_audit_keep_open_end_and_time_cap_no_edge():
+    """段末剔除偏差审计（v0.696）：缺省同预注册（段末未平 ⇒ edge 剔除）；keep_open ⇒ 不剔、按段末收盘标记；
+    max_hold ⇒ 所有档统一时间止损。"""
+    rng = np.random.default_rng(1)
+    n = 900
+    c = 10 * np.cumprod(1 + rng.normal(0.001, 0.02, n))
+    df = pd.DataFrame(
+        {
+            "date": [str(d)[:10] for d in pd.bdate_range("2013-06-03", periods=n)],
+            "open": c,
+            "high": c * 1.01,
+            "low": c * 0.99,
+            "close": c,
+            "volume": np.full(n, 1e6),
+        }
+    )
+    regime = {d: "做多" for d in df["date"]}
+    base = ves.code_records("600001", df, regime, "mining_a")
+    kept = ves.code_records("600001", df, regime, "mining_a", keep_open=True)
+    assert [x["date"] for x in base] == [x["date"] for x in kept]
+    assert not any(x.get("edge") for x in kept)
+    for x, y in zip(base, kept):
+        if not x.get("edge") and not x.get("no_sigma"):
+            assert np.array_equal(x["stop"], y["stop"])  # 已实现的笔逐位不变
+    capped = ves.code_records(
+        "600001", df, regime, "mining_a", max_hold=5, keep_open=True
+    )
+    ok = [x for x in capped if not x.get("no_sigma")]
+    assert ok and all(int(np.max(x["hold_stop"])) <= 5 for x in ok)

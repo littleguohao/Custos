@@ -241,6 +241,48 @@ def test_write_backfill_roundtrip(tmp_path, monkeypatch):
     assert rd.main(["r40", str(bad), "--tag", "b", "--write"]) == 2  # 缺必需字段拒写
 
 
+def test_backfill_to_named_doc(tmp_path, monkeypatch):
+    """v0.696 ``--doc``：回填到指定文档（审计文档），不碰单元文档。"""
+    import test_null_calibration as tn
+
+    monkeypatch.setattr(rd, "RESEARCH_DIR", tmp_path)
+    unit = tmp_path / "R40_x.md"
+    unit.write_text("# R40\n\n### 回填区\n", encoding="utf-8")
+    audit = tmp_path / "edge_drop_audit.md"
+    audit.write_text("# 审计\n", encoding="utf-8")
+    prod = _dump(tmp_path, "r40", tn._bear_run(hn.null_replay)(0))
+    args = [
+        "r40",
+        str(prod),
+        "--tag",
+        "a1",
+        "--write",
+        "--backfill",
+        "--doc",
+        "edge_drop_audit.md",
+    ]
+    assert rd.main(args) == 0
+    saved = json.loads((tmp_path / "results/R40/a1.json").read_text(encoding="utf-8"))
+    assert rd.render_md(saved) in audit.read_text(encoding="utf-8")
+    assert "digest:" not in unit.read_text(encoding="utf-8")
+    assert (
+        rd.main(
+            [
+                "r40",
+                str(prod),
+                "--tag",
+                "a2",
+                "--write",
+                "--backfill",
+                "--doc",
+                "nope.md",
+            ]
+        )
+        == 2
+    )
+    assert not (tmp_path / "results/R40/a2.json").exists()  # 先验文档、不留孤儿摘要
+
+
 # ---------------------------------------------------------------------------
 # ③ 仓库守卫：回填块 ⇔ results JSON 逐字一致
 # ---------------------------------------------------------------------------

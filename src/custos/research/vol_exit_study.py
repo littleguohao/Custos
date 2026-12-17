@@ -73,9 +73,19 @@ def _reason_code(r: Any) -> int:
 
 
 def code_records(
-    code: str, df: Any, regime: dict[str, str], seg: str
+    code: str,
+    df: Any,
+    regime: dict[str, str],
+    seg: str,
+    *,
+    max_hold: int = 0,
+    keep_open: bool = False,
 ) -> list[dict[str, Any]]:
-    """单票单段的信号记录：``stop[k]`` / ``band[k]`` = 对应档的净收益（%），``hold_*`` / ``why_*`` = 持有根数 / 出场原因码。"""
+    """单票单段的信号记录：``stop[k]`` / ``band[k]`` = 对应档的净收益（%），``hold_*`` / ``why_*`` = 持有根数 / 出场原因码。
+
+    段末剔除偏差审计（v0.696，只作描述）：``max_hold`` > 0 ⇒ 所有臂（含 B0）统一持有上限 N 个交易日
+    （``simulate_b1_trade(time_stop_bars=N)``）；``keep_open`` ⇒ 段末仍持仓的不再整笔剔除，按段末收盘标记
+    （原因码 ``open_end``）。缺省两者都关 = 预注册口径逐位不变。"""
     from custos.core.indicators import bbi_series  # noqa: PLC0415
     from custos.research import backtest_factors as bt  # noqa: PLC0415
     from custos.research import plan_rules_replay as prr  # noqa: PLC0415
@@ -119,8 +129,11 @@ def code_records(
 
         def run(**kw: Any) -> tuple[float, int, int]:
             nonlocal edge
-            tr = bt.simulate_b1_trade(d, i, bbi, **{**prr.LIVE_PARAMS, **kw})
-            if bt.is_unrealized_reason(tr.get("reason")) or tr.get("skipped"):
+            tr = bt.simulate_b1_trade(
+                d, i, bbi, **{**prr.LIVE_PARAMS, "time_stop_bars": max_hold, **kw}
+            )
+            unreal = bt.is_unrealized_reason(tr.get("reason")) and not keep_open
+            if unreal or tr.get("skipped"):
                 edge = True  # 该信号所有臂同剔（保配对）
                 return float("nan"), 0, -1
             return (
@@ -454,8 +467,10 @@ def judge(
 _W: dict[str, Any] = {}
 
 
-def _w_init(regime: dict[str, str], count: int) -> None:
-    _W["regime"], _W["count"] = regime, count
+def _w_init(
+    regime: dict[str, str], count: int, max_hold: int = 0, keep_open: bool = False
+) -> None:
+    _W.update(regime=regime, count=count, max_hold=max_hold, keep_open=keep_open)
 
 
 def _w_code(code: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]:
@@ -465,7 +480,14 @@ def _w_code(code: str) -> tuple[dict[str, list[dict[str, Any]]], dict[str, int]]
     for seg, (s, e) in SEGS.items():
         df = bt._load_one_bars(code, _W["count"], s, e, warmup_bars=300)
         res[seg] = (
-            code_records(code, df, _W["regime"], seg)
+            code_records(
+                code,
+                df,
+                _W["regime"],
+                seg,
+                max_hold=_W.get("max_hold", 0),
+                keep_open=_W.get("keep_open", False),
+            )
             if df is not None and len(df) >= 150
             else []
         )
@@ -507,14 +529,16 @@ def _production(args: Any) -> dict[str, list[dict[str, Any]]]:
         from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
 
         with ProcessPoolExecutor(
-            procs, initializer=_w_init, initargs=(regime, args.count)
+            procs,
+            initializer=_w_init,
+            initargs=(regime, args.count, args.max_hold, args.keep_open_end),
         ) as ex:
             for k, (r, names) in enumerate(ex.map(_w_code, codes, chunksize=4), 1):
                 absorb(r, names)
                 if k % 500 == 0:
                     print(f"[R57] {k}/{len(codes)}", file=sys.stderr)
     else:
-        _w_init(regime, args.count)
+        _w_init(regime, args.count, args.max_hold, args.keep_open_end)
         for c in codes:
             r, names = _w_code(c)
             absorb(r, names)
@@ -617,6 +641,7 @@ def run_study(
         "n_signals": {s: int(mats[s]["n"]) for s in SEGS},
         "n_no_sigma": n_no_sigma,
         "n_edge_dropped": n_edge,
+        "audit": audit_block(args),
         "arms": res["arms"],
         "controls": res["controls"],
         "desc": res["desc"],
@@ -635,6 +660,19 @@ def run_study(
             pre_reg_doc=RESEARCH_DIR / "R57_vol_scaled_exit.md",
             data_last_date=last,
         ),
+    }
+
+
+def audit_block(args: Any) -> Optional[dict[str, Any]]:
+    """段末剔除偏差审计标记（v0.696）：开了 ``--max-hold`` / ``--keep-open-end`` 才有；读数只作描述，不替代原判决。"""
+    mh = int(getattr(args, "max_hold", 0) or 0)
+    ko = bool(getattr(args, "keep_open_end", False))
+    if not mh and not ko:
+        return None
+    return {
+        "max_hold": mh,
+        "keep_open_end": ko,
+        "note": "段末剔除偏差审计：所有臂统一持有上限 + 段末未平按收盘标记；只作描述，不替代预注册判决",
     }
 
 
@@ -660,6 +698,17 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="r57_v1")
     ap.add_argument("--out-dir", default=str(LOGS / "vol_exit"))
+    ap.add_argument(
+        "--max-hold",
+        type=int,
+        default=0,
+        help="审计（v0.696）：所有臂统一持有上限（交易日，0 = 不设，预注册口径）",
+    )
+    ap.add_argument(
+        "--keep-open-end",
+        action="store_true",
+        help="审计（v0.696）：段末仍持仓按段末收盘标记、不整笔剔除（缺省 = 预注册的段末同剔）",
+    )
     return ap
 
 

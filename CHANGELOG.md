@@ -713,6 +713,7 @@
 | 2026-12-16 | v0.693 | R55 预注册定稿 + 工具（owner「1 b」）：`minute60_cache` 建 60 分钟研究缓存（挖掘 A = WDZ 2000~2016；挖掘 B = WDZ 2022~2024 + 通达信 lc5 2025~2026-09-04，重叠期一致率 ≥99% 等三门过才拼；判定段 / holdout 文件不打开）；`right_side_60m_study` 只判 M，C4 = 整簇随机延后进场 200 臂；criteria_kit 增 `paired_mean_bounds`；只读挖掘段，不改 live | owner 2026-12-16 | test_minute60_cache / test_right_side_60m_study |
 | 2026-12-17 | v0.694 | R58 预注册定稿 + 工具 `daily_entry_60m_exit_study`（owner Q1「60 分钟 BBI 成为阻力位就卖」、Q2 a、Q3 a）：信号日收盘照常买，站稳前受压 1 次即卖、站稳后连续 2 根收盘跌破 BBI 即卖、−10% 止损；只判 N，C4 = 同持有长度整簇随机卖点 200 臂；沿用 R55 缓存 `m60_v1`；只读挖掘段，不改 live | owner 2026-12-17 | test_daily_entry_60m_exit_study |
 | 2026-12-17 | v0.695 | R58 跑前 review 修复：下一根开盘副读数在下一根缺日 / 交易日不连续时也抛 `_Gap`，不再使用缺日后的开盘价；主读数、判据与 `m60_v1` 缓存均不变 | review 2026-12-17 | test_daily_entry_60m_exit_study |
+| 2026-12-17 | v0.696 | 段末剔除偏差审计开关（owner）：`vol_exit_study` / `right_side_60m_study` 增 `--max-hold`（所有臂统一持有上限）与 `--keep-open-end`（段末未平按收盘标记、不整笔剔除），缺省关闭逐位不变；R57 开发机快照全宇宙审计（200 天 + 段末标记）三臂判决不变，见 `edge_drop_audit.md`；`result_digest --doc` 可回填到指定文档 | owner 2026-12-17 | test_vol_exit_study / test_right_side_60m_study / test_result_digest |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

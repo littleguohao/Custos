@@ -404,3 +404,28 @@ def test_main_writes_artifact(tmp_path):
     assert rc == 0
     rep = json.loads((tmp_path / "_right_side_60m__w.json").read_text(encoding="utf-8"))
     assert rep["unit"] == "R55" and "M" in rep["verdicts"]
+
+
+# ---------------------------------------------------------------------------
+# 段末剔除偏差审计（v0.696）
+# ---------------------------------------------------------------------------
+
+
+def test_hold_audit_time_cap_and_open_end():
+    c = np.full(30, 10.0)
+    c[8:] = 10.5  # 有浮盈后一直不回成本、平台底也不破 ⇒ 预注册口径走到末端
+    a = _arr(c, b=8.0)
+    with pytest.raises(rs._Edge):
+        rs.hold(a, 3, 5.0, rs.CFG["M"])
+    r = rs.hold(a, 3, 5.0, rs.CFG["M"], keep_open=True)
+    assert r["reason"] == "open_end" and r["gross"] == pytest.approx(50 * 0.05)
+    t = rs.hold(a, 3, 5.0, rs.CFG["M"], max_days=3)
+    assert (
+        t["reason"] == "time" and t["hold_bars"] == 12
+    )  # 第 0 天进场 ⇒ 第 3 天第 4 根（第 15 根）收盘
+
+
+def test_audit_block_only_when_flags_set(tmp_path):
+    assert rs.audit_block(_args(tmp_path)) is None
+    blk = rs.audit_block(_args(tmp_path, "--max-hold", "200", "--keep-open-end"))
+    assert blk["max_hold"] == 200 and blk["keep_open_end"] is True

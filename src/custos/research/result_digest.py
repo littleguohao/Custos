@@ -520,6 +520,7 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             "n_signals",
             "n_no_sigma",
             "n_edge_dropped",
+            "audit?",
             "verdicts",
             "arms.*.windows",
             "arms.*.merged_delta",
@@ -548,6 +549,7 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             "n_signals",
             "drops",
             "n_codes_excluded_bj",
+            "audit?",
             "verdicts",
             "arms.*.role",
             "arms.*.windows",
@@ -973,6 +975,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--backfill", action="store_true", help="同时把回填块插入研究单元回填区"
     )
     ap.add_argument(
+        "--doc",
+        default="",
+        help="回填到 governance/research/ 下指定文档（文件名，如 edge_drop_audit.md；缺省 = 单元文档，v0.696）",
+    )
+    ap.add_argument(
         "--no-report",
         action="store_true",
         help="--write 时不同时生成可视化报告 <tag>_report.md（缺省生成，result_report 通用引擎）",
@@ -992,6 +999,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = ap.parse_args(argv)
     if args.backfill and not args.write:
         ap.error("--backfill 须同时 --write（回填块必须有入库的 results/ JSON 撑着）")
+    if args.doc and not (RESEARCH_DIR / Path(args.doc).name).is_file():
+        print(f"[FAIL] --doc 指定的文档不存在: {args.doc}", file=sys.stderr)
+        return 2
     d = build_digest(args.kind, Path(args.product), args.tag)
     md = render_md(d)
     print(md)
@@ -1021,13 +1031,18 @@ def main(argv: Optional[list[str]] = None) -> int:
 
             print(f"[OK] 报告 {rr.write_report(out)}", file=sys.stderr)
     if args.backfill:
-        doc = (
-            _appendix_doc(
-                DOC_OVERRIDE[d["kind"]], f"{d['unit']} 各档交易分布画像（{d['kind']}）"
+        if args.doc:
+            target = RESEARCH_DIR / Path(args.doc).name
+            doc = target if target.is_file() else None
+        else:
+            doc = (
+                _appendix_doc(
+                    DOC_OVERRIDE[d["kind"]],
+                    f"{d['unit']} 各档交易分布画像（{d['kind']}）",
+                )
+                if d["kind"] in DOC_OVERRIDE
+                else _unit_doc(d["unit"])
             )
-            if d["kind"] in DOC_OVERRIDE
-            else _unit_doc(d["unit"])
-        )
         if doc is None:
             print(f"[FAIL] 找不到单元 {d['unit']} 的文档", file=sys.stderr)
             return 2
