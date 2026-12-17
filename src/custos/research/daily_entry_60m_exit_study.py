@@ -146,6 +146,8 @@ def exit_60m(
             else:
                 if m + 1 >= n:
                     raise _Edge
+                if not ok[m + 1]:
+                    raise _Gap
                 out_px = float(o[m + 1])
             return {
                 "ret": out_px / price - 1,

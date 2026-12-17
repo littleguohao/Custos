@@ -59,6 +59,14 @@ def test_stop_and_next_open_fill():
     assert r2["ret"] == pytest.approx(8.8 / 10.0 - 1)
 
 
+def test_next_open_fill_rejects_gap():
+    c = [10.0] * 4 + [9.5, 8.95, 8.9] + [8.9] * 10
+    a = _arr(c, b=12.0)
+    a["ok"][6] = False
+    with pytest.raises(de._Gap):
+        de.exit_60m(a, 4, 10.0, fill="next_open")
+
+
 def test_until_day_and_gap():
     c = [9.0] * 40
     r = de.exit_60m(_arr(c), 4, 9.0, use_stop=False, until_day=3)

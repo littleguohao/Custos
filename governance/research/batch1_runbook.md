@@ -260,6 +260,7 @@ git commit -m "batch b1 reads" && git push
 - 前提：R55 的 60 分钟缓存 `artifacts/cache/minute60/`（`m60_v1`）还在；缓存相关源码没改，不用重建。报「须重建」时先按「R55」第 1 步重建。
 - 耗时（估）：日线加载同 R55，逐信号 60 分钟出场 4 条 + 240 根随机卖点表，约 1~2 小时。stderr `[R58] k/N` 进度。
 - 复核：`segments`（B 应止于 2024-12-31）、`drops`、`arms.N.windows`、`arms.N.c4`、`verdicts`、`describe_N`（离场原因、规则 1 卖出信号在 B0 下的收益、`share_over_hcap`）、`power`。
+- 结果（2026-12-17，`r58_v1`）：N falsified（L2）；A Δ=−1.0125pp、B Δ=−0.9148pp，区间均全负；C4 confirmed_pass 不能抵消绝对收益与双窗门。规则 1 单独拆解 D1 也为负；判定段未读、不改 live，TODO #147 闭环。
 
 ## R57 出场按波动缩放（owner 2026-12-15，TODO #146；只读挖掘 A∪B，不开批）
 
