@@ -220,7 +220,7 @@ def _signal_overview(lines, is_bear, candidates):
         f"- **可买（0AMV 做多 + J<13 + QSX>DKX + 无风控否决）**：{_action_names_or_none(_buy)}"
     )
     lines.append(
-        f"- **观察价位（其他 J<13 + 无风控否决，含 QSX≤DKX）**：{_action_names_or_none(_obs)}"
+        f"- **观察价位（其他 J<13 + 无风控否决，含 QSX≤DKX）**：{len(_obs)} 只（明细见候选总表「状态」列）"
     )
     if (
         _wait
@@ -259,15 +259,15 @@ def _fq_disp(c):
 
 
 _STATUS_DISP = {
-    "可买": "✅可买",
-    "观察价位": "👀观察价位",
-    "待0AMV做多": "⏳待0AMV做多",
-    "受限": "🔍受限·非可买",
+    "可买": "✅",
+    "观察价位": "👀",
+    "待0AMV做多": "⏳",
+    "受限": "🔍",
 }
 
 
-#: 候选总表一级排序：可买 → 观察价位 → 待0AMV做多 → 受限 → 其余
-STATUS_ORDER: dict[str, int] = {"可买": 0, "观察价位": 1, "待0AMV做多": 2, "受限": 3}
+#: 候选总表一级排序：可买 → 待0AMV做多 → 观察价位 → 受限 → 其余
+STATUS_ORDER: dict[str, int] = {"可买": 0, "待0AMV做多": 1, "观察价位": 2, "受限": 3}
 
 
 def _status_of(c: dict) -> str:
@@ -332,7 +332,7 @@ COLUMN_LEGEND = [
     ),
     (
         "状态",
-        "B1 规则（v0.697）：✅可买 = 0AMV 做多 + J<13 + QSX>DKX + 无风控否决；⏳待0AMV做多 = J<13 + QSX>DKX + 无否决，仅缺 0AMV；👀观察价位 = 其他 J<13 + 无否决（含 QSX≤DKX）；🔍受限 = B1 点但被风控否决（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、出货 watch 只标记）",
+        "B1 规则（v0.698）：状态栏只显示图标。✅可买 = 0AMV 做多 + J<13 + QSX>DKX + 无风控否决；⏳待0AMV做多 = J<13 + QSX>DKX + 无否决，仅缺 0AMV；👀观察价位 = 其他 J<13 + 无否决（含 QSX≤DKX）；🔍受限 = B1 点但被风控否决（出货 high / MACD 三打白骨精；冲刺波 v0.649 起、疑似一波流、出货 watch 只标记）",
     ),
     (
         "触发",

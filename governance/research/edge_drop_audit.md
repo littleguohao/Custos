@@ -39,13 +39,22 @@ R52 / R55 / R57 的预注册口径是：任何一臂（或任何一档、任何�
 
 **R57 的读法**：段末剔除确实压低了绝对水平，并对放长持有的臂略不利（V1 / V2 的 A 段 +0.3~0.4pp），但 Δ 的方向和三臂判决都不变，R57 判否成立。
 
-## R55（待生产机，需要 60 分钟缓存）
+## R55（生产机已完成，`r55_audit_cap200`）
 
-R55 的剔除比 R57 更集中在大赢家上（见上「为什么查」），影响可能更大。命令见 runbook「段末剔除偏差审计」。
+| 窗口 | 信号数：原 → 审计 | B0 每信号收益均值：原 → 审计 | M−B0：原 → 审计 |
+|---|---:|---:|---:|
+| A | 175,276 → 187,641 | +0.6344% → +1.1090% | −0.0019pp → −0.4094pp |
+| B | 261,840 → 279,020 | +0.0322% → +1.3440% | −0.1658pp → −1.3076pp |
+
+- `edge` 剔除 A 12,104 → 52、B 17,180 → 0；B 段信号数已回到 R58 同口径的约 27.9 万。M 的 `open_end` 标记 A/B=293 / 894，200 日时间退出=244 / 95。
+- 恢复原被剔除信号后，B0 均值显著上升；B 段审计值 +1.344% 与 R58 的 +1.3424% 对齐，交叉验证了原先剔除偏掉表现较好交易的判断。
+- M 在两窗都更差，C4 从 confirmed_pass 变为 confirmed_fail，机械判决仍是 falsified；审计没有复活 R55，反而削弱了原判负口径下对 M 有利的筛选效果。
+
+**R55 的读法**：段末同剔会明显压低绝对收益，并改变随机对照；但本例主臂并未受益，判否不变。
 
 ## 待定
 
-R55 审计读数出来后，owner 定新单元是否默认改用「统一持有上限 + 段末标记」代替「段末同剔」。
+由 owner 决定后续新单元是否默认改用「统一持有上限 + 段末标记」代替「段末同剔」；现有单元判决不因审计改写。
 
 ## 回填
 
@@ -164,5 +173,77 @@ R55 审计读数出来后，owner 定新单元是否默认改用「统一持有�
 | `sigma_med` | 0.0266917969165642 |
 | `stop_range` | [7.0, 10.0] |
 | `verdicts` | {"S": "falsified", "V1": "falsified", "V2": "falsified"} |
+| `window_usage` | {"k": null, "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记", "window": "not_read"} |
+<!-- /digest -->
+
+### 回填区（跑数摘要）
+
+<!-- digest:results/R55/r55_audit_cap200.json -->
+**跑数摘要** `r55_audit_cap200`（kind=r55，产物 `_right_side_60m__r55_audit_cap200.json` sha256 `9eddc5bbf4fe0c99`，digest v1；数字只来自产物，勿手改）
+
+| 字段 | 值 |
+|---|---|
+| `arms.D1.C1` | true |
+| `arms.D1.C2` | false |
+| `arms.D1.C3` | false |
+| `arms.D1.merged_delta` | -0.7782561198400404 |
+| `arms.D1.role` | "descriptive" |
+| `arms.D1.windows` | {"mining_a": {"delta": -0.6788317106181517, "hi": -0.5506111092854413, "lo": -0.8120908863172795, "margin": 0.0728216576892759, "margin_b0": 0.07013404676995033, "margin_delta": 0.002687610919325567, "margin_hi": 0.009552648687294827, "margin_lo": -0.004316170239163904, "mean": 0.4302, "mean_b0": 1.109, "n_clusters_part": 44411, "n_part": 67942, "n_signals": 187641, "p_big": 0.0605, "participation": 0.3621, "se": 0.06700079958724399}, "mining_b": {"delta": -0.8451190528584781, "hi": -0.7708449812760926, "lo": -0.9160824747063152, "margin": 0.0967640527455772, "margin_b0": 0.08696460748122126, "margin_delta": 0.009799445264355944, "margin_hi": 0.014240891857758023, "margin_lo": 0.0053534986179558, "mean": 0.4988, "mean_b0": 1.344, "n_clusters_part": 57066, "n_part": 94401, "n_signals": 279020, "p_big": 0.0696, "participation": 0.3383, "se": 0.038048778262198144}} |
+| `arms.D1.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.4259317436424885, "judged": true, "lo": -1.6344851738048205, "n_clusters": 17345, "point": -1.5296913330954613, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.8847444058022982, "judged": true, "lo": 0.7366826601225394, "n_clusters": 26580, "point": 0.817191921811717, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -3.9257053083643405, "judged": true, "lo": -4.413340195392395, "n_clusters": 13198, "point": -4.159975119036894, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.D2.C1` | true |
+| `arms.D2.C2` | false |
+| `arms.D2.C3` | false |
+| `arms.D2.merged_delta` | -0.525693334876521 |
+| `arms.D2.role` | "descriptive" |
+| `arms.D2.windows` | {"mining_a": {"delta": 0.6038935398013163, "hi": 0.7543686287289798, "lo": 0.44502893104547603, "margin": 0.0736104509936429, "margin_b0": 0.07013404676995033, "margin_delta": 0.003476404223692567, "margin_hi": 0.010707267301932397, "margin_lo": -0.004623939701889797, "mean": 1.7129, "mean_b0": 1.109, "n_clusters_part": 68719, "n_part": 187641, "n_signals": 187641, "p_big": 0.0358, "participation": 1.0, "se": 0.08203108023254078}, "mining_b": {"delta": -1.2853407105177799, "hi": -1.1995583292457546, "lo": -1.371167107875456, "margin": 0.005099318401270647, "margin_b0": 0.08696460748122126, "margin_delta": -0.08186528907995061, "margin_hi": -0.07665956453123489, "margin_lo": -0.087153313079869, "mean": 0.0586, "mean_b0": 1.344, "n_clusters_part": 72911, "n_part": 279020, "n_signals": 279020, "p_big": 0.021, "participation": 1.0, "se": 0.0443111514862949}} |
+| `arms.D2.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.6770022952343662, "judged": true, "lo": -1.9301152627711753, "n_clusters": 20812, "point": -1.8033658452308734, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.5607962204862048, "judged": true, "lo": 0.3859965505411187, "n_clusters": 33160, "point": 0.477616518380216, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -4.780392917564801, "judged": true, "lo": -5.359658376897315, "n_clusters": 19101, "point": -5.0617444997809935, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.M.C1` | true |
+| `arms.M.C2` | false |
+| `arms.M.C3` | false |
+| `arms.M.c4` | {"evaluated": 200, "gate_pass_rate": 1.0, "m": 1, "pool_n": 200, "state": "confirmed_fail", "threshold": -0.937602777685144} |
+| `arms.M.merged_delta` | -0.9464394819040894 |
+| `arms.M.role` | "candidate" |
+| `arms.M.verdict` | "falsified" |
+| `arms.M.windows` | {"mining_a": {"delta": -0.40940692009434243, "hi": -0.25726054160128664, "lo": -0.5783811558975891, "margin": 0.06997157526270789, "margin_b0": 0.07013404676995033, "margin_delta": -0.00016247150724243986, "margin_hi": 0.007866216463902639, "margin_lo": -0.009255273762906578, "mean": 0.6996, "mean_b0": 1.109, "n_clusters_part": 44411, "n_part": 67942, "n_signals": 187641, "p_big": 0.0384, "participation": 0.3621, "se": 0.08637607372404721}, "mining_b": {"delta": -1.3075939759566404, "hi": -1.22382759340635, "lo": -1.3852387231768428, "margin": 0.00814886949540125, "margin_b0": 0.08696460748122126, "margin_delta": -0.07881573798582, "margin_hi": -0.07287270474915315, "margin_lo": -0.0844783720032396, "mean": 0.0364, "mean_b0": 1.344, "n_clusters_part": 57066, "n_part": 94401, "n_signals": 279020, "p_big": 0.0223, "participation": 0.3383, "se": 0.0433185933722326}} |
+| `arms.M.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.926849144495147, "judged": true, "lo": -2.2159088768335433, "n_clusters": 17345, "point": -2.0673853720922026, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.1214969250537676, "judged": true, "lo": 0.9375731460566821, "n_clusters": 26580, "point": 1.0376462676303841, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -5.951709516045649, "judged": true, "lo": -6.5796894027350135, "n_clusters": 13198, "point": -6.24267151147523, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S1.C1` | true |
+| `arms.S1.C2` | false |
+| `arms.S1.C3` | false |
+| `arms.S1.merged_delta` | -0.9405645242511896 |
+| `arms.S1.role` | "descriptive" |
+| `arms.S1.windows` | {"mining_a": {"delta": -0.39964359247421277, "hi": -0.2505392481344664, "lo": -0.5703062987588812, "margin": 0.07310149313951225, "margin_b0": 0.07013404676995033, "margin_delta": 0.0029674463695619213, "margin_hi": 0.01185426870438067, "margin_lo": -0.005725743675197264, "mean": 0.7094, "mean_b0": 1.109, "n_clusters_part": 44411, "n_part": 67942, "n_signals": 187641, "p_big": 0.039, "participation": 0.3621, "se": 0.08170696929092955}, "mining_b": {"delta": -1.3043339478034932, "hi": -1.2152255416464874, "lo": -1.4093857301329717, "margin": 0.009103674911690757, "margin_b0": 0.08696460748122126, "margin_delta": -0.0778609325695305, "margin_hi": -0.07206768171859945, "margin_lo": -0.08432882955554914, "mean": 0.0396, "mean_b0": 1.344, "n_clusters_part": 57066, "n_part": 94401, "n_signals": 279020, "p_big": 0.0228, "participation": 0.3383, "se": 0.04946291757484863}} |
+| `arms.S1.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.9012179458231384, "judged": true, "lo": -2.1895320783933325, "n_clusters": 17345, "point": -2.042041868146862, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.1140639271774362, "judged": true, "lo": 0.9312703798254002, "n_clusters": 26580, "point": 1.029714315199049, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -5.947198545363286, "judged": true, "lo": -6.572174095522969, "n_clusters": 13198, "point": -6.23900788831949, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S2.C1` | true |
+| `arms.S2.C2` | false |
+| `arms.S2.C3` | false |
+| `arms.S2.merged_delta` | -0.9427213581537248 |
+| `arms.S2.role` | "descriptive" |
+| `arms.S2.windows` | {"mining_a": {"delta": -0.4043067446038744, "hi": -0.24763766086588843, "lo": -0.5694926254271683, "margin": 0.05896771536987247, "margin_b0": 0.07013404676995033, "margin_delta": -0.011166331400077861, "margin_hi": -0.002415722468563885, "margin_lo": -0.019567705892033584, "mean": 0.7047, "mean_b0": 1.109, "n_clusters_part": 44411, "n_part": 67942, "n_signals": 187641, "p_big": 0.0381, "participation": 0.3621, "se": 0.08222371624312572}, "mining_b": {"delta": -1.304805282249157, "hi": -1.2303208984261502, "lo": -1.3938701169275782, "margin": 0.007362767023661662, "margin_b0": 0.08696460748122126, "margin_delta": -0.0796018404575596, "margin_hi": -0.07420054369863567, "margin_lo": -0.08536531477978529, "mean": 0.0392, "mean_b0": 1.344, "n_clusters_part": 57066, "n_part": 94401, "n_signals": 279020, "p_big": 0.0214, "participation": 0.3383, "se": 0.04426145748718947}} |
+| `arms.S2.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.919395436696865, "judged": true, "lo": -2.2142544360786913, "n_clusters": 17345, "point": -2.06304218852398, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 1.134885354908894, "judged": true, "lo": 0.9526656678774543, "n_clusters": 26580, "point": 1.0514180763020105, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -5.978740745321731, "judged": true, "lo": -6.599799595180454, "n_clusters": 13198, "point": -6.269406371343585, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `arms.S3.C1` | true |
+| `arms.S3.C2` | false |
+| `arms.S3.C3` | false |
+| `arms.S3.merged_delta` | -0.8943000632579063 |
+| `arms.S3.role` | "descriptive" |
+| `arms.S3.windows` | {"mining_a": {"delta": -0.13387411753068215, "hi": 0.018299463793611973, "lo": -0.3248749117986778, "margin": 0.10417259022799344, "margin_b0": 0.07013404676995033, "margin_delta": 0.03403854345804311, "margin_hi": 0.04272439011514275, "margin_lo": 0.023364098339095706, "mean": 0.9751, "mean_b0": 1.109, "n_clusters_part": 44411, "n_part": 67942, "n_signals": 187641, "p_big": 0.0608, "participation": 0.3621, "se": 0.08982627411317404}, "mining_b": {"delta": -1.4056866480267471, "hi": -1.3135415734625866, "lo": -1.4909512612601816, "margin": -0.012518375195817166, "margin_b0": 0.08696460748122126, "margin_delta": -0.09948298267703842, "margin_hi": -0.09224208089062752, "margin_lo": -0.10561470344486965, "mean": -0.0617, "mean_b0": 1.344, "n_clusters_part": 57066, "n_part": 94401, "n_signals": 279020, "p_big": 0.034, "participation": 0.3383, "se": 0.04316545919220569}} |
+| `arms.S3.yearly_b` | {"agree": 1, "evidence": "judged", "judged": 3, "ok": false, "reversed_years": [2022, 2024], "rule": "近年 2022~2025 逐年：可判年（簇 ≥30）同向（>0）占比 ≥0.75；任何一年 95% 上界 <0 即不过", "years": {"2022": {"hi": -1.9897473021865704, "judged": true, "lo": -2.2643790702909206, "n_clusters": 17345, "point": -2.121389603675243, "same_direction": false, "significantly_reversed": true}, "2023": {"hi": 0.8384654127874447, "judged": true, "lo": 0.6588552891403121, "n_clusters": 26580, "point": 0.7532771508981858, "same_direction": true, "significantly_reversed": false}, "2024": {"hi": -5.631410905593701, "judged": true, "lo": -6.23718047262729, "n_clusters": 13198, "point": -5.928392123694748, "same_direction": false, "significantly_reversed": true}, "2025": {"hi": null, "judged": false, "lo": null, "n_clusters": 0, "point": null, "same_direction": null, "significantly_reversed": false}}} |
+| `audit` | {"keep_open_end": true, "max_hold": 200, "note": "段末剔除偏差审计：所有臂统一持有上限 + 段末未平按收盘标记；只作描述，不替代预注册判决"} |
+| `cache` | {"built_at": "2026-12-16T19:11:11.677288+08:00", "code_sha": "d751956f38cbca97", "splice": {"cover_rate": 0.0, "match_rate": 0.98453, "n_agree": 401312, "n_compared": 407616, "n_cover_base": 5117, "n_covered": 0, "pass": false, "rule": "比对根数 ≥10000 且 OHLC 差 ≤0.0101 的一致率 ≥0.99，且 2024-12 有 WDZ 数据的个股中 lc5 首日 ≤20250102 的比例 ≥0.9"}} |
+| `cost_sensitivity` | {"base_bps": 25.0, "deltas": {"D1_vs_B0_mining_a": {"base": -0.67883, "flip": false, "side": -0.51935}, "D1_vs_B0_mining_b": {"base": -0.84512, "flip": false, "side": -0.6797}, "D2_vs_B0_mining_a": {"base": 0.60389, "flip": false, "side": 0.56676}, "D2_vs_B0_mining_b": {"base": -1.28534, "flip": false, "side": -1.3188}, "M_vs_B0_mining_a": {"base": -0.40941, "flip": false, "side": -0.25436}, "M_vs_B0_mining_b": {"base": -1.30759, "flip": false, "side": -1.15037}, "S1_vs_B0_mining_a": {"base": -0.39964, "flip": false, "side": -0.24644}, "S1_vs_B0_mining_b": {"base": -1.30433, "flip": false, "side": -1.14911}, "S2_vs_B0_mining_a": {"base": -0.40431, "flip": false, "side": -0.24459}, "S2_vs_B0_mining_b": {"base": -1.30481, "flip": false, "side": -1.14091}, "S3_vs_B0_mining_a": {"base": -0.13387, "flip": false, "side": -0.02694}, "S3_vs_B0_mining_b": {"base": -1.40569, "flip": false, "side": -1.28997}}, "side_bps": 50.0} |
+| `criteria_version` | "v0.693" |
+| `describe_M` | {"mining_a": {"abandoned_b0_mean": -0.6, "adds_mean": 1.098, "capture_median": -0.2727, "exit_reasons": {"loss": 4649, "n_low": 9769, "open_end": 293, "profit_to_loss": 52987, "time": 244}, "hold_bars_mean": 47.6635, "mae_mean": -0.0189, "mfe_mean": 0.1147, "next_open_delta_vs_b0_entered": -2.2463, "outcomes": {"entry": 67942, "new_low": 67724, "pressure": 51854, "timeout": 121}, "wait_mean": 3.7445}, "mining_b": {"abandoned_b0_mean": -0.2587, "adds_mean": 1.1937, "capture_median": -0.25, "exit_reasons": {"loss": 6152, "n_low": 17164, "open_end": 894, "profit_to_loss": 70096, "time": 95}, "hold_bars_mean": 49.5927, "mae_mean": -0.0186, "mfe_mean": 0.0843, "next_open_delta_vs_b0_entered": -4.3447, "outcomes": {"entry": 94401, "new_low": 108722, "pressure": 75749, "timeout": 148}, "wait_mean": 3.056}} |
+| `drops` | {"mining_a.b0_unfilled": 0, "mining_a.edge": 52, "mining_a.gap": 8853, "mining_a.no_minute": 2482, "mining_a.no_warm": 19, "mining_b.b0_unfilled": 0, "mining_b.edge": 0, "mining_b.gap": 0, "mining_b.no_minute": 462, "mining_b.no_warm": 0} |
+| `n_codes_excluded_bj` | 360 |
+| `n_signals` | {"mining_a": 187641, "mining_b": 279020} |
+| `power` | {"mining_a": {"mde_pp": 0.2419, "n_signals": 187641, "se_pp": 0.0864}, "mining_b": {"mde_pp": 0.1213, "n_signals": 279020, "se_pp": 0.0433}} |
+| `provenance.cmdline` | "C:\\Users\\gh\\.openclaw-tdxclaw\\workspace\\strategy_team\\src\\custos\\research\\right_side_60m_study.py --warm-procs 4 --max-hold 200 --keep-open-end --tag r55_audit_cap200" |
+| `provenance.data_last_date` | "2024-09-30" |
+| `provenance.git_dirty` | true |
+| `provenance.git_sha` | "987ca1b034" |
+| `provenance.n_codes` | 5589 |
+| `provenance.universe_rule` | "ashare_full_asof" |
+| `provenance.universe_sha256` | "458268848aa9aeb3" |
+| `segments` | {"mining_a": ["2000-01-01", "2016-12-31"], "mining_b": ["2022-01-01", "2024-12-31"]} |
+| `verdicts` | {"M": "falsified"} |
 | `window_usage` | {"k": null, "note": "只读挖掘 A∪B——判定段不读、window_usage 不登记", "window": "not_read"} |
 <!-- /digest -->

@@ -715,6 +715,7 @@
 | 2026-12-17 | v0.695 | R58 跑前 review 修复：下一根开盘副读数在下一根缺日 / 交易日不连续时也抛 `_Gap`，不再使用缺日后的开盘价；主读数、判据与 `m60_v1` 缓存均不变 | review 2026-12-17 | test_daily_entry_60m_exit_study |
 | 2026-12-17 | v0.696 | 段末剔除偏差审计开关（owner）：`vol_exit_study` / `right_side_60m_study` 增 `--max-hold`（所有臂统一持有上限）与 `--keep-open-end`（段末未平按收盘标记、不整笔剔除），缺省关闭逐位不变；R57 开发机快照全宇宙审计（200 天 + 段末标记）三臂判决不变，见 `edge_drop_audit.md`；`result_digest --doc` 可回填到指定文档 | owner 2026-12-17 | test_vol_exit_study / test_right_side_60m_study / test_result_digest |
 | 2026-12-17 | v0.697 | 1800 B1 状态口径修正（owner）：待0AMV做多 = J<13 ∧ QSX>DKX ∧ 无否决，仅缺 0AMV；观察价位 = 其他 J<13 ∧ 无否决（含 QSX≤DKX，无论 0AMV）。🔄 v0.529 等待区漏判 QSX；状态栏改 ✅可买 / ⏳待0AMV做多 / 👀观察价位，总表恢复状态优先、同状态技术分降序（🔄 v0.687 板块分组撤回，仅改阅读顺序）；可买定义与风控否决优先级不变 | owner 2026-12-17 | test_score_candidates / test_candidate_table |
+| 2026-12-17 | v0.698 | 1800 今日信号一览的观察价位改为只显示数量与总表入口（owner）；状态栏只显示 ✅可买 / ⏳待做多 / 👀观察 / 🔍受限，文字移到图例；总表顺序改可买 → 待做多 → 观察 → 受限，同状态技术分降序。纯展示，不改状态口径或风控 | owner 2026-12-17 | test_candidate_table |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

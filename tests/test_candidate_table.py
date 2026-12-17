@@ -189,7 +189,7 @@ def test_daily_signal_summary_section():
     obs_line = next(l for l in sec.splitlines() if "观察价位" in l)
     wait_line = next(l for l in sec.splitlines() if "待0AMV做多" in l)
     assert "600000" in buy_line and "600007" not in buy_line
-    assert "600007" in obs_line and "600000" not in obs_line
+    assert "1 只" in obs_line and "600007" not in obs_line  # v0.698：观察区只给计数
     assert (
         "1 只" in wait_line and "600008" not in wait_line and "300001" not in sec
     )  # v0.543：只给计数
@@ -246,20 +246,20 @@ def _overview_lines(md):
 
 
 def test_rd_action_zone_light_on_buy_and_observe():
-    """hit 亮灯：可买（A）与观察价位（B）两档名单内 RD=hit 的候选名后带 ⚡RD。"""
+    """v0.698：可买名单内亮灯；观察区只给计数，不展开 RD 名称。"""
     pool = {
         "status": "ok",
         "amv_state": "做多",
         "candidates": [
             _rd_cand("600000", "甲", rd="hit"),  # A 可买 + RD → 亮灯
-            _rd_cand("600007", "己", bucket="B", rd="hit"),  # B 观察价位 + RD → 亮灯
+            _rd_cand("600007", "己", bucket="B", rd="hit"),  # B 观察价位只计数
         ],
     }
     lines = _overview_lines(ct.render_table(pool, "2026-09-14"))
     buy_line = next(l for l in lines if "- **可买（" in l)
     obs_line = next(l for l in lines if "观察价位" in l)
     assert "600000 甲 ⚡RD" in buy_line
-    assert "600007 己 ⚡RD" in obs_line
+    assert "1 只" in obs_line and "600007" not in obs_line
 
 
 def test_rd_miss_and_unavailable_no_light():
@@ -269,13 +269,13 @@ def test_rd_miss_and_unavailable_no_light():
         "amv_state": "做多",
         "candidates": [
             _rd_cand("600000", "甲", rd="miss"),
-            _rd_cand("600007", "己", rd="unavailable"),
+            _rd_cand("600007", "己", bucket="B", rd="unavailable"),
         ],
     }
     lines = _overview_lines(ct.render_table(pool, "2026-09-14"))
     assert not any("⚡RD" in l for l in lines)
     joined = "\n".join(lines)
-    assert "600000" in joined and "600007" in joined  # 名单成员本身不变
+    assert "600000" in joined and "600007" not in joined  # 观察区不展开名称
 
 
 def test_rd_no_light_outside_action_zone():
@@ -389,7 +389,7 @@ def test_no_bucket_sections_or_letters():
 
 
 def test_status_column_keeps_invariants():
-    """原各区不变量收进「状态」列：A+三面=✅可买；B+三面=观察价位；未到市场腿=待0AMV做多；
+    """原各区不变量收进「状态」列：A+三面=✅；B+三面=观察价位；未到市场腿=待0AMV做多；
     共振但 C/D=🔍受限·非可买（带风险原因）；不共振=-。"""
     wait = _cand("600008", "庚", "Y", "A", "优", 3, False)
     pool = {
@@ -413,19 +413,19 @@ def test_status_column_keeps_invariants():
         ],
     }
     r = _rows(ct.render_table(pool, "2026-11-03"))
-    assert r["600000"][6] == "✅可买"
-    assert r["600007"][6] == "👀观察价位"
-    assert r["600008"][6] == "⏳待0AMV做多"
-    assert r["600003"][6] == "🔍受限·非可买" and "出货（高，否决）" in r["600003"][10]
+    assert r["600000"][6] == "✅"
+    assert r["600007"][6] == "👀"
+    assert r["600008"][6] == "⏳"
+    assert r["600003"][6] == "🔍" and "出货（高，否决）" in r["600003"][10]
     assert r["300001"][6] == "-"
-    assert list(r)[:2] == ["600000", "600007"]  # 状态一级（可买 → 观察价位）
+    assert list(r)[:2] == ["600000", "600008"]  # 可买 → 待做多 → 观察
 
 
 def test_bear_waits_for_amv_v0529():
     """v0.529：空头前哨撤销——空头期满足 B1 条件的候选统一显示「待0AMV做多」（b1_status 由打分侧给出）。"""
     c = _cand("600100", "哨", "半导体", "B", "优", 3, False, status="待0AMV做多")
     bear = {"status": "ok", "amv_state": "空头", "candidates": [c]}
-    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][6] == "⏳待0AMV做多"
+    assert _rows(ct.render_table(bear, "2026-11-03"))["600100"][6] == "⏳"
     assert "空头前哨" not in ct.render_table(bear, "2026-11-03")
 
 
@@ -485,7 +485,7 @@ def test_market_cap_after_fundamental_v0668():
     cols = [cell.strip() for cell in header.split("|")[1:-1]]
     assert cols[3:7] == ["基本面", "市值", "技术分", "状态"]
     rows = _rows(md)
-    assert rows["600000"][3:7] == ["优", "123.45 亿", "55.0", "✅可买"]
+    assert rows["600000"][3:7] == ["优", "123.45 亿", "55.0", "✅"]
     assert rows["000001"][4] == "-"
     assert "- **市值**：总市值（亿元）" in md
 
@@ -552,7 +552,7 @@ def test_unified_table_sorted_by_status_then_score():
         for ln in ct.render_table(pool, "2026-11-18").splitlines()
         if ln.startswith("| ") and ln.split("|")[1].strip().isdigit()
     ]
-    assert order[:6] == ["5", "3", "4", "6", "2", "1"]
+    assert order[:6] == ["5", "3", "6", "4", "2", "1"]  # 可买 → 待做多 → 观察
 
 
 def test_sorted_by_status_then_score_v0697():

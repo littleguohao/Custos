@@ -260,6 +260,7 @@ git commit -m "batch b1 reads" && git push
 - R55：`uv run python -m custos.research right_side_60m_study --warm-procs <物理核数-2> --max-hold 200 --keep-open-end --tag r55_audit_cap200`，然后 `result_digest r55 artifacts/logs/right_side_60m/_right_side_60m__r55_audit_cap200.json --tag r55_audit_cap200 --write --backfill --doc edge_drop_audit.md`（回填到审计文档，不写进 R55 单元文档）。
 - 耗时（估）同 `r55_v1`；缓存沿用 `m60_v1`（缓存相关源码没改）。
 - 复核：`audit`、`n_signals`（应接近 R58 的 A 195,324 / B 279,013）、`drops.*.edge`（应接近 0）、`arms.*.windows`、`describe_M.exit_reasons`（`open_end` / `time` 笔数）。
+- 结果（2026-12-17，`r55_audit_cap200`）：A/B 信号恢复至 187,641 / 279,020，B 段 B0 均值由 +0.03% 回到 +1.344%；M 双窗更差、C4 转为 fail，判否不变。详见 `edge_drop_audit.md`；下一步 owner 定新单元默认口径。
 
 ## R58 日线入场 + 60 分钟 BBI 出场（owner 2026-12-17，TODO #147；只读挖掘 A∪B，不开批）
 
