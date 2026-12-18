@@ -17,6 +17,8 @@ class TestSegments:
         assert lw.SEG_MINING_B[1] < lw.FORWARD_HOLDOUT_START
         assert lw.SEGMENT_NAMES == ("mining_a", "judgment", "mining_b")
         assert lw.SEGMENT_BUFFER_DAYS == 90
+        # v0.699（TODO #148）：新终端默认段末口径
+        assert lw.MAX_HOLD_BARS == 200 and lw.KEEP_OPEN_END_DEFAULT is True
 
 
 class TestSegmentViolation:

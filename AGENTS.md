@@ -223,6 +223,8 @@ stock_pool / 研究 provenance / holdout 月报都落当时的版本表。
   3. 窗口走 v2 段（`load_window.SEG_*` 常量），校验调 `load_window.segment_violation`；
      **挖掘窗**用 `load_window.mining_violation`（与判定段**相交即拒**，勿用
      segment_violation 代替）；段末隔离带用 `entry_deadline`/`clip_entries`；
+     **段末口径默认**（v0.699，TODO #148）= 所有臂统一持有上限 `load_window.MAX_HOLD_BARS`（200 交易日）
+     + 段末未平按段末收盘标记、不整笔剔除，并附「段末同剔」旧口径副读数（已判单元不改）；
      `--count` 用 `resolve_count`；逐股加载的终端调 `check_reach`；v2 模式 warm
      传 `warmup_bars=300`（段前预热只读价格，legacy 显式窗=0）；
   4. 读受保护判定窗（2017~2021）调 `window_usage.record_use`（键 `judgment_2017_2021`，

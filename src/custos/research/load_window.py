@@ -42,6 +42,15 @@ SEGMENT_NAMES = ("mining_a", "judgment", "mining_b")
 #: 段首不滤（指标预热只读价格，定案豁免）。
 SEGMENT_BUFFER_DAYS = 90
 
+#: 段末口径（v0.699，owner 2026-12-18「改成默认」，TODO #148，证据见 governance/research/edge_drop_audit.md）：
+#: **新研究终端默认**所有臂（含现行参照）统一持有上限 MAX_HOLD_BARS 个交易日（日线引擎
+#: ``simulate_b1_trade(time_stop_bars=MAX_HOLD_BARS)``），段末仍持仓的按段末收盘标记（open_end）、
+#: **不整笔剔除**；同时附一份「任一臂段末未平 ⇒ 整笔剔除」旧口径作副读数。审计显示旧口径会剔掉
+#: 现行出场下的一批大赢家（R55 B 段 B0 均值 +0.03% → +1.34%），对 Δ 的偏向方向不固定。
+#: 已判单元（R52 / R55 / R57 等）的预注册口径与判决不改。
+MAX_HOLD_BARS = 200
+KEEP_OPEN_END_DEFAULT = True
+
 
 def entry_deadline(seg_end: str) -> str:
     """段的入场截止日 = 段末日 − SEGMENT_BUFFER_DAYS（YYYY-MM-DD，防 open_end 偏差）。"""
