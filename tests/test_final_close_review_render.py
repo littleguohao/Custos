@@ -421,88 +421,88 @@ def _b1(priority="P3", action="条件持有", signals=None, shadow_signals=None)
     }
 
 
-class TestHabitCheck:
-    """§1 延伸小节「今日纪律检查」（v0.136 owner 定稿）：三类旧习惯当日复发点名。
+_PREV_DAY = "2026-12-17"
 
-    钉的是判读口径本身：
-    - 扛单不止损 = 亏损**越过止损线**（计划 stop.price 优先，无计划 −7% 减仓线）
-      且当日无该票卖出成交；未越线是正常观察，不报；
-    - 买入不符合策略买点 = 空头期买入 / 买入日 J≥13；
-    - 应止盈未止盈 = 止盈信号命中且当日无卖出；
+
+def _prev(*rows, sold=()):
+    """前一交易日复盘（只带本节读取的键）：持仓状态 + 当日卖出。"""
+    return (
+        {
+            "revalued_positions": list(rows),
+            "execution_review": {
+                "rows": [
+                    {
+                        "code": c,
+                        "actual_trades": [{"交易类别": "卖出", "成交数量": 100}],
+                    }
+                    for c in sold
+                ]
+            },
+        },
+        _PREV_DAY,
+    )
+
+
+_EMPTY_PREV = _prev()
+
+
+def _sig(*names):
+    return _b1("P1", "评估", [{"signal": n} for n in names])
+
+
+class TestHabitCheck:
+    """§1「当日交易记录 review」（v0.701 改口径）：
+
+    - 出场规则（−10% 止损、连续 2 日跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价）按收盘触发、下一交易日执行——
+      前一交易日已触发、今日仍未卖才点名；今日新触发只作明日提醒；
+    - 减仓 / 止盈类只在首次触发的下一交易日判（之后状态持续不重复点名）；
+    - 买入不符合策略买点 = 空头期买入 / 买入日 J≥13 / 向下补仓；
     - 数据缺失 fail-closed 降级（「没查」≠「查了没有」≠「无复发」）。
     """
 
-    # ── 扛单不止损：止损线判读 ──
-
-    def test_plan_stop_breach_without_sell_is_called_out(self):
-        """有持仓计划：收盘低于计划止损价 + 当日无卖出 ⇒ 扛单点名。"""
+    def _render(
+        self, revalued, execution=None, prev=_EMPTY_PREV, prev2=_EMPTY_PREV, **kw
+    ):
         lines = []
         fcr.render_habit_check(
             lines,
-            [_revalued_row("600000", close=9.0, pnl_pct=-0.10)],
-            {"rows": [{"code": "600000", "actual_trades": []}]},
-            plans={"600000": {"stop": {"price": 9.5, "basis": "近10日最低价"}}},
-            regime="中性",
-            tmap={},
-        )
-        text = "\n".join(lines)
-        assert "扛单不止损" in text and "600000" in text
-        assert "计划止损价 9.50" in text and "当日无该票卖出成交" in text
-
-    def test_plan_stop_not_breached_is_not_called_out(self):
-        """有计划在止损价上方 ⇒ 不报（正常观察，不是扛单）。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [_revalued_row("600000", close=9.6, pnl_pct=-0.04)],
-            {"rows": [{"code": "600000", "actual_trades": []}]},
-            plans={"600000": {"stop": {"price": 9.5}}},
-            regime="中性",
-            tmap={},
-        )
-        text = "\n".join(lines)
-        assert "扛单不止损" not in text and "今日无复发" in text
-
-    def test_no_plan_uses_loss_reduction_line(self):
-        """无持仓计划：盈亏越 −7% 减仓线 ⇒ 扛单点名（exit_rules 口径）。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [_revalued_row("600000", pnl_pct=-0.08)],
-            {"rows": [{"code": "600000", "actual_trades": []}]},
+            revalued,
+            execution if execution is not None else {"rows": []},
             plans={},
-            regime="中性",
-            tmap={},
+            regime=kw.pop("regime", "中性"),
+            tmap=kw.pop("tmap", {}),
+            prev=prev,
+            prev2=prev2,
+            **kw,
         )
-        text = "\n".join(lines)
-        assert "扛单不止损" in text and "−7% 减仓线" in text
+        return "\n".join(lines)
 
-    def test_no_plan_loss_above_line_is_not_called_out(self):
-        """无计划、亏损 −5%（未越 −7% 线）⇒ 不报 —— 旧版对 P0/P1 信号都报是误报。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [
-                _revalued_row(
-                    "600000",
-                    _b1("P0", "止损/清仓评估", [{"signal": "hard_loss"}]),
-                    pnl_pct=-0.05,
-                )
-            ],
-            {"rows": [{"code": "600000", "actual_trades": []}]},
-            plans={},
-            regime="中性",
-            tmap={},
+    # ── 出场规则已触发未执行 ──
+
+    def test_full_exit_triggered_yesterday_not_sold_is_called_out(self):
+        text = self._render(
+            [_revalued_row("600000")],
+            prev=_prev(_revalued_row("600000", _sig("hard_loss"))),
         )
-        text = "\n".join(lines)
-        assert "扛单不止损" not in text and "今日无复发" in text
+        assert "出场规则已触发未执行" in text and "−10% 止损" in text
+        assert _PREV_DAY in text and "今日无复发" not in text
 
-    def test_stop_breach_with_sell_is_not_called_out(self):
-        """越线但当日已有该票卖出成交 ⇒ 不算扛单，报「今日无复发」。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [_revalued_row("600000", pnl_pct=-0.10)],
+    def test_bbi_two_close_breach_overdue(self):
+        text = self._render(
+            [_revalued_row("600000")],
+            prev=_prev(_revalued_row("600000", _sig("bbi_two_close_breach"))),
+        )
+        assert "出场规则已触发未执行" in text and "连续 2 日收盘跌破 BBI 清仓" in text
+
+    def test_today_new_trigger_is_reminder_not_violation(self):
+        """今日收盘才越线 ⇒ 明日执行提醒，不算扛单（🔄 v0.136 口径当天就点名）。"""
+        text = self._render([_revalued_row("600000", _sig("hard_loss"), pnl_pct=-0.11)])
+        assert "出场规则已触发未执行" not in text
+        assert "📌 明日执行" in text and "今日无复发" in text
+
+    def test_sold_today_is_not_called_out(self):
+        text = self._render(
+            [_revalued_row("600000")],
             {
                 "rows": [
                     {
@@ -511,27 +511,60 @@ class TestHabitCheck:
                     }
                 ]
             },
-            plans={},
-            regime="中性",
-            tmap={},
+            prev=_prev(_revalued_row("600000", _sig("hard_loss"))),
         )
-        text = "\n".join(lines)
-        assert "扛单不止损" not in text and "今日无复发" in text
+        assert "出场规则已触发未执行" not in text and "今日无复发" in text
 
-    def test_missing_close_degrades_fail_closed(self):
-        """⚠️ 收盘价缺失 ⇒ 止损线判读未执行，如实降级 —— 不得写成「今日无复发」。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [_revalued_row("600000", close=None, pnl_pct=None)],
-            {"rows": [{"code": "600000", "actual_trades": []}]},
-            plans={"600000": {"stop": {"price": 9.5}}},
-            regime="中性",
-            tmap={},
+    def test_partial_first_trigger_overdue(self):
+        text = self._render(
+            [_revalued_row("600000")],
+            prev=_prev(_revalued_row("600000", _sig("loss_reduction"))),
+            prev2=_EMPTY_PREV,
         )
-        text = "\n".join(lines)
-        assert "unavailable" in text and "判读未执行" in text
-        assert "今日无复发" not in text
+        assert "出场规则已触发未执行" in text and "−7% 减仓" in text
+
+    def test_partial_ongoing_not_repeated(self):
+        """−7% 减仓已触发多日（再前一份复盘也有）⇒ 不重复点名。"""
+        row = _revalued_row("600000", _sig("loss_reduction"))
+        text = self._render(
+            [_revalued_row("600000")], prev=_prev(row), prev2=_prev(row)
+        )
+        assert "出场规则已触发未执行" not in text and "今日无复发" in text
+
+    def test_partial_reduced_on_prev_day_not_overdue(self):
+        text = self._render(
+            [_revalued_row("600000")],
+            prev=_prev(
+                _revalued_row("600000", _sig("loss_reduction")), sold=("600000",)
+            ),
+        )
+        assert "出场规则已触发未执行" not in text
+
+    def test_partial_without_prev2_is_unjudged(self):
+        text = self._render(
+            [_revalued_row("600000")],
+            prev=_prev(_revalued_row("600000", _sig("loss_reduction"))),
+            prev2=(None, None),
+        )
+        assert "无法判读" in text and "今日无复发" not in text
+
+    def test_missing_prev_review_degrades(self):
+        text = self._render(
+            [_revalued_row("600000", _sig("hard_loss"))],
+            prev=(None, None),
+            prev2=(None, None),
+        )
+        assert "找不到前一交易日复盘" in text and "今日无复发" not in text
+        assert "📌 明日执行" in text
+
+    def test_prev_review_lookup(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(fcr, "REVIEW_JSON_DIR", tmp_path)
+        (tmp_path / "2026-12-15_final_review.json").write_text(
+            '{"date": "2026-12-15"}', encoding="utf-8"
+        )
+        review, day = fcr._prev_review("2026-12-18")
+        assert day == "2026-12-15" and review["date"] == "2026-12-15"
+        assert fcr._prev_review("2026-12-15") == (None, None)
 
     # ── 买入不符合策略买点 ──
 
@@ -598,6 +631,8 @@ class TestHabitCheck:
             plans={},
             regime="中性",
             tmap={"600000": {"daily_j": 4.4}},
+            prev=_EMPTY_PREV,
+            prev2=_EMPTY_PREV,
         )
         text = "\n".join(lines)
         assert "买入不符合策略买点" not in text and "今日无复发" in text
@@ -624,47 +659,40 @@ class TestHabitCheck:
         assert "买入不符合策略买点" not in text
         assert "unavailable" in text and "今日无复发" not in text
 
-    # ── 应止盈未止盈（保留口径） ──
+    # ── 应止盈未止盈 ──
 
-    def test_profit_take_signal_without_sell_is_called_out(self):
-        """应止盈未止盈：two_bull_profit_take / 影子 plan_tp_scale_out + 无卖出 ⇒ 点名。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
+    def test_profit_take_signal_overdue_is_called_out(self):
+        """前一交易日首次出现双中大阳 / 影子计划止盈、今日未卖 ⇒ 点名。"""
+        text = self._render(
+            [_revalued_row("600000"), _revalued_row("688111")],
+            prev=_prev(
+                _revalued_row(
+                    "600000",
+                    _b1("P2", "分批止盈", [{"signal": "two_bull_profit_take"}]),
+                ),
+                _revalued_row(
+                    "688111", _b1(shadow_signals=[{"signal": "plan_tp_scale_out"}])
+                ),
+            ),
+        )
+        assert text.count("应止盈未止盈") >= 2 and "600000" in text and "688111" in text
+
+    def test_profit_take_today_is_reminder(self):
+        text = self._render(
             [
                 _revalued_row(
                     "600000",
                     _b1("P2", "分批止盈", [{"signal": "two_bull_profit_take"}]),
-                    pnl_pct=0.15,
-                ),
-                _revalued_row(
-                    "688111",
-                    _b1(shadow_signals=[{"signal": "plan_tp_scale_out"}]),
-                    pnl_pct=0.20,
-                ),
-            ],
-            {"rows": []},
-            plans={},
-            regime="中性",
-            tmap={},
+                )
+            ]
         )
-        text = "\n".join(lines)
-        assert text.count("应止盈未止盈") >= 2 and "600000" in text and "688111" in text
+        assert "应止盈未止盈" not in text and "📌 明日执行" in text
 
     # ── 通用 ──
 
     def test_no_signal_says_no_relapse(self):
-        """三类都无命中 ⇒ 如实写「今日无复发」（查了没有，不是没查）。"""
-        lines = []
-        fcr.render_habit_check(
-            lines,
-            [_revalued_row("600000")],
-            {"rows": []},
-            plans={},
-            regime="中性",
-            tmap={},
-        )
-        assert any("今日无复发" in x for x in lines)
+        """都无命中 ⇒ 如实写「今日无复发」（查了没有，不是没查）。"""
+        assert "今日无复发" in self._render([_revalued_row("600000")])
 
     def test_missing_rows_degrades_fail_closed(self):
         """⚠️ execution_review 缺 `rows` ⇒ 降级如实报「未执行检查」，
@@ -692,7 +720,7 @@ class TestHabitCheck:
         )
         text = "\n".join(lines)
         assert "unavailable" in text and "当日成交待确认" in text
-        assert "扛单不止损" not in text and "今日无复发" not in text
+        assert "出场规则已触发未执行" not in text and "今日无复发" not in text
 
     def test_trade_status_text_distinguishes_unknown_from_confirmed_no_trade(self):
         assert fcr._trade_status_text([], {"no_trades_confirmed": False}).startswith(
@@ -1002,3 +1030,44 @@ def test_account_market_value_mismatch_blocks_position():
         account={"total_market_value": 2000.0, "holdings": [{}]},
     )
     assert actual is None and "市值" in text and "不一致" in text
+
+
+class TestNextDayPlanSection:
+    """§6 明日计划（v0.701）：next_day_plan 摘要回到正文；只列有动作的持仓。"""
+
+    def test_renders_actions_and_counts_rest(self):
+        lines: list[str] = []
+        fcr.render_next_day_plan(
+            lines,
+            {
+                "total_position_range": "60%-80%",
+                "new_position_permission": "允许",
+                "forbidden_actions": ["空头期买入"],
+                "holding_plans": [
+                    {
+                        "code": "600000",
+                        "name": "甲",
+                        "priority": "P0",
+                        "direction": "止损/清仓评估",
+                        "reduction_pct_of_holding": [100, 100],
+                        "trigger": "持有盈亏 -10.5% 达到 -10% 硬风控阈值",
+                    },
+                    {
+                        "code": "600001",
+                        "name": "乙",
+                        "priority": "P3",
+                        "direction": "条件持有",
+                    },
+                ],
+            },
+        )
+        text = "\n".join(lines)
+        assert "## 6. 明日计划" in text and "60%-80%" in text and "允许" in text
+        assert "禁止动作：空头期买入" in text
+        assert "P0 600000 甲：止损/清仓评估，建议减仓 100%" in text
+        assert "其余 1 只持仓" in text and "600001" not in text
+
+    def test_missing_plan_degrades(self):
+        lines: list[str] = []
+        fcr.render_next_day_plan(lines, {})
+        assert any("unavailable" in x for x in lines)

@@ -21,7 +21,7 @@
 | L2 | 控制短线试错密度 | 2026-06 亏损集中 | ⚠️ 未记录（仅「2026-06」） | `仅人工约束` | 无「单周开仓次数上限」类机制；「密度过高」没有阈值 | E1 |
 | L3 | 短持有期亏损要被看见 | 持有 20 天以内的交易贡献主要亏损 | ⚠️ 未记录 | `已成机制`（仅检测） | `close_review/weekly_review.py::_loss_structure` 算 `short_loss_share`，记 `rule="short_hold_loss_profile"`；只报告不阻断 | E1 |
 | L4 | 同票连亏要冷却 | 九丰能源等：同一标的连续亏损 | ⚠️ 未记录（「等案例」，几笔不明） | `已成机制`（仅提示） | `close_review/loss_streak.py`（连亏名单）+ `close_review/cooldowns.py`（止损线 −7%、冷却 10 个交易日），日/周/月报各出一节；自动链无买入决策可拦，只提示不拦截（v0.48） | E1 |
-| L5 | 亏损单要处理快（问题不在卖飞） | 卖出后 20 日平均收益为负 | ⚠️ 未记录 | `已成机制`（两侧检测） | 卖飞 `close_review/weekly_review.py::_sell_fly_review`（`rule="sell_fly"`，必报 coverage）；慢止损 `close_review/weekly_review.py::_slow_stops`（`rule="slow_stop_loss"`）；补仓不动止损 `holdings/b1_holding_state.py::_averaged_stop_signals`；向下补仓点名 `close_review/final_close_review.py::_down_add_hits`；月报 R 倍数 `close_review/monthly_review.py::_r_multiples` | E1、E4 |
+| L5 | 亏损单要处理快（问题不在卖飞） | 卖出后 20 日平均收益为负 | ⚠️ 未记录 | `已成机制`（两侧检测） | 卖飞 `close_review/weekly_review.py::_sell_fly_review`（必报 coverage；🔄 v0.701 起只显示、不再记 `sell_fly` 规则，是否按规则卖看操作反事实附录）；慢止损 `close_review/weekly_review.py::_slow_stops`（`rule="slow_stop_loss"`）；补仓不动止损 `holdings/b1_holding_state.py::_averaged_stop_signals`；向下补仓点名 `close_review/final_close_review.py::_down_add_hits`；月报 R 倍数 `close_review/monthly_review.py::_r_multiples` | E1、E4 |
 | L6 | 风控权重高于买入 | —（原则性） | — | `已成机制` | `market_timing/chief_decision_report.py` 高优先风险覆盖 B1 动作；`holdings/b1_holding_state.py` 的 `allow_signal_override_hard_risk = False` | E1 |
 | L7 | 「止损偏慢」读作亏损深度超线，不代表拖得久 | 读 `_slow_stops` 源码：判据只有 `pnl_pct <= -7%`，不看 `hold_days` | 不适用（代码核对） | `已成机制` | `close_review/weekly_review.py::_slow_stops`；口径钉在 `tests/test_extracted_units.py::test_slow_stops_judges_loss_depth_only` | E2 |
 
@@ -37,8 +37,10 @@
       （2026-09-05 前产物在 artifacts/reports/ 旧位置）
       · facts        win_rate_pct / profit_loss_ratio / avg_hold_days / gross_pnl …
       · execution_issues / strategy_issues / environment_issues
-        rule 受控词表：slow_stop_loss / unplanned_trade / sell_fly / short_hold_loss_profile /
-                       no_trade_confirmation_missing / wrong_advice_direction / adverse_market_environment
+        rule 受控词表：slow_stop_loss / unplanned_trade / short_hold_loss_profile /
+                       no_trade_confirmation_missing
+        🔄 v0.701 停用：sell_fly（只显示）/ wrong_advice_direction / adverse_market_environment（每日建议次日涨跌检验撤下）；
+           2026-12-21 前的周报 JSON 里仍可能出现，引用时注明是旧口径
 
 **样本量必须写。** 不知道就写 **⚠️ 未记录**，不要编（L1~L5 当初都没记样本量，这是它们最大的弱点）。
 
@@ -117,4 +119,12 @@
 - **样本量**：不适用（规则核对，非统计结论）。
 - **处理**（owner 2026-12-11「按你的建议来」）：v0.682 补仓不动止损（首次买入的止损价跌破 → P1）+ 向下补仓点名；v0.683 月报加 R 倍数，≤−1R 的笔数直接读出止损偏慢。
 - **约束变化**：L5 机制位置补三处代码。
+
+### E5 · 2026-12-21 · 复盘机制失真 review（owner「开始吧」）
+
+- **观察**：复盘在用结果评决策——周报拿次日指数涨跌给每日建议打分；「卖飞」拿事后最高点衡量卖点；1700「扛单」在今日收盘刚越线就点名（来不及卖），且按影子计划止损价 / −7% 判，−10% 止损与 BBI 两日跌破清仓都没查；周报「计划外」对照的 next_day_plan 从 v0.613 起不在正文显示。
+- **事实**：B1 收益集中在少数几次市场级底部（`governance/research/b1_return_concentration.md`：B 段最好 1 周占 B0 总收益 67%），一天的涨跌与一笔交易的事后最高点都不是评判决策的标准。
+- **样本量**：不适用（口径核对，非统计结论）。
+- **处理（v0.701）**：撤下每日建议次日涨跌检验及两条归因规则；卖飞只显示；1700 改按 live 出场 / 止盈信号「前一交易日已触发、今日未卖」判，今日新触发只作明日提醒；明日计划摘要回到 1700 正文 §6。
+- **约束变化**：L5 机制位置注明卖飞只显示；rule 受控词表停用三项。后续（待做）：日报加市场阶段与目标仓位差、漏买，周报加仓位 vs 阶段与盈亏拆分，月报改用账户快照的真实权益曲线。
 

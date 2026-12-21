@@ -29,10 +29,11 @@
   B1 轨迹取本周各日 b1_holding_state 的 final_priority/final_action。
 - 组合轨迹：revalued_positions 合计的每日总仓位/持仓市值；组合周收益 =
   首尾可得日市值比（不含现金/费用）；最大回撤按日市值序列；基准为上证每日涨跌复利。
-- 每日建议事后检验：chief_decision 的市场状态/开仓权限分类为偏防守/偏进攻/中性；
-  防守+次日跌 = 正确，防守+次日涨 = 失误（进攻对称）；中性不判定；次日行情缺失 = 待验证。
-- 归因补充：组合周收益为负且存在建议失误 → [策略] wrong_advice_direction；
-  组合周收益为负但有方向的建议全部正确 → [策略环境] adverse_market_environment。
+- 🔄 每日建议事后检验（防守 + 次日跌 = 正确）与 wrong_advice_direction / adverse_market_environment 归因
+  v0.701 撤下（owner 2026-12-21）：一天的指数涨跌是噪声，B1 收益几周才兑现且集中在少数几周，拿次日涨跌给建议打分
+  会把运气记成对错。建议是否被执行仍由计划内 / 计划外与操作反事实附录衡量。
+- 卖飞（v0.701 起只显示、不作缺陷）：拿事后最高点衡量卖点，任何按规则的出场都会经常「卖飞」；
+  是否按规则卖由操作反事实附录（同一笔严格按规则 vs 实际）衡量。
 
 盈亏口径：全台账 FIFO 配对（买入可早于本周），平仓单按 (代码, 卖出日) 聚合；
 毛盈亏 = Σ(卖价 - 买入成本) * 数量；净盈亏 = 毛盈亏合计 - **已平仓对应费用**
@@ -759,70 +760,6 @@ def portfolio_trajectory(
     }
 
 
-def classify_advice(market_state: str | None, permission: str | None) -> str:
-    """建议方向分类：bearish / bullish / neutral（确定性关键词规则）。"""
-    text = f"{market_state or ''} {permission or ''}"
-    if any(w in text for w in ("进攻", "积极", "偏多")):
-        return "bullish"
-    if any(w in text for w in ("防守", "谨慎", "偏弱", "禁止")):
-        return "bearish"
-    return "neutral"
-
-
-def advice_review(
-    base: Path,
-    trading_days: list[str],
-    sse_map: dict[str, dict],
-    next_trading_day,
-    unavailable: list[str],
-) -> dict:
-    """板块3：每日建议事后检验。
-
-    判定规则：bearish 建议 + 次日下跌 = 正确；bearish + 次日上涨 = 失误；
-    bullish 对称；neutral = 不判定；次日行情缺失 = 待验证。
-    """
-    rows = []
-    for d in trading_days:
-        chief = load_json(
-            data_dir(base) / "decisions" / f"{d}_chief_decision.json", None
-        )
-        if not isinstance(chief, dict):
-            rows.append({"date": d, "available": False, "verdict": "unavailable"})
-            continue
-        direction = classify_advice(
-            chief.get("market_state"), chief.get("new_position_permission")
-        )
-        nxt = next_trading_day(d)
-        chg = sse_change(sse_map, nxt) if nxt else None
-        if direction == "neutral":
-            verdict = "中性不判定"
-        elif chg is None:
-            verdict = "待验证"
-        elif (direction == "bearish" and chg < 0) or (
-            direction == "bullish" and chg > 0
-        ):
-            verdict = "正确"
-        else:
-            verdict = "失误"
-        rows.append(
-            {
-                "date": d,
-                "available": True,
-                "market_state": chief.get("market_state"),
-                "market_score": chief.get("market_score"),
-                "total_position_range": chief.get("total_position_range"),
-                "new_position_permission": chief.get("new_position_permission"),
-                "direction": direction,
-                "next_day": nxt,
-                "next_day_sse_chg_pct": chg,
-                "verdict": verdict,
-            }
-        )
-    if trading_days and not any(r["available"] for r in rows):
-        unavailable.append("每日建议检验：本周无 chief_decision 数据")
-    return {"rows": rows}
-
-
 # ---------------------------------------------------------------- 归因
 
 
@@ -1031,14 +968,9 @@ def _sell_fly_review(base, closings, strategy_issues, unavailable):
             )
             + ("……" if len(sell_fly_unevaluated) > 5 else "")
         )
-    if sell_fly:
-        strategy_issues.append(
-            {
-                "rule": "sell_fly",
-                "summary": f"卖飞候选 {len(sell_fly)} 单：后续 MFE 超卖出价 {SELL_FLY_PCT * 100:.0f}% 以上",
-                "evidence": sell_fly,
-            }
-        )
+    # 🔄 v0.701：卖飞只显示（facts.sell_fly_* 与正文），不再记 strategy_issues 的 sell_fly 规则——
+    # 事后最高点不是评判卖点的标准；strategy_issues 参数保留供调用兼容。
+    del strategy_issues
     return sell_fly, sell_fly_unevaluated, sell_fly_evaluated, sell_fly_coverage
 
 
@@ -1256,53 +1188,6 @@ def _week_pnl_stats(all_trades: list[dict], week: dict, unavailable: list[str]) 
     }
 
 
-def _attribute_advice_outcome(
-    strategy_issues: list[dict],
-    environment_issues: list[dict],
-    advice: dict,
-    portfolio: dict,
-) -> None:
-    """归因：建议检验 vs 组合结果（规则命中就地 append 到两个 issues 列表）。"""
-    advice_wrong = [r for r in advice["rows"] if r.get("verdict") == "失误"]
-    advice_correct = [r for r in advice["rows"] if r.get("verdict") == "正确"]
-    week_ret = portfolio["week_return_pct"]
-    if week_ret is not None and week_ret < 0:
-        if advice_wrong:
-            strategy_issues.append(
-                {
-                    "rule": "wrong_advice_direction",
-                    "summary": (
-                        f"组合周收益 {week_ret}% 为负，且 {len(advice_wrong)} 天操作建议方向失误"
-                        f"（{', '.join(r['date'] for r in advice_wrong)}），亏损含可避免部分"
-                    ),
-                    "evidence": [
-                        {
-                            "date": r["date"],
-                            "market_state": r["market_state"],
-                            "next_day": r["next_day"],
-                            "next_day_sse_chg_pct": r["next_day_sse_chg_pct"],
-                        }
-                        for r in advice_wrong
-                    ],
-                }
-            )
-        elif advice_correct:
-            environment_issues.append(
-                {
-                    "rule": "adverse_market_environment",
-                    "summary": (
-                        f"组合周收益 {week_ret}% 为负，但 {len(advice_correct)} 天有方向的建议全部正确，"
-                        "亏损归因于市场环境而非执行/建议失误"
-                    ),
-                    "evidence": {
-                        "week_return_pct": week_ret,
-                        "benchmark_week_pct": portfolio["benchmark_week_pct"],
-                        "correct_days": [r["date"] for r in advice_correct],
-                    },
-                }
-            )
-
-
 def _weekly_facts(
     trade: dict,
     pnl: dict,
@@ -1316,7 +1201,6 @@ def _weekly_facts(
     risk_levels: dict,
     daily_reviews: dict,
     portfolio: dict,
-    advice: dict,
 ) -> dict:
     """汇总 facts 字典（周报头部与各节的量化指标，一次出齐）。"""
     sell_fly, sell_fly_unevaluated, sell_fly_evaluated, sell_fly_coverage = sell_fly_out
@@ -1360,12 +1244,6 @@ def _weekly_facts(
         "risk_levels": risk_levels,
         "daily_review_days": sorted(daily_reviews),
         "portfolio_week_return_pct": portfolio["week_return_pct"],
-        "advice_correct_count": len(
-            [r for r in advice["rows"] if r.get("verdict") == "正确"]
-        ),
-        "advice_wrong_count": len(
-            [r for r in advice["rows"] if r.get("verdict") == "失误"]
-        ),
     }
 
 
@@ -1427,34 +1305,13 @@ def build_weekly_review(base: Path, day: str) -> dict:
     sse_start = (date.fromisoformat(week["start"]) - timedelta(days=7)).isoformat()
     sse_end = (date.fromisoformat(week["end"]) + timedelta(days=7)).isoformat()
     sse_map = sse_daily_map(base, sse_start, sse_end)
-    td_extended = trading_days_of_week(
-        base,
-        days
-        + [
-            (date.fromisoformat(week["end"]) + timedelta(days=i)).isoformat()
-            for i in range(1, 8)
-        ],
-    )
-
-    def next_trading_day(day: str) -> str | None:
-        cursor = date.fromisoformat(day) + timedelta(days=1)
-        for _ in range(7):
-            if td_extended.get(cursor.isoformat()):
-                return cursor.isoformat()
-            cursor += timedelta(days=1)
-        return None
-
     # --- 板块2：组合与账户轨迹 ---
     portfolio = portfolio_trajectory(
         days, trading_days, daily_reviews, sse_map, unavailable
     )
 
-    # --- 板块3：每日建议事后检验 ---
-    advice = advice_review(base, trading_days, sse_map, next_trading_day, unavailable)
-
-    # --- 归因：建议检验 vs 组合结果 ---
+    # 🔄 v0.701：每日建议事后检验（次日涨跌）与对应归因撤下；environment_issues 键保留（空）供读方兼容。
     environment_issues: list[dict] = []
-    _attribute_advice_outcome(strategy_issues, environment_issues, advice, portfolio)
 
     facts = _weekly_facts(
         trade,
@@ -1469,7 +1326,6 @@ def build_weekly_review(base: Path, day: str) -> dict:
         risk_levels,
         daily_reviews,
         portfolio,
-        advice,
     )
 
     # 连亏检查用 **closings_all（全台账）** 而不是本周切片 —— 连亏是跨周的事实，
@@ -1493,7 +1349,6 @@ def build_weekly_review(base: Path, day: str) -> dict:
         "unavailable": unavailable,
         "holding_performance": holdings_section,
         "portfolio": portfolio,
-        "advice_review": advice,
         "details": {
             "trades": trade["week_trades"],
             "closings": pnl["closings"],
@@ -1760,32 +1615,12 @@ def _render_discipline(lines: list[str], review: dict) -> None:
             )
 
 
-def _render_advice(lines: list[str], review: dict) -> None:
-    """## 6. 每日建议事后检验。"""
-    lines += ["", "## 6. 每日建议事后检验", ""]
-    advice_rows = [r for r in review["advice_review"]["rows"] if r["available"]]
-    if advice_rows:
-        lines += [
-            "| 日期 | 市场状态 | 评分 | 仓位建议 | 方向 | 次日上证 | 检验结论 |",
-            "|---|---|---|---|---|---:|---|",
-        ]
-        direction_text = {"bearish": "偏防守", "bullish": "偏进攻", "neutral": "中性"}
-        for r in advice_rows:
-            lines.append(
-                f"| {r['date']} | {r['market_state']} | {r['market_score']} | "
-                f"{r['total_position_range']} | {direction_text[r['direction']]} | "
-                f"{r['next_day'] or 'unavailable'} {_or_na(r['next_day_sse_chg_pct'], '%')} | {r['verdict']} |"
-            )
-    else:
-        lines.append("- `unavailable`：本周无每日总控决策数据。")
-
-
 def _render_strategy(lines: list[str], review: dict) -> None:
-    """## 7. 策略有效性（卖飞覆盖率/短持有亏损/空头背景）。"""
+    """## 6. 策略有效性（描述：卖出后走势 / 短持有亏损 / 空头背景）。"""
     f = review["facts"]
-    lines += ["", "## 7. 策略有效性", ""]
+    lines += ["", "## 6. 策略有效性（描述）", ""]
     lines.append(
-        f"- 卖飞候选（后续 MFE 超卖出价 {SELL_FLY_PCT * 100:.0f}%）：{f['sell_fly_count']} 单；"
+        f"- 卖出后走势（只显示，不作缺陷；是否按规则卖见操作反事实附录）：后续 MFE 超卖出价 {SELL_FLY_PCT * 100:.0f}% 的 {f['sell_fly_count']} 单；"
         f"审计覆盖 {f.get('sell_fly_evaluated_count', 0)}/{f['closing_count']} 单"
         f"（{_or_na(f.get('sell_fly_coverage_pct'), '%')}），"
         f"无法评估 {len(f['sell_fly_unevaluated'])} 单"
@@ -1802,8 +1637,8 @@ def _render_strategy(lines: list[str], review: dict) -> None:
 
 
 def _render_attribution(lines: list[str], review: dict) -> None:
-    """## 8. 归因汇总（规则命中清单）：执行 → 策略 → 策略环境。"""
-    lines += ["", "## 8. 归因汇总（规则命中清单）", ""]
+    """## 7. 归因汇总（规则命中清单）：执行 → 策略 → 策略环境。"""
+    lines += ["", "## 7. 归因汇总（规则命中清单）", ""]
     all_issues = (
         review["execution_issues"]
         + review["strategy_issues"]
@@ -1820,8 +1655,8 @@ def _render_attribution(lines: list[str], review: dict) -> None:
 
 
 def _render_unavailable(lines: list[str], review: dict) -> None:
-    """## 9. 数据缺口声明。"""
-    lines += ["", "## 9. 数据缺口声明", ""]
+    """## 8. 数据缺口声明。"""
+    lines += ["", "## 8. 数据缺口声明", ""]
     if review["unavailable"]:
         for u in review["unavailable"]:
             lines.append(f"- `unavailable`：{u}")
@@ -1839,7 +1674,6 @@ def render_markdown(review: dict) -> str:
     _render_streak_cooldown(lines, review)
     _render_unmatched(lines, review)
     _render_discipline(lines, review)
-    _render_advice(lines, review)
     _render_strategy(lines, review)
     _render_attribution(lines, review)
     _render_unavailable(lines, review)

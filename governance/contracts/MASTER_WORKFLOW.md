@@ -137,13 +137,15 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 
 ### 固定结构（v0.613）
 
-1. 当日交易记录 review：保留原「今日纪律检查」的扛单不止损、买入不符合策略买点、应止盈未止盈三类内容；不再展示计划/执行对账表
+1. 当日交易记录 review（v0.701 改口径）：出场规则（−10% 止损、连续 2 日收盘跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价，信号单源 `b1_holding_state`）与止盈信号按**收盘触发、下一交易日执行**判——前一交易日已触发、今日未卖才算「已触发未执行」，今日新触发只列「📌 明日执行」；减仓 / 止盈类只在首次触发的下一交易日判；买入不符合策略买点（空头期买入 / J≥13 / 向下补仓）不变；不展示计划/执行对账表。🔄 v0.136 口径（今日收盘越过影子计划止损价或 −7% 当天就点名「扛单」）撤销
 2. 新闻、政策、风向与舆情，以及财联社重点栏目文章链接；末尾「美股重要动态」小节（口径同 0905，窗口 = 当日 08:50～17:00，左闭右开）；其后「美股 AI 事件 × A 股异动」小节（v0.676，TODO #139）：消息日 = 美股 AI 消息后 A 股第一个能反应的交易日（15:00 前发布算当天），对象由市场选出（消息日起进过板块涨幅榜前 10 的板块 + 其成分股里涨停 / 量比 ≥2 / 60 日收盘新高的前 20 只），记起点比消息日早几天；消息日写 pre、第 5 根写 post 到 `data/news/us_ai_event_windows.jsonl`；只展示，不影响交易权限，异常只 WARN
 3. 大盘、资金与市场许可：3.1 指数结构新增科创综指（000680.SH，仅展示，不改变原四指数评分）；3.2 展示真实宽度、成交额、涨跌停/炸板率并合并 CZ 市场温度，auto 仅作质量标记不得冒充读数
 4. 板块题材涨跌幅榜（市场温度已移至 3.2）
 5. 持仓逐只诊断与仓位审计：展示收盘市值合计；缺可信账户权益时仓位与超限判定明确待确认
 
-🔄 原「今日计划与实际执行」表和「6. 下一交易日条件化交易计划」正文自 v0.613 起删除；`next_day_plan` 仍保留在机器接口 JSON 中供下游使用。
+6. 明日计划（v0.701）：`next_day_plan` 摘要——总仓位区间、新开仓权限、禁止动作、有动作（P0~P2）的持仓；周报「计划内 / 计划外」对照的就是这份计划
+
+🔄 原「今日计划与实际执行」表和「6. 下一交易日条件化交易计划」长版正文自 v0.613 起删除；v0.701 只恢复摘要（§6），`next_day_plan` 照旧写机器接口 JSON。
 
 （v0.136 起删除原 §7 纪律偏差与规则有效性、§8 数据时效与风险提示、§9 数据来源三节
 ——可审计块 report_id/策略版本/输入清单已在报告头部。）
@@ -201,7 +203,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 
 ### 实现状态（2026-07-19 起）
 
-由 `src/custos/pipeline/close_review/weekly_review.py` 确定性生成，cron `f15c0d06`（每周六 10:07）触发，LLM 仅基于脚本事实写归因总结。已覆盖：交易明细与 FIFO 平仓盈亏、计划内/外交易、止损合规（-7% 线）、无交易确认完备性、卖飞分析（MFE）、持有期画像、0AMV 背景、执行/策略归因规则命中。**操作反事实附录（v0.424）**：报告末尾默认附「同一笔买入严格按规则操作 vs 实际」小节（`trade_cf_section` 子进程调研究 CLI `trade_counterfactual --period 本周`，fail-soft，明细 JSON 落 `artifacts/logs/trade_counterfactual/`）；也可随时手动跑 `uv run python -m custos.research trade_counterfactual [--period S E | --start/--end]`。未覆盖（待后续）：A/B/C/D 池迁移（候选池重建后）、组合回撤曲线、报告准时率、下周情景与风险预算（由 LLM 总结部分承担）。
+由 `src/custos/pipeline/close_review/weekly_review.py` 确定性生成，cron `f15c0d06`（每周六 10:07）触发，LLM 仅基于脚本事实写归因总结。已覆盖：交易明细与 FIFO 平仓盈亏、计划内/外交易、止损合规（-7% 线）、无交易确认完备性、卖出后走势（MFE，v0.701 起只显示、不作缺陷）、持有期画像、0AMV 背景、执行/策略归因规则命中。🔄 v0.701 撤下「每日建议事后检验」（防守 + 次日跌 = 正确）及 `wrong_advice_direction` / `adverse_market_environment` 归因：一天的指数涨跌是噪声，B1 收益集中在少数几周，拿次日涨跌打分会把运气记成对错。**操作反事实附录（v0.424）**：报告末尾默认附「同一笔买入严格按规则操作 vs 实际」小节（`trade_cf_section` 子进程调研究 CLI `trade_counterfactual --period 本周`，fail-soft，明细 JSON 落 `artifacts/logs/trade_counterfactual/`）；也可随时手动跑 `uv run python -m custos.research trade_counterfactual [--period S E | --start/--end]`。未覆盖（待后续）：A/B/C/D 池迁移（候选池重建后）、组合回撤曲线、报告准时率、下周情景与风险预算（由 LLM 总结部分承担）。
 
 ---
 

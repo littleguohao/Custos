@@ -434,13 +434,15 @@ class StrategyRuleTests(unittest.TestCase):
         return base
 
     def test_sell_fly_hit(self):
+        """v0.701：卖飞只显示（facts 计数 + 正文），不再记 strategy_issues 的 sell_fly 规则。"""
         import tempfile
 
         with tempfile.TemporaryDirectory() as td:
             review = wr.build_weekly_review(self.sell_fly_base(td, 20.0), "2026-07-15")
-            hits = [i for i in review["strategy_issues"] if i["rule"] == "sell_fly"]
-            self.assertEqual(len(hits), 1)
-            self.assertEqual(hits[0]["evidence"][0]["implied_mfe_price"], 12.0)
+            self.assertEqual(review["facts"]["sell_fly_count"], 1)
+            self.assertNotIn("sell_fly", [i["rule"] for i in review["strategy_issues"]])
+            md = wr.render_markdown(review)
+            self.assertIn("卖出后走势（只显示，不作缺陷", md)
 
     def test_sell_fly_miss(self):
         import tempfile
@@ -921,89 +923,28 @@ class PortfolioTrajectoryTests(unittest.TestCase):
             self.assertEqual(len(pf["partial_notes"]), 1)
 
 
-class AdviceReviewTests(unittest.TestCase):
-    def build_advice_base(self, td: str, chg_0714: float) -> Path:
-        """07-14 次日涨跌可配；其余固定：07-15 -2%、07-16 -3%、07-17 -3.05%。"""
-        base = make_base(Path(td))
-        write_meta(base, {d: True for d in WEEK_DAYS})
-        write_chief(base, "2026-07-13", "防守", "禁止")
-        write_chief(base, "2026-07-14", "防守", "仅观察，不得加仓")
-        write_chief(base, "2026-07-15", "震荡偏弱", "仅观察，不得加仓")
-        write_chief(base, "2026-07-16", "防守", "禁止")
-        write_chief(base, "2026-07-17", "防守", "禁止")
-        write_market_timing(base, "2026-07-14", "20260714", 100.0, chg_0714)
-        write_market_timing(base, "2026-07-15", "20260715", 98.0, -2.0)
-        write_market_timing(base, "2026-07-16", "20260716", 95.0, -3.0)
-        write_market_timing(base, "2026-07-17", "20260717", 92.0, -3.05)
-        # 组合周收益为负（两天可得，100 → 95）
-        write_full_review(
-            base, "2026-07-16", [revalued("600000", "A", 10.0, 0.5, 100.0, 0.0, 10.0)]
-        )
-        write_full_review(
-            base, "2026-07-17", [revalued("600000", "A", 9.5, 0.5, 95.0, -0.05, 10.0)]
-        )
-        return base
+class AdviceReviewRetiredTests(unittest.TestCase):
+    """🔄 v0.701：每日建议事后检验（次日涨跌）与 wrong_advice_direction / adverse_market_environment 归因撤下。"""
 
-    def test_verdicts(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as td:
-            review = wr.build_weekly_review(
-                self.build_advice_base(td, 1.0), "2026-07-15"
-            )
-            verdicts = {
-                r["date"]: r["verdict"] for r in review["advice_review"]["rows"]
-            }
-            self.assertEqual(verdicts["2026-07-13"], "失误")  # 防守 + 次日 +1.0%
-            self.assertEqual(verdicts["2026-07-14"], "正确")  # 防守 + 次日 -2.0%
-            self.assertEqual(
-                verdicts["2026-07-15"], "正确"
-            )  # 震荡偏弱(bearish) + 次日 -3.0%
-            self.assertEqual(verdicts["2026-07-16"], "正确")  # 防守 + 次日 -3.05%
-            self.assertEqual(verdicts["2026-07-17"], "待验证")  # 次日 07-20 无数据
-
-    def test_wrong_advice_attribution(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as td:
-            review = wr.build_weekly_review(
-                self.build_advice_base(td, 1.0), "2026-07-15"
-            )
-            self.assertIn(
-                "wrong_advice_direction", [i["rule"] for i in review["strategy_issues"]]
-            )
-            self.assertEqual(review["environment_issues"], [])
-
-    def test_environment_attribution_when_all_correct(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as td:
-            review = wr.build_weekly_review(
-                self.build_advice_base(td, -1.0), "2026-07-15"
-            )
-            env = [i["rule"] for i in review["environment_issues"]]
-            self.assertEqual(env, ["adverse_market_environment"])
-            self.assertNotIn(
-                "wrong_advice_direction", [i["rule"] for i in review["strategy_issues"]]
-            )
-
-    def test_missing_chief_degrades(self):
+    def test_no_advice_section_or_rules(self):
         import tempfile
 
         with tempfile.TemporaryDirectory() as td:
             base = make_base(Path(td))
             write_meta(base, {d: True for d in WEEK_DAYS})
+            write_chief(base, "2026-07-13", "防守", "禁止")
             review = wr.build_weekly_review(base, "2026-07-15")
-            rows = review["advice_review"]["rows"]
-            self.assertEqual(len(rows), 5)
-            self.assertTrue(all(r["verdict"] == "unavailable" for r in rows))
-            self.assertTrue(any("每日建议检验" in u for u in review["unavailable"]))
-
-    def test_classify_advice(self):
-        self.assertEqual(wr.classify_advice("防守", "禁止"), "bearish")
-        self.assertEqual(wr.classify_advice("震荡偏弱", "仅观察"), "bearish")
-        self.assertEqual(wr.classify_advice("进攻", "允许"), "bullish")
-        self.assertEqual(wr.classify_advice("震荡", "仅观察"), "neutral")
+            self.assertNotIn("advice_review", review)
+            rules = [
+                i["rule"]
+                for i in review["strategy_issues"] + review["environment_issues"]
+            ]
+            self.assertNotIn("wrong_advice_direction", rules)
+            self.assertNotIn("adverse_market_environment", rules)
+            md = wr.render_markdown(review)
+            self.assertNotIn("每日建议事后检验", md)
+            self.assertIn("## 6. 策略有效性（描述）", md)
+            self.assertIn("## 8. 数据缺口声明", md)
 
 
 if __name__ == "__main__":

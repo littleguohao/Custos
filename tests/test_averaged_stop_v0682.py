@@ -1,7 +1,7 @@
 """v0.682（owner 2026-12-11「按你的建议来」）：补仓不动止损 + 加仓只加盈利单。
 
 - 补过仓的持仓跌到首次买入时的计划止损价 ⇒ live P1「原止损位减仓评估」（averaged_stop_breach）；
-- 1700 扛单判读按首次买入的止损价；当日交易 review 点名「向下补仓」（买入价低于持仓成本）。
+- 1700 出场规则判读用 live 信号 averaged_stop_breach（v0.701 起按前一交易日已触发判）；当日交易 review 点名「向下补仓」（买入价低于持仓成本）。
 """
 
 from __future__ import annotations
@@ -84,9 +84,32 @@ def _buy(price, qty=100.0):
     return {"交易类别": "买入", "成交价格": price, "成交数量": qty}
 
 
-def test_1700_stop_breach_uses_first_stop():
-    hit, basis = fcr._stop_breach(_rv(close=9.2), _AVERAGED)
-    assert hit is True and "9.30" in basis and "补仓不动止损" in basis
+def test_1700_overdue_averaged_stop_breach():
+    """v0.701：1700 按 live 信号判——前一交易日收盘出现 averaged_stop_breach（补仓后跌破首次止损价）、今日未卖 ⇒ 点名。"""
+    prev_row = {
+        **_rv(),
+        "b1_holding_state": {
+            "signals": [{"signal": "averaged_stop_breach"}],
+            "shadow": {"signals": []},
+        },
+    }
+    prev = (
+        {"revalued_positions": [prev_row], "execution_review": {"rows": []}},
+        "2026-12-17",
+    )
+    lines: list[str] = []
+    fcr.render_habit_check(
+        lines,
+        [_rv()],
+        {"rows": []},
+        plans={},
+        regime="做多",
+        tmap={},
+        prev=prev,
+        prev2=({}, "2026-12-16"),
+    )
+    text = "\n".join(lines)
+    assert "出场规则已触发未执行" in text and "补仓后跌破首次买入时的止损价" in text
 
 
 def test_down_add_called_out():

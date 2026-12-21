@@ -177,10 +177,7 @@ ALLOWED = {
         "pipeline/close_review/holdout_tracking.py",
         "_load_jsonl",
     ): "JSONL 读松（坏行跳过），与读单个 JSON 不是一回事",
-    (
-        "pipeline/close_review/weekly_review.py",
-        "next_trading_day",
-    ): "周报内闭包：查 trading_days_of_week 的结果表往后找",
+    # 🔄 weekly_review.next_trading_day 闭包随 v0.701 每日建议次日检验一起删除
     # v0.621 合并后留下的委托（保留原名：模块内调用点 / 测试 patch 点 / 连接卫生钉测的标志名）
     (
         "pipeline/holdings/plan_shadow_ledger.py",

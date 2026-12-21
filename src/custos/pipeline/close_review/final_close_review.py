@@ -815,10 +815,27 @@ def render_holdings(
         )
 
 
-# 「今日纪律检查」扛单不止损的判读口径（v0.136 owner 定稿）：**亏损越过止损线**才算
-# 扛单 —— 优先持仓计划 stop.price（收盘低于计划止损价），无计划用 exit_rules 的
-# loss_reduction −7% 减仓线口径；亏损未越线是正常观察，不是扛单
-# （旧版对所有 P0/P1 信号都报，2026-08-28 改）。
+# 「当日交易记录 review」出场 / 止盈判读口径（v0.701，owner 2026-12-21「开始吧」）：
+# 只按 live 规则引擎 ``holdings.b1_holding_state`` 产出的信号判（阈值单源 exit_rules），**按收盘触发、下一交易日执行**——
+# 前一交易日收盘已触发、今日仍未卖 = 已触发未执行；今日收盘新触发 = 明日执行提醒，不算违规。
+# 🔄 v0.136（2026-08-28）口径：今日收盘越过计划止损价 / −7% 线且当日未卖就点名「扛单」——今日收盘才越线的根本来不及卖，
+# 计划止损价又是影子计划口径（不是 live）；只看 −7%，−10% 止损与 BBI 两日跌破清仓都没查。
+
+#: 清仓类出场规则（一次触发即应清掉；仍持有即未执行）
+FULL_EXIT_SIGNALS = {
+    "hard_loss": "−10% 止损",
+    "bbi_two_close_breach": "连续 2 日收盘跌破 BBI 清仓",
+}
+#: 减仓 / 止盈类（触发当天的下一交易日卖出一部分即算执行；之后状态持续不再重复点名）
+PARTIAL_EXIT_SIGNALS = {
+    "loss_reduction": "−7% 减仓",
+    "averaged_stop_breach": "补仓后跌破首次买入时的止损价",
+}
+TP_SIGNALS = {
+    "two_bull_profit_take": "双中大阳分批止盈",
+    "plan_tp_scale_out": "影子计划分批止盈",
+}
+PREV_REVIEW_LOOKBACK_DAYS = 10
 
 
 def _sold_codes(execution: dict):
@@ -833,35 +850,6 @@ def _sold_codes(execution: dict):
         for t in row.get("actual_trades") or []
         if t.get("交易类别") == "卖出"
     }
-
-
-def _stop_breach(row: dict, plan: dict | None):
-    """扛单判读 → (是否越线, 依据)；数据不足返回 (None, '')，由调用方计入「无法判读」。
-
-    v0.682：补过仓的持仓按首次买入时的止损价判（补仓不动止损，``first_stop_price``）。"""
-    stop = (plan or {}).get("stop") or {}
-    first = first_stop_price(plan)
-    price = first if first is not None else optional_finite(stop.get("price"))
-    basis = (
-        "首次买入时的止损价，补仓不动止损"
-        if first is not None
-        else (stop.get("basis") or "持仓计划")
-    )
-    close = row.get("close")
-    if price is not None:
-        if close is None:
-            return None, ""
-        return (
-            close < price,
-            f"收盘 {close:.2f} 低于计划止损价 {price:.2f}（{basis}）",
-        )
-    pnl = row.get("pnl_pct")
-    if pnl is None:
-        return None, ""
-    return (
-        pnl <= LOSS_REDUCTION_PCT,
-        f"持仓盈亏 {pnl:+.1%} 越过 loss_reduction −7% 减仓线（无持仓计划，exit_rules 口径）",
-    )
 
 
 def _buy_point_hits(execution: dict, regime, tmap: dict):
@@ -934,43 +922,104 @@ def _down_add_hits(execution: dict, revalued: list) -> list:
     return hits
 
 
-def _tp_basis(row: dict) -> list:
-    """不止盈依据：双中大阳分批止盈（two_bull_profit_take）或影子计划分批止盈。"""
-    b1 = row["b1_holding_state"]
-    reasons = []
-    if any(s.get("signal") == "two_bull_profit_take" for s in b1.get("signals") or []):
-        reasons.append("双中大阳分批止盈（two_bull_profit_take）")
-    shadow = b1.get("shadow") or {}
-    if any(s.get("signal") == "plan_tp_scale_out" for s in shadow.get("signals") or []):
-        reasons.append("影子计划分批止盈（plan_tp_scale_out）")
-    return reasons
+def _prev_review(day: str) -> tuple[dict | None, str | None]:
+    """最近一份早于 day 的 final_review JSON（向回最多 10 个自然日）→ (review, 日期)；找不到 (None, None)。"""
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    cursor = date.fromisoformat(str(day)[:10]) - timedelta(days=1)
+    for _ in range(PREV_REVIEW_LOOKBACK_DAYS):
+        data = read_json_or(
+            REVIEW_JSON_DIR / f"{cursor.isoformat()}_final_review.json", None
+        )
+        if isinstance(data, dict):
+            return data, cursor.isoformat()
+        cursor -= timedelta(days=1)
+    return None, None
+
+
+def _rule_signal_map(revalued: list | None) -> dict[str, set[str]]:
+    """持仓行 → {裸代码: 命中的出场 / 止盈信号名}（含影子计划止盈；港股不判）。"""
+    known = {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS, *TP_SIGNALS}
+    out: dict[str, set[str]] = {}
+    for row in revalued or []:
+        if not row.get("a_share", True):
+            continue
+        b1 = row.get("b1_holding_state") or {}
+        names = {x.get("signal") for x in b1.get("signals") or []}
+        names |= {
+            x.get("signal") for x in (b1.get("shadow") or {}).get("signals") or []
+        }
+        hit = {n for n in names if n in known}
+        if hit:
+            out[bare(row.get("code"))] = hit
+    return out
+
+
+def _label(names) -> str:
+    table = {**FULL_EXIT_SIGNALS, **PARTIAL_EXIT_SIGNALS, **TP_SIGNALS}
+    return "、".join(table[n] for n in sorted(names, key=list(table).index))
 
 
 def _habit_hits(
-    revalued: list, execution: dict, sold: set, plans: dict, regime, tmap: dict
-):
-    """逐票判三类旧习惯复发 → (扛单不止损, 买入违规, 应止盈未止盈, 无法判读) 四份名单。"""
-    stop_hits, tp_hits, unknown = [], [], []
-    for row in revalued:
-        if not row.get("a_share", True):
-            continue  # 港股：B1 / 止损线口径不覆盖（v0.635）
-        if row["code"] in sold:
-            continue  # 当日已卖 ⇒ 不算扛单/不止盈
-        name = row["name"] or row["code"]
-        breached, basis = _stop_breach(row, (plans or {}).get(row["code"]))
-        if breached is None:
-            unknown.append((row["code"], name))
-        elif breached:
-            stop_hits.append((row["code"], name, basis))
-        tp = _tp_basis(row)
-        if tp:
-            tp_hits.append((row["code"], name, "；".join(tp)))
+    revalued: list,
+    execution: dict,
+    sold: set,
+    regime,
+    tmap: dict,
+    prev: tuple[dict | None, str | None] = (None, None),
+    prev2: tuple[dict | None, str | None] = (None, None),
+) -> dict[str, list]:
+    """逐票判读 → {overdue_exit, overdue_tp, new_exit, new_tp, buy, unknown}。
+
+    - 清仓类：前一交易日收盘已触发、今日仍持有且未卖 ⇒ overdue；
+    - 减仓 / 止盈类：只在**首次触发**的下一交易日判——前一交易日触发、再前一份复盘没有，且前一交易日与今日都没卖 ⇒ overdue；
+    - 今日收盘新触发（前一交易日没有）⇒ new（明日执行提醒）；
+    - 找不到前一交易日复盘 ⇒ 不判 overdue，由调用方标 unavailable。"""
+    today = _rule_signal_map(revalued)
+    p_map = _rule_signal_map((prev[0] or {}).get("revalued_positions"))
+    p2_map = _rule_signal_map((prev2[0] or {}).get("revalued_positions"))
+    sold_prev = _sold_codes((prev[0] or {}).get("execution_review") or {}) or set()
+    out: dict[str, list] = {
+        k: [] for k in ("overdue_exit", "overdue_tp", "new_exit", "new_tp", "unjudged")
+    }
+    held = {bare(r.get("code")): r for r in revalued if r.get("a_share", True)}
+    for code, row in held.items():
+        if code in sold:
+            continue
+        name = row.get("name") or code
+        before = p_map.get(code, set())
+        if prev[0] is not None:
+            full = before & set(FULL_EXIT_SIGNALS)
+            part = {
+                n
+                for n in before & {*PARTIAL_EXIT_SIGNALS, *TP_SIGNALS}
+                if prev2[0] is not None
+                and n not in p2_map.get(code, set())
+                and code not in sold_prev
+            }
+            if prev2[0] is None and before & {*PARTIAL_EXIT_SIGNALS, *TP_SIGNALS}:
+                out["unjudged"].append((code, name))
+            exits = full | (part & set(PARTIAL_EXIT_SIGNALS))
+            tps = part & set(TP_SIGNALS)
+            if exits:
+                out["overdue_exit"].append((code, name, _label(exits)))
+            if tps:
+                out["overdue_tp"].append((code, name, _label(tps)))
+        new = today.get(code, set()) - before
+        if new & {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS}:
+            out["new_exit"].append(
+                (code, name, _label(new & {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS}))
+            )
+        if new & set(TP_SIGNALS):
+            out["new_tp"].append((code, name, _label(new & set(TP_SIGNALS))))
     buy_hits, buy_unknown = _buy_point_hits(execution, regime, tmap or {})
     buy_hits += [
         (c, n, b + "，向下补仓（加仓只加盈利单；止损仍按首次买入时的止损价）")
         for c, n, b in _down_add_hits(execution, revalued)
     ]
-    return stop_hits, buy_hits, tp_hits, unknown + buy_unknown
+    out["buy"] = buy_hits
+    out["unknown"] = buy_unknown
+    return out
 
 
 def render_habit_check(
@@ -981,25 +1030,21 @@ def render_habit_check(
     regime=None,
     tmap=None,
     trade_data_unknown=False,
+    prev=(None, None),
+    prev2=(None, None),
 ):
-    """§1 当日交易记录 review（v0.613 改名并提升为独立节）：
-    保留原今日纪律检查的三类判读，不重复计划/执行对账表。
-
-    判读口径：
-    - **扛单不止损**：持仓亏损**越过止损线**（持仓计划 stop.price 优先，无计划用
-      exit_rules loss_reduction −7%）且当日无该票卖出成交；未越线属正常观察不报；
-    - **买入不符合策略买点**：当日买入票 ① 0AMV 空头期买入（空头不买）
-      ② 买入日 J≥13（非 B1 买点）；
-    - **应止盈未止盈**：双中大阳/影子计划止盈信号命中但当日无卖出。
-    数据缺失 fail-closed 如实降级，不冒充「无复发」；
-    计划外交易等执行对账保留在 execution_review 数据层，本节不重复判定。"""
+    """§1 当日交易记录 review（v0.701 改口径，见本节上方注释）：
+    ① 出场规则已触发未执行；② 买入不符合策略买点（空头期买入 / 买入日 J≥13 / 向下补仓）；
+    ③ 应止盈未止盈；另列今日收盘新触发、明日应执行的提醒。数据缺失 fail-closed 如实降级，不冒充「无复发」。
+    ``plans`` 只为调用兼容保留（v0.701 起不再用影子计划止损价判扛单）。"""
+    del plans
     lines += [
         "",
         "## 1. 当日交易记录 review",
         "",
-        "> 判读口径：扛单=亏损越过止损线（计划止损价优先，无计划按 −7% 减仓线）且当日未卖出；"
-        "买入违规=空头期买入 / 买入日 J≥13 / 向下补仓（买入价低于持仓成本）；应止盈未止盈=止盈信号命中且当日未卖出。"
-        "数据缺失如实降级，不冒充无复发。",
+        "> 判读口径（v0.701）：按 live 出场规则（−10% 止损、连续 2 日收盘跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价）"
+        "与止盈信号判，**收盘触发、下一交易日执行**——前一交易日已触发、今日未卖才算未执行；今日新触发只作明日提醒。"
+        "买入违规 = 空头期买入 / 买入日 J≥13 / 向下补仓。数据缺失如实降级，不冒充无复发。",
         "",
     ]
     if trade_data_unknown:
@@ -1015,27 +1060,83 @@ def render_habit_check(
             " —— 本节未执行检查（不等于无复发）。"
         )
         return
-    stop_hits, buy_hits, tp_hits, unknown = _habit_hits(
-        revalued, execution, sold, plans or {}, regime, tmap
-    )
-    if not stop_hits and not buy_hits and not tp_hits and not unknown:
-        lines.append("- 今日无复发：三类旧习惯均未检出（已核对）。")
+    hits = _habit_hits(revalued, execution, sold, regime, tmap, prev=prev, prev2=prev2)
+    violations = hits["overdue_exit"] or hits["buy"] or hits["overdue_tp"]
+    for code, name, basis in hits["overdue_exit"]:
+        lines.append(
+            f"- ⚠ **出场规则已触发未执行**：{code} {name} —— {basis}（{prev[1]} 收盘已触发），今日无该票卖出成交。"
+        )
+    for code, name, basis in hits["buy"]:
+        lines.append(f"- ⚠ **买入不符合策略买点**：{code} {name} —— {basis}。")
+    for code, name, basis in hits["overdue_tp"]:
+        lines.append(
+            f"- ⚠ **应止盈未止盈**：{code} {name} —— {basis}（{prev[1]} 收盘已触发），今日无该票卖出成交。"
+        )
+    if prev[0] is None:
+        lines.append(
+            "- `unavailable`：找不到前一交易日复盘，出场 / 止盈规则是否已延迟执行未判读（不等于无复发）。"
+        )
+    elif hits["unjudged"]:
+        lines.append(
+            "- `unavailable`：再前一份复盘缺失，以下减仓 / 止盈信号是否为首次触发无法判读："
+            + "、".join(f"{c} {n}" for c, n in hits["unjudged"])
+        )
+    if (
+        prev[0] is not None
+        and not violations
+        and not hits["unknown"]
+        and not hits["unjudged"]
+    ):
+        lines.append("- 今日无复发：出场规则、买点、止盈均未检出违规（已核对）。")
+    for code, name, basis in hits["new_exit"]:
+        lines.append(f"- 📌 明日执行：{code} {name} —— 今日收盘触发{basis}。")
+    for code, name, basis in hits["new_tp"]:
+        lines.append(f"- 📌 明日执行：{code} {name} —— 今日收盘出现{basis}信号。")
+    if hits["unknown"]:
+        lines.append(
+            "- `unavailable`：以下买入数据不足，买点判读未执行（不等于无复发）："
+            + "、".join(f"{c} {n}" for c, n in hits["unknown"])
+        )
+
+
+def render_next_day_plan(lines: list, plan: dict | None) -> None:
+    """## 6. 明日计划（v0.701，owner 2026-12-21）：机器接口 ``next_day_plan`` 的摘要回到正文——
+    周报「计划内 / 计划外」用的就是这份计划，不显示等于拿一份没看到的计划判违规。
+    只列总仓位区间、新开仓权限、禁止动作，以及有动作（P0~P2）的持仓；其余持仓只给数量。
+    🔄 v0.613 删除的「6. 下一交易日条件化交易计划」长版不恢复，这里只是摘要。"""
+    lines += ["", "## 6. 明日计划", ""]
+    if not plan:
+        lines.append(
+            "- `unavailable`：本日未生成次日计划（enrichment 缺 next_day_plan）。"
+        )
         return
-    for code, name, basis in stop_hits:
+    lines.append(
+        f"- 总仓位区间：{plan.get('total_position_range') or 'unavailable'}；"
+        f"新开仓权限：{plan.get('new_position_permission') or 'unavailable'}"
+    )
+    forbidden = [str(x) for x in plan.get("forbidden_actions") or [] if x]
+    if forbidden:
+        lines.append("- 禁止动作：" + "；".join(forbidden))
+    rows = plan.get("holding_plans") or []
+    act = [r for r in rows if r.get("priority") in ("P0", "P1", "P2")]
+    for r in act:
+        rng = r.get("reduction_pct_of_holding")
+        red = ""
+        if isinstance(rng, (list, tuple)) and len(rng) == 2 and rng[1]:
+            red = (
+                f"，建议减仓 {rng[0]}%~{rng[1]}%"
+                if rng[0] != rng[1]
+                else f"，建议减仓 {rng[1]}%"
+            )
         lines.append(
-            f"- ⚠️ **扛单不止损**：{code} {name} —— {basis}，但当日无该票卖出成交。"
+            f"- {r.get('priority')} {r.get('code')} {r.get('name') or ''}：{r.get('direction')}{red}"
+            f" —— {r.get('trigger') or ''}"
         )
-    for code, name, basis in buy_hits:
-        lines.append(f"- ⚠️ **买入不符合策略买点**：{code} {name} —— {basis}。")
-    for code, name, basis in tp_hits:
-        lines.append(
-            f"- ⚠️ **应止盈未止盈**：{code} {name} —— 出现{basis}信号，但当日无该票卖出成交。"
-        )
-    if unknown:
-        lines.append(
-            "- `unavailable`：以下标的数据不足，止损线/买点判读未执行（不等于无复发）："
-            + "、".join(f"{c} {n}" for c, n in unknown)
-        )
+    rest = len(rows) - len(act)
+    if rest:
+        lines.append(f"- 其余 {rest} 只持仓：按 B1 规则条件持有，无计划动作。")
+    if not rows:
+        lines.append("- 无持仓计划。")
 
 
 def _input_paths(day: str) -> dict:
@@ -1465,6 +1566,8 @@ def main():
         "",
     ]
     # v0.613：删除计划/执行对账表，原纪律检查提升为「当日交易记录 review」。
+    _prev = _prev_review(day)
+    _prev2 = _prev_review(_prev[1]) if _prev[1] else (None, None)
     render_habit_check(
         lines,
         revalued,
@@ -1473,6 +1576,8 @@ def main():
         regime=regime,
         tmap=tmap,
         trade_data_unknown=trade_data_unknown,
+        prev=_prev,
+        prev2=_prev2,
     )
     render_news(lines, news, evidence=rss_evidence, day=day)
     render_us_market_news(lines, day, session="1700")
@@ -1496,8 +1601,9 @@ def main():
         industry_map=_holding_industry_map(),
     )
 
-    # 预案仍写入机器接口供其他链路使用，但 v0.613 起不在 1700 正文展示。
+    # v0.701：预案摘要回到正文（§6），机器接口照旧写 JSON 供周报计划对照等链路使用。
     next_plan = enrichment.get("next_day_plan") or {}
+    render_next_day_plan(lines, next_plan)
 
     unavailable = list(
         dict.fromkeys(

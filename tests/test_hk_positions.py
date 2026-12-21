@@ -149,10 +149,16 @@ class TestCloseReview:
 
     def test_habit_check_skips_hk(self, ledger):
         rev = _revalue(_account())
-        stop, buy, tp, unknown = fcr._habit_hits(
-            rev, {"rows": []}, set(), {}, "中性", {}
+        # v0.701：出场 / 止盈按 live 信号判；港股持仓不进任何名单（前一交易日同样有港股行也跳过）
+        prev = (
+            {"revalued_positions": rev, "execution_review": {"rows": []}},
+            "2026-12-17",
         )
-        assert all(code != "002158" for code, _ in unknown)
+        out = fcr._habit_hits(
+            rev, {"rows": []}, set(), "中性", {}, prev=prev, prev2=prev
+        )
+        listed = [x[0] for k in out for x in out[k]]
+        assert "002158" not in listed and "02158" not in listed
 
     def test_account_reconcile_aligns_5_digit_hk_code(self, tmp_path, monkeypatch):
         """投资账本港股 02158 与本地 002158 必须对得上（此前两边代码口径不同 ⇒ 对账失败）。"""
