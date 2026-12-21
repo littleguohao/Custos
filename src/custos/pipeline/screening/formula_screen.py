@@ -528,6 +528,70 @@ def _refresh_candidate_names(
         )
 
 
+# ---------------------------------------------------------------- 全市场 J<13 广度（v0.702，只描述，不进判定）
+
+J_LOW_FORMULA_ID = "KDJ_J_LOW"
+BREADTH_LOOKBACK = 250  # 名次取近这么多份初筛产物（约一年交易日）
+
+
+def j_low_breadth(payload: Any) -> Optional[dict]:
+    """formula_hits 产物 → 全市场 J<13 只数 ``{count, universe, ratio}``。
+
+    J小于13 公式未启用 / 有错误（含 partial_chunks_failed）/ 宇宙为 0 ⇒ None：残缺命中不得冒充全市场读数。"""
+    if not isinstance(payload, dict):
+        return None
+    universe = payload.get("universe_size")
+    if not isinstance(universe, int) or isinstance(universe, bool) or universe <= 0:
+        return None
+    for f in payload.get("formulas") or []:
+        if not isinstance(f, dict) or f.get("id") != J_LOW_FORMULA_ID:
+            continue
+        hits = f.get("hits")
+        if not f.get("enabled") or f.get("error") or not isinstance(hits, list):
+            return None
+        codes = {str(h.get("code")) for h in hits if isinstance(h, dict)}
+        return {
+            "count": len(codes),
+            "universe": universe,
+            "ratio": len(codes) / universe,
+        }
+    return None
+
+
+def breadth_rank(
+    day: str, directory: Optional[Path] = None, lookback: int = BREADTH_LOOKBACK
+) -> Optional[dict]:
+    """``day`` 当日读数 + 在近 ``lookback`` 份产物（含当日、只计有效日）里按占比从高到低的名次。当日不可用 ⇒ None。"""
+    d = directory if directory is not None else SCREENING_DIR
+    today = j_low_breadth(read_json_or(d / f"{day}_formula_hits.json", None))
+    if today is None:
+        return None
+    files = sorted(p for p in d.glob("*_formula_hits.json") if p.name[:10] <= day)
+    hist = [
+        b
+        for b in (j_low_breadth(read_json_or(p, None)) for p in files[-lookback:])
+        if b is not None
+    ]
+    rank = 1 + sum(1 for b in hist if b["ratio"] > today["ratio"])
+    return {**today, "rank": rank, "n": len(hist)}
+
+
+def breadth_lines(day: str) -> list[str]:
+    """1800 候选表头一行（旁路隔离：任何异常只给一行降级说明）。"""
+    try:
+        b = breadth_rank(day)
+    except Exception as exc:  # noqa: BLE001 — 描述行不得打死候选表
+        return [f"> 全市场 J<13：读取失败（{type(exc).__name__}），不影响本表。"]
+    if b is None:
+        return [
+            "> 全市场 J<13：`unavailable`（当日 J小于13 公式未跑完或有批次失败，不拿残缺命中冒充全市场读数）。"
+        ]
+    return [
+        f"> 全市场 J<13（只描述，不进判定）：**{b['count']}** 只 / 初筛宇宙 {b['universe']} 只"
+        f"（{b['ratio']:.1%}）；近 {b['n']} 个有效交易日中第 {b['rank']} 高。"
+    ]
+
+
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         description="screening 链第 1 段：TQ 公式初筛（干净降级，不阻塞主链）"

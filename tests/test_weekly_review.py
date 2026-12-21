@@ -841,8 +841,11 @@ class PortfolioTrajectoryTests(unittest.TestCase):
             pf = review["portfolio"]
             self.assertEqual(len(pf["daily"]), 3)
             self.assertEqual(pf["daily"][0]["total_position_pct"], 80.0)
-            self.assertEqual(pf["week_return_pct"], -5.0)
-            self.assertEqual(pf["max_drawdown_pct"], -10.0)
+            # 🔄 v0.702 逐日账户收益：权益 = 市值 ÷ 仓位（100/0.8=125、90/0.8=112.5）；
+            # 07-16 −10/125 = −8%，07-17 +5/112.5 = +4.44%，复利 −3.91%（旧市值比口径 −5% 不含现金）
+            self.assertEqual(pf["rows"][1]["return_pct"], -8.0)
+            self.assertEqual(pf["week_return_pct"], -3.91)
+            self.assertEqual(pf["max_drawdown_pct"], -8.0)
             expected = (0.99 * 0.98 * 1.01 * 0.97 * 1.005 - 1) * 100
             self.assertAlmostEqual(pf["benchmark_week_pct"], round(expected, 2))
             self.assertEqual(pf["benchmark_missing_days"], [])
@@ -918,8 +921,11 @@ class PortfolioTrajectoryTests(unittest.TestCase):
             pf = review["portfolio"]
             self.assertTrue(pf["daily"][1]["partial"])
             self.assertEqual(pf["daily"][1]["unpriced_codes"], ["600001"])
-            self.assertEqual(pf["week_return_pct"], -5.0)  # 100 → 95，不受中间日影响
-            self.assertEqual(pf["max_drawdown_pct"], -5.0)
+            # v0.702：缺报价日不作盈亏基准，07-17 以 07-15 为基准跨 2 日：(95−100)/125 = −4%
+            self.assertEqual(pf["rows"][-1]["base_date"], "2026-07-15")
+            self.assertEqual(pf["rows"][-1]["span_days"], ["2026-07-16", "2026-07-17"])
+            self.assertEqual(pf["week_return_pct"], -4.0)
+            self.assertEqual(pf["max_drawdown_pct"], -4.0)
             self.assertEqual(len(pf["partial_notes"]), 1)
 
 

@@ -65,6 +65,8 @@ from custos.core.paths import read_json_or  # noqa: E402  v0.625 读 JSON 唯一
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
 from custos.pipeline.market_timing.amv_state import daily_zone  # noqa: E402  v0.628 0AMV 分区唯一实现
+from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
+from custos.pipeline.close_review import phase_position as pp  # noqa: E402  v0.702 只描述
 
 REV = REVIEWS / "daily"
 # 盘后复盘 JSON 落点（v0.179 起）：.md 人读报告留 REV 下（文件名带 1700 时点标记），
@@ -481,6 +483,39 @@ def render_market(lines, checks, chief, indices, market=None):
     lines += [
         f"- 市场许可：新开仓 **{chief.get('new_position_permission')}**，总仓位建议 **{chief.get('total_position_range')}**。"
     ]
+
+
+def render_phase_position(lines, day, regime, chief, prev, actual_position, execution):
+    """§3.3 市场阶段与仓位（v0.702，复盘去失真第 2 步）：只描述，口径见 ``phase_position`` 模块头。
+
+    ⚠ 0AMV 背景（R51 参考数）仍只在 18:00 候选表头（v0.515 owner 定）；这里只给段内第几天。"""
+    prev_review, prev_day = prev
+    streak = None
+    ledger = amv_ledger_file(DATA / "market")
+    try:
+        if ledger.exists():
+            streak = pp.amv_streak(ledger.read_text(encoding="utf-8").splitlines(), day)
+    except (OSError, ValueError, KeyError, TypeError):
+        streak = None  # 段内天数只描述，台账读不了不打断复盘
+    pool = (
+        read_json_or(DATA / "stock_pool" / f"{prev_day}_stock_pool.json", None)
+        if prev_day
+        else None
+    )
+    buy = pp.buyable(pool)
+    plan = (prev_review or {}).get("next_day_plan") or {}
+    facts = pp.day_facts(
+        regime_prev=pp.prev_regime(prev_review),
+        cap_today=pp.cap_from_range(plan.get("total_position_range")),
+        cap_next=pp.cap_from_range(chief.get("total_position_range")),
+        position=actual_position,
+        buyable_prev=buy,
+        bought=pp.bought_codes(execution),
+    )
+    lines += pp.render_lines(
+        facts, prev_day=prev_day, streak=streak, regime=regime, buyable_prev=buy
+    )
+    return facts
 
 
 def _sector_name_map() -> dict:
@@ -1585,6 +1620,8 @@ def main():
     render_us_ai_event_window(lines, day)
 
     render_market(lines, checks, chief, indices, market=market)
+    # v0.702：§3.3 市场阶段与仓位（只描述）——今日适用上限取前一交易日计划，明日上限取今日 chief。
+    render_phase_position(lines, day, regime, chief, _prev, actual_position, execution)
 
     # §4 只保留板块榜；市场温度已并入 §3.2。
     rank, rank_source = _sector_rank(day)

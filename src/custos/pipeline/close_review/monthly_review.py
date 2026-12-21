@@ -63,6 +63,7 @@ from custos.pipeline.close_review.weekly_review import (
     portfolio_trajectory,
     sse_daily_map,
 )
+from custos.pipeline.close_review import period_equity as pe  # noqa: E402  v0.702 逐日账户收益
 from custos.core.paths import write_json  # noqa: E402  v0.625 写 JSON 唯一写法
 from custos.core.paths import amv_ledger_file  # noqa: E402  v0.627 单一定义
 from custos.core.paths import positions_file  # noqa: E402  v0.627 单一定义
@@ -274,30 +275,21 @@ def _month_environment(
 
 
 def _month_performance_stats(traj: dict) -> dict:
-    """区间收益/回撤/收益回撤比/波动率/平均仓位（由组合轨迹推导）。"""
+    """区间收益/回撤/收益回撤比/波动率/平均仓位（由组合轨迹推导）。
+
+    🔄 v0.702：收益、回撤、波动都取逐日账户收益（``period_equity``），不再用持仓市值比。"""
     month_return = traj["week_return_pct"]
     max_dd = traj["max_drawdown_pct"]
     rd_ratio = (
         round(month_return / abs(max_dd), 2) if (month_return and max_dd) else None
     )
-    # 波动率：完整日持仓市值的日收益标准差（未年化——年化假设 252 交易日
-    # 对单账户持仓口径意义有限，如要年化请显式再开一项）。
-    vol = None
-    complete_mv = [pt["market_value"] for pt in traj["daily"] if not pt["partial"]]
-    if len(complete_mv) >= 3 and complete_mv[0]:
-        rets = [
-            complete_mv[i] / complete_mv[i - 1] - 1
-            for i in range(1, len(complete_mv))
-            if complete_mv[i - 1]
-        ]
-        if len(rets) >= 2:
-            vol = round(statistics.pstdev(rets) * 100, 2)
     pos_vals = [pt["total_position_pct"] for pt in traj["daily"] if not pt["partial"]]
     return {
         "month_return_pct": month_return,
         "max_drawdown_pct": max_dd,
         "return_drawdown_ratio": rd_ratio,
-        "volatility_daily_pct": vol,
+        # 逐日收益标准差（未年化——单账户口径年化意义有限，如要年化请显式再开一项）
+        "volatility_daily_pct": traj["summary"]["volatility_daily_pct"],
         "avg_position_pct": (
             round(sum(pos_vals) / len(pos_vals), 2) if pos_vals else None
         ),
@@ -414,7 +406,7 @@ def _append_known_gaps(unavailable: list[str]) -> None:
     for key in ("换手率", "板块归因", "行业集中度与相关性暴露", "规则/策略版本贡献"):
         unavailable.append(
             {
-                "换手率": "换手率：缺平均权益基数（轨迹只有持仓市值、无现金账户）",
+                "换手率": "换手率：未计算（v0.702 起逐日权益已可得，口径待 owner 定）",
                 "板块归因": "板块归因：板块映射只有当前快照，归入历史月份是后视偏差",
                 "行业集中度与相关性暴露": "行业集中度/相关性暴露：无行业分类历史与相关性矩阵数据源",
                 "规则/策略版本贡献": "规则版本贡献：CHANGELOG 版本记录与成交台账无关联键，无法按版本归因",
@@ -442,7 +434,14 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
 
     sse_map = sse_daily_map(base, rng["start"], rng["end"])
     traj = portfolio_trajectory(
-        days, trading_days, daily_reviews, sse_map, unavailable, label="本月"
+        days,
+        trading_days,
+        daily_reviews,
+        sse_map,
+        unavailable,
+        label="本月",
+        base=base,
+        trades=trade["all_trades"],
     )
     perf = _month_performance_stats(traj)
 
@@ -499,6 +498,9 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
             "avg_position_pct": perf["avg_position_pct"],
             "benchmark_month_pct": traj["benchmark_week_pct"],
             "trajectory": traj["daily"],
+            "equity_rows": traj["rows"],
+            "equity_summary": traj["summary"],
+            "phase": traj["phase"],
             "partial_notes": traj["partial_notes"],
         },
         "realized": {
@@ -566,10 +568,9 @@ def render_markdown(review: dict) -> str:
         "",
         "## 2. 月度收益、回撤、波动和资金使用效率",
         "",
-        f"- 区间收益（持仓市值口径）：{_fmt(perf['month_return_pct'], '%')}；"
-        f"最大回撤：{_fmt(perf['max_drawdown_pct'], '%')}；"
-        f"收益回撤比：{_fmt(perf['return_drawdown_ratio'])}",
-        f"- 日收益波动率（未年化）：{_fmt(perf['volatility_daily_pct'], '%')}；"
+        *pe.summary_lines(perf["equity_summary"], perf["phase"], "本月"),
+        f"- 收益回撤比：{_fmt(perf['return_drawdown_ratio'])}；"
+        f"日收益波动率（未年化）：{_fmt(perf['volatility_daily_pct'], '%')}；"
         f"平均仓位：{_fmt(perf['avg_position_pct'], '%')}",
         "",
         "## 3. 已实现/未实现盈亏及归因",

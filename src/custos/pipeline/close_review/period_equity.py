@@ -1,0 +1,351 @@
+# -*- coding: utf-8 -*-
+"""周 / 月报的逐日账户收益与阶段仓位（v0.702，复盘去失真第 2 步）：只描述，不进任何判定。
+
+🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
+
+- 当日盈亏 = 收盘持仓市值 − 前一份复盘的收盘持仓市值 − 期间买入成交额 + 期间卖出成交额 − 期间费用；
+- 当日收益 = 当日盈亏 ÷ 前一份复盘的账户权益（16:50 投资账本 ``total_asset``；缺则 持仓市值 ÷ 仓位 估）；
+- 区间收益 = 逐日收益复利（时间加权，买卖与出入金不影响）；最大回撤取这条复利曲线；不含现金分红 / 利息。
+- 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示。
+- 前一份复盘不是前一交易日（中间缺复盘）时，这一行跨多日，流水按 (前一份, 当日] 累计。
+
+拆分（估，日度加总，上证作市场代理）：
+- 仓位 × 上证 = Σ 前收仓位 × 上证区间涨跌；
+- 其余（选股与持仓）= Σ 当日收益 − 仓位 × 上证；
+- 上限差额 × 上证 = Σ (今日适用上限 − 前收仓位) × 上证区间涨跌：涨市为正 = 仓位低于上限少赚，跌市为负 = 少亏。
+
+阶段列：0AMV 收盘状态与段内第几天（台账重放）、今日适用上限（前一份复盘的 next_day_plan）、全市场 J<13
+（当日 18:00 初筛产物）、前一份复盘日 18:00 可买名单 vs 当日买入（``phase_position.day_facts``）。
+"""
+
+from __future__ import annotations
+
+import statistics
+from pathlib import Path
+from typing import Any, Callable
+
+from custos.core.code_utils import bare_code as bare
+from custos.core.code_utils import fnum as optional_finite
+from custos.core.paths import amv_ledger_file, data_dir, read_json_or
+from custos.pipeline.close_review import phase_position as pp
+from custos.pipeline.market_timing.amv_context import ledger_confirmed, replay
+
+BUY, SELL = "买入", "卖出"
+RESIDUAL_MIN = 100.0  # 疑似出入金的绝对容差（元）
+RESIDUAL_PCT = 0.002  # 相对容差（前一份权益的 0.2%）
+
+
+def review_mv(review: dict | None) -> float | None:
+    """复盘收盘持仓市值；任何一行缺市值 ⇒ None。空持仓只有在仓位明确为 0 时才算 0。"""
+    if not isinstance(review, dict):
+        return None
+    rows = review.get("revalued_positions")
+    if not isinstance(rows, list):
+        return None
+    if not rows:
+        return (
+            0.0
+            if optional_finite(review.get("reference_position_pct")) == 0.0
+            else None
+        )
+    vals = [optional_finite(r.get("market_value")) for r in rows]
+    return (
+        None if any(v is None for v in vals) else sum(v for v in vals if v is not None)
+    )
+
+
+def review_position(review: dict | None) -> float | None:
+    """收盘仓位（0~1）：复盘的 reference_position_pct 优先，缺则逐行 position_pct 合计（任一缺 ⇒ None）。"""
+    if not isinstance(review, dict):
+        return None
+    ref = optional_finite(review.get("reference_position_pct"))
+    if ref is not None:
+        return ref
+    rows = review.get("revalued_positions") or []
+    w = [optional_finite(r.get("position_pct")) for r in rows]
+    if not rows or any(x is None for x in w):
+        return None
+    return sum(x for x in w if x is not None)
+
+
+def review_equity(review: dict | None) -> float | None:
+    """账户权益：投资账本 total_asset 优先；缺则 持仓市值 ÷ 仓位 估；都没有 ⇒ None。"""
+    if not isinstance(review, dict):
+        return None
+    eq = optional_finite((review.get("account_equity") or {}).get("total_asset"))
+    if eq is not None and eq > 0:
+        return eq
+    mv, pos = review_mv(review), review_position(review)
+    if mv is not None and pos is not None and mv > 0 and pos > 0:
+        return mv / pos
+    return None
+
+
+def _confirmed(review: dict | None) -> bool:
+    return ((review or {}).get("account_equity") or {}).get("status") == "confirmed"
+
+
+def prior_review(
+    start: str,
+    load: Callable[[str], dict | None],
+    lookback_days: int,
+) -> tuple[str | None, dict | None]:
+    """区间首日之前最近一份复盘（向前最多 ``lookback_days`` 个自然日）。"""
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    cursor = date.fromisoformat(start) - timedelta(days=1)
+    for _ in range(lookback_days):
+        review = load(cursor.isoformat())
+        if isinstance(review, dict):
+            return cursor.isoformat(), review
+        cursor -= timedelta(days=1)
+    return None, None
+
+
+def _flows(
+    trades: list[dict], after: str, upto: str
+) -> tuple[float, float, float, set]:
+    buy = sell = fee = 0.0
+    bought: set[str] = set()
+    for t in trades:
+        if not (after < str(t.get("date") or "") <= upto):
+            continue
+        amount = optional_finite(t.get("amount")) or 0.0
+        if t.get("side") == BUY:
+            buy += amount
+            bought.add(bare(t.get("code")))
+        elif t.get("side") == SELL:
+            sell += amount
+        fee += optional_finite(t.get("fee")) or 0.0
+    return buy, sell, fee, bought
+
+
+def _span_index(span: list[str], bench: dict[str, Any]) -> float | None:
+    acc = 1.0
+    for d in span:
+        c = optional_finite(bench.get(d))
+        if c is None:
+            return None
+        acc *= 1 + c / 100
+    return (acc - 1) * 100
+
+
+def equity_rows(
+    trading_days: list[str],
+    daily_reviews: dict[str, dict],
+    prior: tuple[str | None, dict | None],
+    trades: list[dict],
+    bench: dict[str, Any],
+) -> list[dict]:
+    """逐交易日一行（有当日复盘才出行）；口径见模块头。
+
+    两个「前一份」：``prev_date`` = 紧邻的前一份复盘（今日适用上限、可买名单、买入核对用它）；
+    ``base_date`` = 最近一份持仓市值完整的复盘（盈亏基准；中间缺复盘或缺报价时这一行跨多日）。"""
+    rows = []
+    prev_day, prev_rev = prior
+    base_day, base_rev = prior if review_mv(prior[1]) is not None else (None, None)
+    span: list[str] = []
+    for t in trading_days:
+        span.append(t)
+        rev = daily_reviews.get(t)
+        if rev is None:
+            continue
+        mv = review_mv(rev)
+        row: dict[str, Any] = {
+            "date": t,
+            "prev_date": prev_day,
+            "base_date": base_day,
+            "span_days": list(span),
+            "position": review_position(rev),
+            "position_prev": review_position(base_rev),
+            "cap_today": pp.cap_from_range(
+                ((prev_rev or {}).get("next_day_plan") or {}).get(
+                    "total_position_range"
+                )
+            ),
+            "cap_next": pp.cap_from_range(
+                (rev.get("next_day_plan") or {}).get("total_position_range")
+            ),
+            "index_pct": _span_index(span, bench) if base_day else None,
+            "bought": sorted(_flows(trades, prev_day, t)[3]) if prev_day else [],
+            "pnl": None,
+            "return_pct": None,
+            "cash_residual": None,
+        }
+        mv_base, eq_base = review_mv(base_rev), review_equity(base_rev)
+        if base_day and mv is not None and mv_base is not None:
+            buy, sell, fee, _bought = _flows(trades, base_day, t)
+            pnl = mv - mv_base - buy + sell - fee
+            row["pnl"] = round(pnl, 2)
+            if eq_base:
+                row["return_pct"] = round(pnl / eq_base * 100, 4)
+            if _confirmed(base_rev) and _confirmed(rev) and eq_base:
+                eq = review_equity(rev)
+                if eq is not None:
+                    resid = (eq - eq_base) - pnl
+                    if abs(resid) > max(RESIDUAL_MIN, eq_base * RESIDUAL_PCT):
+                        row["cash_residual"] = round(resid, 2)
+        rows.append(row)
+        prev_day, prev_rev = t, rev
+        if mv is not None:
+            base_day, base_rev, span = t, rev, []
+    return rows
+
+
+def summarize(rows: list[dict], trading_days: list[str]) -> dict:
+    """区间收益 / 回撤 / 波动 / 拆分 / 阶段仓位小结。"""
+    rets = [r["return_pct"] for r in rows if r["return_pct"] is not None]
+    covered = {d for r in rows if r["return_pct"] is not None for d in r["span_days"]}
+    missing = [d for d in trading_days if d not in covered]
+    period = dd = vol = None
+    if rets:
+        acc, peak, worst = 1.0, 1.0, 0.0
+        for x in rets:
+            acc *= 1 + x / 100
+            peak = max(peak, acc)
+            worst = min(worst, acc / peak - 1)
+        period, dd = round((acc - 1) * 100, 2), round(worst * 100, 2)
+        if len(rets) >= 2:
+            vol = round(statistics.pstdev(rets), 2)
+    split = None
+    usable = [
+        r
+        for r in rows
+        if r["return_pct"] is not None
+        and r["index_pct"] is not None
+        and r["position_prev"] is not None
+    ]
+    if usable and len(usable) == len(rets):
+        market = sum(r["position_prev"] * r["index_pct"] for r in usable)
+        gap_rows = [r for r in usable if r["cap_today"] is not None]
+        split = {
+            "market_pp": round(market, 2),
+            "other_pp": round(sum(r["return_pct"] for r in usable) - market, 2),
+            "cap_gap_pp": (
+                round(
+                    sum(
+                        (r["cap_today"] - r["position_prev"]) * r["index_pct"]
+                        for r in gap_rows
+                    ),
+                    2,
+                )
+                if len(gap_rows) == len(usable)
+                else None
+            ),
+        }
+    return {
+        "return_pct": period,
+        "max_drawdown_pct": dd,
+        "volatility_daily_pct": vol,
+        "n_return_days": len(rets),
+        "missing_days": missing,
+        "split": split,
+        "cash_residuals": [
+            {"date": r["date"], "amount": r["cash_residual"]}
+            for r in rows
+            if r["cash_residual"] is not None
+        ],
+    }
+
+
+def add_phase(base: Path, rows: list[dict], daily_reviews: dict, prior: tuple) -> None:
+    """给每行补阶段列（就地）。台账 / 初筛 / 候选产物缺失只让对应列为 None。"""
+    from custos.pipeline.screening.formula_screen import j_low_breadth  # noqa: PLC0415
+
+    ledger = amv_ledger_file(data_dir(base) / "market")
+    try:
+        lines = (
+            ledger.read_text(encoding="utf-8").splitlines() if ledger.exists() else []
+        )
+    except OSError:
+        lines = []
+    replayed = replay(ledger_confirmed(lines))
+    reviews = {**({prior[0]: prior[1]} if prior[0] else {}), **daily_reviews}
+    for row in rows:
+        t, prev_day = row["date"], row["prev_date"]
+        prev_rev = reviews.get(prev_day) if prev_day else None
+        streak = pp.streak_of(replayed, t)
+        prev_streak = pp.streak_of(replayed, prev_day) if prev_day else None
+        regime_prev = pp.prev_regime(prev_rev) or (prev_streak or {}).get("state")
+        pool = (
+            read_json_or(
+                data_dir(base) / "stock_pool" / f"{prev_day}_stock_pool.json", None
+            )
+            if prev_day
+            else None
+        )
+        buy = pp.buyable(pool)
+        row["amv_state"] = (streak or {}).get("state")
+        row["amv_day_k"] = (streak or {}).get("day_k")
+        row["j_low"] = j_low_breadth(
+            read_json_or(data_dir(base) / "screening" / f"{t}_formula_hits.json", None)
+        )
+        row["phase"] = pp.day_facts(
+            regime_prev=regime_prev,
+            cap_today=row["cap_today"],
+            cap_next=row["cap_next"],
+            position=row["position"],
+            buyable_prev=buy,
+            bought=set(row["bought"]) if prev_day else None,
+        )
+
+
+def phase_summary(rows: list[dict]) -> dict:
+    """按前收 0AMV 状态分组的平均收盘仓位、超上限天数、有可买未买天数。"""
+    by: dict[str, list[float]] = {}
+    over = unbought = 0
+    for r in rows:
+        ph = r.get("phase") or {}
+        if ph.get("over_cap_today"):
+            over += 1
+        if ph.get("unbought"):
+            unbought += 1
+        if ph.get("regime_prev") and r["position"] is not None:
+            by.setdefault(ph["regime_prev"], []).append(r["position"])
+    return {
+        "avg_position_by_regime": {
+            k: round(sum(v) / len(v) * 100, 1) for k, v in sorted(by.items())
+        },
+        "over_cap_days": over,
+        "unbought_days": unbought,
+    }
+
+
+def _pp(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:+.2f} pp"
+
+
+def summary_lines(summary: dict, phase: dict, label: str) -> list[str]:
+    """周 / 月报共用的小结行。"""
+    miss = summary["missing_days"]
+    ret, dd = summary["return_pct"], summary["max_drawdown_pct"]
+    ret_text = "unavailable" if ret is None else f"{ret:+.2f}%"
+    dd_text = "n/a" if dd is None else f"{dd:.2f}%"
+    out = [
+        f"- {label}账户收益（逐日盈亏复利，含现金，剔除买卖与出入金）：**{ret_text}**"
+        f"（{summary['n_return_days']} 段"
+        + (f"；缺 {', '.join(miss)}，未计" if miss else "")
+        + "）；不含现金分红 / 利息。",
+        f"- 最大回撤（复利曲线）：{dd_text}",
+    ]
+    split = summary.get("split")
+    if split:
+        out.append(
+            f"- 拆分（估，日度加总，上证作市场代理）：仓位 × 上证 {_pp(split['market_pp'])}；"
+            f"其余（选股与持仓）{_pp(split['other_pp'])}；上限差额 × 上证 {_pp(split['cap_gap_pp'])}"
+            "（涨市为正 = 仓位低于上限少赚，跌市为负 = 少亏）。"
+        )
+    else:
+        out.append("- 拆分：`unavailable`（有收益的日子缺上证涨跌或前收仓位）。")
+    avg = phase["avg_position_by_regime"]
+    avg_text = "；".join(f"{k}期 {v:.1f}%" for k, v in avg.items()) or "无数据"
+    out.append(
+        f"- 平均收盘仓位（按前收 0AMV 状态）：{avg_text}；超今日上限 {phase['over_cap_days']} 天；"
+        f"有可买未买 {phase['unbought_days']} 天（只提示，不算违规）。"
+    )
+    for item in summary["cash_residuals"]:
+        out.append(
+            f"- 数据注意：{item['date']} 投资账本权益变化与当日盈亏差 {item['amount']:+,.2f} 元，"
+            "疑似出入金 / 分红（收益已按盈亏计，不受影响）。"
+        )
+    return out

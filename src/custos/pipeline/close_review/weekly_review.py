@@ -95,6 +95,7 @@ from custos.core.paths import (  # noqa: E402  v0.674 #137 按 base 取路径（
     master_ledger_file,
     position_confirmations_file,
 )
+from custos.pipeline.close_review import period_equity as pe  # noqa: E402  v0.702 逐日账户收益
 
 # 规则阈值
 STOP_LOSS_PCT = -7.0  # b1 短线止损线：已实现亏损超过该值 = 止损偏慢
@@ -690,25 +691,6 @@ def _portfolio_daily_points(
     return daily, partial_notes
 
 
-def _portfolio_return_drawdown(
-    complete: list[dict],
-) -> tuple[float | None, float | None]:
-    """区间收益 = 首尾市值比；最大回撤按日市值序列。不足两日返回 (None, None)。"""
-    week_return = None
-    max_drawdown = None
-    if len(complete) >= 2 and complete[0]["market_value"]:
-        week_return = round(
-            (complete[-1]["market_value"] / complete[0]["market_value"] - 1) * 100, 2
-        )
-        peak = complete[0]["market_value"]
-        dd = 0.0
-        for pt in complete:
-            peak = max(peak, pt["market_value"])
-            dd = min(dd, pt["market_value"] / peak - 1)
-        max_drawdown = round(dd * 100, 2)
-    return week_return, max_drawdown
-
-
 def _benchmark_week(
     trading_days: list[str], sse_map: dict[str, dict]
 ) -> tuple[dict, float | None, list[str]]:
@@ -732,27 +714,47 @@ def portfolio_trajectory(
     sse_map: dict[str, dict],
     unavailable: list[str],
     label: str = "本周",  # 月度复盘复用时传 "本月"（unavailable 文案要如实归属区间）
+    *,
+    base: Path | None = None,
+    trades: list[dict] | None = None,
 ) -> dict:
-    """板块2：组合与账户轨迹。
+    """板块：组合与账户轨迹。
 
-    口径：总仓位/持仓市值 = 当日 revalued_positions 合计（权重分母为当日估算总权益）；
-    当日有持仓缺报价（market_value 为空）时标记 partial，周收益与回撤只用完整日计算，
-    避免缺报价造成的虚假跳水；基准为上证指数每日涨跌幅复利累计。
+    🔄 v0.702：区间收益 / 回撤改为逐日账户收益复利（``period_equity`` 模块头），
+    不再用「期末持仓市值 ÷ 期初持仓市值」（买入记成盈利、卖出记成亏损、现金不计）。
+    ``daily`` 仍是逐日总仓位 / 持仓市值（缺报价日标 partial）；``rows`` 是逐日盈亏与阶段列。
+    基准为上证指数每日涨跌幅复利累计。
     """
     daily, partial_notes = _portfolio_daily_points(days, daily_reviews)
-    complete = [pt for pt in daily if not pt["partial"]]
-    if len(complete) < 2:
-        unavailable.append(
-            f"组合轨迹：{label}完整 revalued_positions 不足两日，区间收益与回撤 unavailable"
-        )
-    week_return, max_drawdown = _portfolio_return_drawdown(complete)
     bench_changes, bench_week, bench_missing = _benchmark_week(trading_days, sse_map)
+    prior: tuple = (None, None)
+    if base is not None and days:
+        prior = pe.prior_review(
+            days[0], lambda d: _load_daily_review_json(base, d), PLAN_LOOKBACK_DAYS
+        )
+    rows = pe.equity_rows(
+        trading_days, daily_reviews, prior, trades or [], bench_changes
+    )
+    if base is not None:
+        pe.add_phase(base, rows, daily_reviews, prior)
+    summary = pe.summarize(rows, trading_days)
+    if summary["n_return_days"] == 0:
+        unavailable.append(
+            f"组合轨迹：{label}没有可算收益的交易日（缺当日或前一份复盘的完整重估），区间收益与回撤 unavailable"
+        )
+    elif summary["missing_days"]:
+        unavailable.append(
+            f"组合轨迹：{label} {', '.join(summary['missing_days'])} 收益未计（缺当日或前一份复盘的完整重估）"
+        )
     if trading_days and not any(c is not None for c in bench_changes.values()):
         unavailable.append(f"基准对照：{label}上证指数数据缺失")
     return {
         "daily": daily,
-        "week_return_pct": week_return,
-        "max_drawdown_pct": max_drawdown,
+        "rows": rows,
+        "summary": summary,
+        "phase": pe.phase_summary(rows),
+        "week_return_pct": summary["return_pct"],
+        "max_drawdown_pct": summary["max_drawdown_pct"],
         "benchmark_daily_chg": bench_changes,
         "benchmark_week_pct": bench_week,
         "benchmark_missing_days": bench_missing,
@@ -1307,7 +1309,13 @@ def build_weekly_review(base: Path, day: str) -> dict:
     sse_map = sse_daily_map(base, sse_start, sse_end)
     # --- 板块2：组合与账户轨迹 ---
     portfolio = portfolio_trajectory(
-        days, trading_days, daily_reviews, sse_map, unavailable
+        days,
+        trading_days,
+        daily_reviews,
+        sse_map,
+        unavailable,
+        base=base,
+        trades=trade["all_trades"],
     )
 
     # 🔄 v0.701：每日建议事后检验（次日涨跌）与对应归因撤下；environment_issues 键保留（空）供读方兼容。
@@ -1462,33 +1470,64 @@ def _render_holdings(lines: list[str], review: dict) -> None:
         lines.append("- `unavailable`：本周无持仓价格数据。")
 
 
+def _pos_cell(x, digits: int = 1) -> str:
+    return "n/a" if x is None else f"{x * 100:.{digits}f}%"
+
+
+def _phase_cells(row: dict) -> tuple[str, str, str]:
+    """(0AMV 收盘状态, 全市场 J<13, 前日可买 / 当日买入) 三格。"""
+    amv = (
+        f"{row['amv_state']}第{row['amv_day_k']}天"
+        if row.get("amv_state") and row.get("amv_day_k")
+        else "n/a"
+    )
+    jl = row.get("j_low")
+    j_text = f"{jl['count']}（{jl['ratio']:.1%}）" if jl else "n/a"
+    ph = row.get("phase") or {}
+    if ph.get("buyable_n") is None:
+        buy_text = "n/a"
+    else:
+        hit = ph.get("bought_in_list")
+        buy_text = f"{ph['buyable_n']} / {'n/a' if hit is None else len(hit)}"
+        if ph.get("unbought"):
+            buy_text += " ⚪"
+    if ph.get("over_cap_today"):
+        amv += " ⚠超限"
+    return amv, j_text, buy_text
+
+
 def _render_portfolio(lines: list[str], review: dict) -> None:
-    """## 3. 组合与账户轨迹（含基准对照）。"""
+    """## 3. 组合与账户轨迹（v0.702：逐日账户收益 + 阶段仓位，口径见 period_equity 模块头）。"""
     pf = review["portfolio"]
     lines += ["", "## 3. 组合与账户轨迹", ""]
-    if pf["daily"]:
+    rows = pf.get("rows") or []
+    if rows:
         lines += [
-            "| 日期 | 总仓位 | 持仓市值 | 上证当日涨跌 |",
-            "|---|---:|---:|---:|",
+            "| 日期 | 0AMV（收盘） | 今日上限 | 收盘仓位 | 当日盈亏 | 当日收益 | 上证 | 全市场 J<13 | 前日可买 / 当日买入其中 |",
+            "|---|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
-        for pt in pf["daily"]:
-            chg = pf["benchmark_daily_chg"].get(pt["date"])
-            mark = "（部分）" if pt.get("partial") else ""
+        for r in rows:
+            amv, j_text, buy_text = _phase_cells(r)
+            span = f"（跨 {len(r['span_days'])} 日）" if len(r["span_days"]) > 1 else ""
+            pnl = "n/a" if r["pnl"] is None else f"{r['pnl']:+,.0f}"
+            ret = "n/a" if r["return_pct"] is None else f"{r['return_pct']:+.2f}%"
+            idx = "n/a" if r["index_pct"] is None else f"{r['index_pct']:+.2f}%"
             lines.append(
-                f"| {pt['date']} | {pt['total_position_pct']}%{mark} | "
-                f"{pt['market_value']:,.2f}{mark} | {_or_na(chg, '%')} |"
+                f"| {r['date']}{span} | {amv} | {_pos_cell(r['cap_today'], 0)} | {_pos_cell(r['position'])} | "
+                f"{pnl} | {ret} | {idx} | {j_text} | {buy_text} |"
             )
-        lines.append("")
+        lines += [
+            "",
+            "> 今日上限 = 前一份复盘的总仓位上限（收盘定、次日用）；⚠超限 = 收盘仓位高于今日上限；"
+            "⚪ = 有可买未买（0AMV 做多、名单非空、仓位低于上限 10pp 以上、当日无买入），只提示不算违规。",
+            "",
+        ]
     else:
         lines.append("- `unavailable`：本周无每日组合重估数据。")
     for note in pf.get("partial_notes", []):
         lines.append(f"- 数据注意：{note}")
-    lines.append(
-        f"- 组合周收益率估算（完整日持仓市值口径，不含现金/费用）：**{_or_na(pf['week_return_pct'], '%')}**"
-    )
-    lines.append(
-        f"- 周内最大回撤（按日市值序列）：{_or_na(pf['max_drawdown_pct'], '%')}"
-    )
+    if pf.get("summary"):
+        lines += pe.summary_lines(pf["summary"], pf["phase"], "本周")
     bench_note = (
         f"（缺 {', '.join(pf['benchmark_missing_days'])} 的数据）"
         if pf["benchmark_missing_days"]

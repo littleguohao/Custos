@@ -431,6 +431,7 @@ def _header_lines(
     pool: dict,
     date: str,
     context_lines: Optional[Callable[[str, str], list[str]]] = None,
+    breadth_lines: Optional[Callable[[str], list[str]]] = None,
 ) -> list[str]:
     """表头 + 可审计块 + 选股链状态行；背景由生产入口显式注入。"""
     # 可审计块（原待办 #29，已实现）：本表实际读过的输入（stock_pool 本体 + 门控结论）
@@ -455,6 +456,7 @@ def _header_lines(
         + (f"（{pool['degraded_reason']}）" if pool.get("degraded_reason") else "")
         + f"；0AMV：{pool.get('amv_state', '未知')}；市场许可：{pool.get('market_permission', '未知')}",
         *amv_background,
+        *(breadth_lines(date) if breadth_lines is not None else []),
         "> 本表为证据层候选，不构成买入计划；可买 / 观察价位亦须经总控与风控审批。列含义见文末。",
         "",
     ]
@@ -466,8 +468,11 @@ def render_table(
     gate: Optional[dict] = None,
     context_lines: Optional[Callable[[str, str], list[str]]] = None,
     hot: Optional[dict] = None,
+    breadth_lines: Optional[Callable[[str], list[str]]] = None,
 ) -> str:
-    lines = _header_lines(pool, date, context_lines=context_lines)
+    lines = _header_lines(
+        pool, date, context_lines=context_lines, breadth_lines=breadth_lines
+    )
     candidates = pool.get("candidates") or []
     # 与 score_candidates 共用同一套归一,避免"报告说空头不买、A池却仍生成买入计划"的自相矛盾
     is_bear = normalize_regime(pool.get("amv_state") or "") == "空头"
@@ -575,6 +580,7 @@ def main(argv: Optional[list] = None) -> int:
         )
         status = "missing_pool"
     else:
+        from custos.pipeline.screening import formula_screen  # noqa: PLC0415
         from custos.pipeline.screening import hot_sectors  # noqa: PLC0415
 
         text = render_table(
@@ -582,7 +588,8 @@ def main(argv: Optional[list] = None) -> int:
             args.date,
             context_lines=amv_context.context_lines,
             hot=hot_sectors.hot_for(args.date),
-        )  # 真正的 18:00 候选表头部（v0.515）；热门细分行业（v0.529）
+            breadth_lines=formula_screen.breadth_lines,
+        )  # 真正的 18:00 候选表头部（v0.515）；热门细分行业（v0.529）；全市场 J<13（v0.702）
         status = pool.get("status", "ok")
 
     # 归到**目标交易日**的目录（candidate_table 的 --date 就是 target）：
