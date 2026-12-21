@@ -396,17 +396,17 @@ class TestExtractedUnits:
         )
 
 
-def _revalued_row(code, b1=None, close=9.0, cost=10.0, pnl_pct=-0.01):
-    """「今日纪律检查」钉测用的最小 revalued 行（只带新节读取的字段）。
+def _revalued_row(code, b1=None, close=9.0, cost=10.0, pnl_pct=-0.01, quantity=100.0):
+    """「当日交易记录 review」钉测用的最小 revalued 行（只带本节读取的字段）。
 
-    默认 pnl_pct=-0.01（未越 −7% 线）——止损判读**默认不命中**，
-    要命中扛单请显式给 pnl_pct 或 plans。"""
+    默认 pnl_pct=-0.01（未越 −7% 线）且仍持有 100 股；清仓完成须显式传 quantity=0。"""
     return {
         "code": code,
         "name": f"测试{code}",
         "close": close,
         "cost": cost,
         "pnl_pct": pnl_pct,
+        "quantity": quantity,
         "b1_holding_state": b1 or _b1(),
     }
 
@@ -451,11 +451,11 @@ def _sig(*names):
 
 
 class TestHabitCheck:
-    """§1「当日交易记录 review」（v0.701 改口径）：
+    """§1「当日交易记录 review」（v0.703 修正执行判定；v0.701 改口径）：
 
     - 出场规则（−10% 止损、连续 2 日跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价）按收盘触发、下一交易日执行——
-      前一交易日已触发、今日仍未卖才点名；今日新触发只作明日提醒；
-    - 减仓 / 止盈类只在首次触发的下一交易日判（之后状态持续不重复点名）；
+      前一交易日已触发、今日仍未执行才点名；清仓看剩余持仓，今日新触发只作明日提醒；
+    - 减仓 / 止盈类只在首次触发的下一交易日判，有一次卖出即算执行（之后状态持续不重复点名）；
     - 买入不符合策略买点 = 空头期买入 / 买入日 J≥13 / 向下补仓；
     - 数据缺失 fail-closed 降级（「没查」≠「查了没有」≠「无复发」）。
     """
@@ -500,9 +500,9 @@ class TestHabitCheck:
         assert "出场规则已触发未执行" not in text
         assert "📌 明日执行" in text and "今日无复发" in text
 
-    def test_sold_today_is_not_called_out(self):
+    def test_fully_sold_today_is_not_called_out(self):
         text = self._render(
-            [_revalued_row("600000")],
+            [_revalued_row("600000", quantity=0.0)],
             {
                 "rows": [
                     {
@@ -515,6 +515,39 @@ class TestHabitCheck:
         )
         assert "出场规则已触发未执行" not in text and "今日无复发" in text
 
+    def test_partial_sale_with_remaining_quantity_is_still_overdue(self):
+        """v0.703：清仓规则不能因任意一笔卖出就消失；仍有持仓即未执行。"""
+        text = self._render(
+            [_revalued_row("600000", quantity=50.0)],
+            {
+                "rows": [
+                    {
+                        "code": "600000",
+                        "actual_trades": [{"交易类别": "卖出", "成交数量": 50}],
+                    }
+                ]
+            },
+            prev=_prev(_revalued_row("600000", _sig("hard_loss"))),
+        )
+        assert "出场规则已触发未执行" in text and "仍未清完" in text
+        assert "今日无复发" not in text
+
+    def test_today_new_full_exit_after_partial_sale_remains_reminder(self):
+        """今日新触发全清且只卖了一部分：不算昨日违规，但仍须保留明日执行提醒。"""
+        text = self._render(
+            [_revalued_row("600000", _sig("hard_loss"), quantity=50.0)],
+            {
+                "rows": [
+                    {
+                        "code": "600000",
+                        "actual_trades": [{"交易类别": "卖出", "成交数量": 50}],
+                    }
+                ]
+            },
+        )
+        assert "出场规则已触发未执行" not in text
+        assert "📌 明日执行" in text and "−10% 止损" in text
+
     def test_partial_first_trigger_overdue(self):
         text = self._render(
             [_revalued_row("600000")],
@@ -522,6 +555,23 @@ class TestHabitCheck:
             prev2=_EMPTY_PREV,
         )
         assert "出场规则已触发未执行" in text and "−7% 减仓" in text
+
+    def test_partial_exit_sold_today_is_executed(self):
+        """减仓类与全清不同：今日有一次卖出即算执行，不要求数量归零。"""
+        text = self._render(
+            [_revalued_row("600000", quantity=50.0)],
+            {
+                "rows": [
+                    {
+                        "code": "600000",
+                        "actual_trades": [{"交易类别": "卖出", "成交数量": 50}],
+                    }
+                ]
+            },
+            prev=_prev(_revalued_row("600000", _sig("loss_reduction"))),
+            prev2=_EMPTY_PREV,
+        )
+        assert "出场规则已触发未执行" not in text and "今日无复发" in text
 
     def test_partial_ongoing_not_repeated(self):
         """−7% 减仓已触发多日（再前一份复盘也有）⇒ 不重复点名。"""
@@ -547,6 +597,14 @@ class TestHabitCheck:
             prev2=(None, None),
         )
         assert "无法判读" in text and "今日无复发" not in text
+
+    def test_partial_with_prev_sold_rows_missing_is_unjudged(self):
+        """v0.703：前一日卖出明细缺失 ≠ 无卖出，不得误报首次减仓未执行。"""
+        prev = _prev(_revalued_row("600000", _sig("loss_reduction")))
+        prev[0]["execution_review"] = {}
+        text = self._render([_revalued_row("600000")], prev=prev, prev2=_EMPTY_PREV)
+        assert "unavailable" in text and "前一日卖出明细缺失" in text
+        assert "出场规则已触发未执行" not in text and "今日无复发" not in text
 
     def test_missing_prev_review_degrades(self):
         text = self._render(

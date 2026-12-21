@@ -850,9 +850,9 @@ def render_holdings(
         )
 
 
-# 「当日交易记录 review」出场 / 止盈判读口径（v0.701，owner 2026-12-21「开始吧」）：
+# 「当日交易记录 review」出场 / 止盈判读口径（v0.703 修正；v0.701 初版，owner 2026-12-21「开始吧」）：
 # 只按 live 规则引擎 ``holdings.b1_holding_state`` 产出的信号判（阈值单源 exit_rules），**按收盘触发、下一交易日执行**——
-# 前一交易日收盘已触发、今日仍未卖 = 已触发未执行；今日收盘新触发 = 明日执行提醒，不算违规。
+# 前一交易日收盘已触发、今日仍未执行 = 已触发未执行；清仓看剩余持仓，减仓 / 止盈看是否卖出；今日新触发 = 明日执行提醒，不算违规。
 # 🔄 v0.136（2026-08-28）口径：今日收盘越过计划止损价 / −7% 线且当日未卖就点名「扛单」——今日收盘才越线的根本来不及卖，
 # 计划止损价又是影子计划口径（不是 live）；只看 −7%，−10% 止损与 BBI 两日跌破清仓都没查。
 
@@ -1006,20 +1006,28 @@ def _habit_hits(
 ) -> dict[str, list]:
     """逐票判读 → {overdue_exit, overdue_tp, new_exit, new_tp, buy, unknown}。
 
-    - 清仓类：前一交易日收盘已触发、今日仍持有且未卖 ⇒ overdue；
-    - 减仓 / 止盈类：只在**首次触发**的下一交易日判——前一交易日触发、再前一份复盘没有，且前一交易日与今日都没卖 ⇒ overdue；
-    - 今日收盘新触发（前一交易日没有）⇒ new（明日执行提醒）；
-    - 找不到前一交易日复盘 ⇒ 不判 overdue，由调用方标 unavailable。"""
+    - 清仓类（v0.703）：前一交易日收盘已触发、今日仍有剩余持仓 ⇒ overdue；部分卖出不算执行，数量归零才算清完；
+    - 减仓 / 止盈类：只在**首次触发**的下一交易日判——前一交易日触发、再前一份复盘没有，且前一交易日与今日都没卖 ⇒ overdue；有一次卖出即算执行；
+    - 今日收盘新触发（前一交易日没有）⇒ new（明日执行提醒）；全清信号在部分卖出后仍持有，仍列明日执行；
+    - 找不到前一交易日复盘 ⇒ 不判 overdue，由调用方标 unavailable；前一日卖出明细缺失时，减仓 / 止盈列入 unjudged，不按无卖出处理。"""
     today = _rule_signal_map(revalued)
     p_map = _rule_signal_map((prev[0] or {}).get("revalued_positions"))
     p2_map = _rule_signal_map((prev2[0] or {}).get("revalued_positions"))
-    sold_prev = _sold_codes((prev[0] or {}).get("execution_review") or {}) or set()
+    prev_execution = (prev[0] or {}).get("execution_review") or {}
+    sold_prev = _sold_codes(prev_execution) or set()
+    # 前一日卖出明细缺失 ≠ 没有卖出：减仓 / 止盈的首次触发与是否已执行都不得猜。
+    prev_sold_unknown = prev[0] is not None and not isinstance(
+        prev_execution.get("rows"), list
+    )
     out: dict[str, list] = {
         k: [] for k in ("overdue_exit", "overdue_tp", "new_exit", "new_tp", "unjudged")
     }
     held = {bare(r.get("code")): r for r in revalued if r.get("a_share", True)}
     for code, row in held.items():
-        if code in sold:
+        # 全清看剩余数量，不是「有过卖出」。部分卖出后仍持有 ⇒ 清仓规则仍未执行；
+        # 减仓 / 止盈则有一次卖出即可视为已执行（v0.703）。
+        quantity = optional_finite(row.get("quantity"))
+        if code in sold and quantity is not None and quantity <= 0:
             continue
         name = row.get("name") or code
         before = p_map.get(code, set())
@@ -1029,24 +1037,33 @@ def _habit_hits(
                 n
                 for n in before & {*PARTIAL_EXIT_SIGNALS, *TP_SIGNALS}
                 if prev2[0] is not None
+                and not prev_sold_unknown
                 and n not in p2_map.get(code, set())
                 and code not in sold_prev
             }
-            if prev2[0] is None and before & {*PARTIAL_EXIT_SIGNALS, *TP_SIGNALS}:
+            if (prev2[0] is None or prev_sold_unknown) and before & {
+                *PARTIAL_EXIT_SIGNALS,
+                *TP_SIGNALS,
+            }:
                 out["unjudged"].append((code, name))
-            exits = full | (part & set(PARTIAL_EXIT_SIGNALS))
-            tps = part & set(TP_SIGNALS)
+            exits = full | (
+                (part & set(PARTIAL_EXIT_SIGNALS)) if code not in sold else set()
+            )
+            tps = part & set(TP_SIGNALS) if code not in sold else set()
             if exits:
                 out["overdue_exit"].append((code, name, _label(exits)))
             if tps:
                 out["overdue_tp"].append((code, name, _label(tps)))
         new = today.get(code, set()) - before
-        if new & {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS}:
-            out["new_exit"].append(
-                (code, name, _label(new & {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS}))
-            )
-        if new & set(TP_SIGNALS):
-            out["new_tp"].append((code, name, _label(new & set(TP_SIGNALS))))
+        # 今日卖出过的票，部分减仓 / 止盈算已执行；但全清信号仍看剩余持仓。
+        new_exit = new & {*FULL_EXIT_SIGNALS, *PARTIAL_EXIT_SIGNALS}
+        if code in sold:
+            new_exit &= set(FULL_EXIT_SIGNALS)
+        if new_exit:
+            out["new_exit"].append((code, name, _label(new_exit)))
+        new_tp = new & set(TP_SIGNALS) if code not in sold else set()
+        if new_tp:
+            out["new_tp"].append((code, name, _label(new_tp)))
     buy_hits, buy_unknown = _buy_point_hits(execution, regime, tmap or {})
     buy_hits += [
         (c, n, b + "，向下补仓（加仓只加盈利单；止损仍按首次买入时的止损价）")
@@ -1068,7 +1085,7 @@ def render_habit_check(
     prev=(None, None),
     prev2=(None, None),
 ):
-    """§1 当日交易记录 review（v0.701 改口径，见本节上方注释）：
+    """§1 当日交易记录 review（v0.703 修正执行判定；v0.701 改口径，见本节上方注释）：
     ① 出场规则已触发未执行；② 买入不符合策略买点（空头期买入 / 买入日 J≥13 / 向下补仓）；
     ③ 应止盈未止盈；另列今日收盘新触发、明日应执行的提醒。数据缺失 fail-closed 如实降级，不冒充「无复发」。
     ``plans`` 只为调用兼容保留（v0.701 起不再用影子计划止损价判扛单）。"""
@@ -1077,8 +1094,9 @@ def render_habit_check(
         "",
         "## 1. 当日交易记录 review",
         "",
-        "> 判读口径（v0.701）：按 live 出场规则（−10% 止损、连续 2 日收盘跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价）"
-        "与止盈信号判，**收盘触发、下一交易日执行**——前一交易日已触发、今日未卖才算未执行；今日新触发只作明日提醒。"
+        "> 判读口径（v0.703）：按 live 出场规则（−10% 止损、连续 2 日收盘跌破 BBI 清仓、−7% 减仓、补仓后跌破首次止损价）"
+        "与止盈信号判，**收盘触发、下一交易日执行**——前一交易日已触发、今日仍未执行才算未执行；今日新触发只作明日提醒。"
+        "清仓类按剩余持仓判定，部分卖出但未清完仍点名；减仓 / 止盈类有一次卖出即算执行。"
         "买入违规 = 空头期买入 / 买入日 J≥13 / 向下补仓。数据缺失如实降级，不冒充无复发。",
         "",
     ]
@@ -1098,8 +1116,11 @@ def render_habit_check(
     hits = _habit_hits(revalued, execution, sold, regime, tmap, prev=prev, prev2=prev2)
     violations = hits["overdue_exit"] or hits["buy"] or hits["overdue_tp"]
     for code, name, basis in hits["overdue_exit"]:
+        execution_note = (
+            "今日有卖出成交，但仍未清完" if code in sold else "今日无该票卖出成交"
+        )
         lines.append(
-            f"- ⚠ **出场规则已触发未执行**：{code} {name} —— {basis}（{prev[1]} 收盘已触发），今日无该票卖出成交。"
+            f"- ⚠ **出场规则已触发未执行**：{code} {name} —— {basis}（{prev[1]} 收盘已触发），{execution_note}。"
         )
     for code, name, basis in hits["buy"]:
         lines.append(f"- ⚠ **买入不符合策略买点**：{code} {name} —— {basis}。")
@@ -1113,7 +1134,7 @@ def render_habit_check(
         )
     elif hits["unjudged"]:
         lines.append(
-            "- `unavailable`：再前一份复盘缺失，以下减仓 / 止盈信号是否为首次触发无法判读："
+            "- `unavailable`：再前一份复盘或前一日卖出明细缺失，以下减仓 / 止盈信号的首次触发与执行状态无法判读："
             + "、".join(f"{c} {n}" for c, n in hits["unjudged"])
         )
     if (
