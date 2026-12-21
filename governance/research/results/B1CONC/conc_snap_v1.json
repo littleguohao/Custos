@@ -1,0 +1,612 @@
+{
+  "digest_version": 1,
+  "fields": {
+    "generated_at": "2026-12-21",
+    "max_hold": 200,
+    "provenance.cmdline": "/home/gh/agent/Custos/src/custos/research/b1_return_concentration.py --universe-local --warm-procs 10 --tag conc_snap_v1 --out artifacts/logs/dev_smoke/conc/b1_concentration__conc_snap_v1.json",
+    "provenance.data_last_date": "2026-06-05",
+    "provenance.git_dirty": true,
+    "provenance.git_sha": "a6e8589a6b",
+    "provenance.n_codes": 5555,
+    "provenance.universe_rule": "local_vipdoc",
+    "provenance.universe_sha256": "02a32ab303dcc7a2",
+    "segments": {
+      "mining_a": {
+        "default": {
+          "age_bins": [
+            {
+              "age": "1~3",
+              "mean": 1.3167,
+              "n": 28211,
+              "p_big": 0.0968,
+              "p_loss": 0.5304,
+              "share": 0.1547
+            },
+            {
+              "age": "4~10",
+              "mean": 0.9152,
+              "n": 43424,
+              "p_big": 0.0568,
+              "p_loss": 0.5504,
+              "share": 0.1655
+            },
+            {
+              "age": "11~20",
+              "mean": 0.6126,
+              "n": 57546,
+              "p_big": 0.048,
+              "p_loss": 0.5812,
+              "share": 0.1468
+            },
+            {
+              "age": "21~60",
+              "mean": 1.8731,
+              "n": 68315,
+              "p_big": 0.0531,
+              "p_loss": 0.5167,
+              "share": 0.5329
+            },
+            {
+              "age": ">60",
+              "mean": null,
+              "n": 0,
+              "p_big": null,
+              "p_loss": null,
+              "share": null
+            }
+          ],
+          "episodes": {
+            "n_episodes": 135,
+            "need_for_50pct": 2,
+            "top5_share": 1.0123,
+            "top_share": {
+              "10%": 1.8171
+            }
+          },
+          "mean": 1.2157,
+          "n": 197496,
+          "p_big": 0.0587,
+          "p_loss": 0.5449,
+          "top_trades_share": {
+            "1%": 0.912,
+            "5%": 1.9738
+          },
+          "total": 240096.32,
+          "weeks": {
+            "mean_without_top5": 0.4624,
+            "n_weeks": 419,
+            "need_for_100pct": 11,
+            "need_for_50pct": 4,
+            "share_negative_weeks": 0.4773,
+            "top10": [
+              {
+                "age_median": 20.0,
+                "mean": 41.3,
+                "n": 1445,
+                "share": 0.2486,
+                "week": "2006-04-24"
+              },
+              {
+                "age_median": 1.0,
+                "mean": 46.64,
+                "n": 633,
+                "share": 0.123,
+                "week": "2007-01-01"
+              },
+              {
+                "age_median": 9.0,
+                "mean": 25.59,
+                "n": 870,
+                "share": 0.0927,
+                "week": "2015-03-09"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 5.39,
+                "n": 3796,
+                "share": 0.0853,
+                "week": "2014-11-10"
+              },
+              {
+                "age_median": 17.0,
+                "mean": 18.84,
+                "n": 1086,
+                "share": 0.0852,
+                "week": "2006-04-17"
+              },
+              {
+                "age_median": 22.0,
+                "mean": 10.65,
+                "n": 1870,
+                "share": 0.083,
+                "week": "2014-08-25"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 22.9,
+                "n": 726,
+                "share": 0.0692,
+                "week": "2007-02-26"
+              },
+              {
+                "age_median": 15.0,
+                "mean": 9.3,
+                "n": 1785,
+                "share": 0.0691,
+                "week": "2014-11-17"
+              },
+              {
+                "age_median": 5.0,
+                "mean": 22.85,
+                "n": 726,
+                "share": 0.0691,
+                "week": "2007-03-05"
+              },
+              {
+                "age_median": 31.0,
+                "mean": 5.3,
+                "n": 2912,
+                "share": 0.0643,
+                "week": "2016-09-26"
+              }
+            ],
+            "top_share": {
+              "1%": 0.5495,
+              "10%": 2.0147,
+              "5%": 1.4713
+            }
+          }
+        },
+        "legacy_drop_open_end": {
+          "age_bins": [
+            {
+              "age": "1~3",
+              "mean": 1.3665,
+              "n": 28115,
+              "p_big": 0.0966,
+              "p_loss": 0.5297,
+              "share": 0.163
+            },
+            {
+              "age": "4~10",
+              "mean": 0.859,
+              "n": 43385,
+              "p_big": 0.0564,
+              "p_loss": 0.5508,
+              "share": 0.1581
+            },
+            {
+              "age": "11~20",
+              "mean": 0.5822,
+              "n": 57501,
+              "p_big": 0.0479,
+              "p_loss": 0.5814,
+              "share": 0.142
+            },
+            {
+              "age": "21~60",
+              "mean": 1.8545,
+              "n": 68213,
+              "p_big": 0.0528,
+              "p_loss": 0.5172,
+              "share": 0.5368
+            },
+            {
+              "age": ">60",
+              "mean": null,
+              "n": 0,
+              "p_big": null,
+              "p_loss": null,
+              "share": null
+            }
+          ],
+          "episodes": {
+            "n_episodes": 135,
+            "need_for_50pct": 2,
+            "top5_share": 1.0309,
+            "top_share": {
+              "10%": 1.8453
+            }
+          },
+          "mean": 1.195,
+          "n": 197214,
+          "p_big": 0.0584,
+          "p_loss": 0.5451,
+          "top_trades_share": {
+            "1%": 0.9136,
+            "5%": 1.9904
+          },
+          "total": 235662.72,
+          "weeks": {
+            "mean_without_top5": 0.4397,
+            "n_weeks": 419,
+            "need_for_100pct": 10,
+            "need_for_50pct": 4,
+            "share_negative_weeks": 0.4797,
+            "top10": [
+              {
+                "age_median": 20.0,
+                "mean": 41.3,
+                "n": 1445,
+                "share": 0.2532,
+                "week": "2006-04-24"
+              },
+              {
+                "age_median": 1.0,
+                "mean": 46.64,
+                "n": 633,
+                "share": 0.1253,
+                "week": "2007-01-01"
+              },
+              {
+                "age_median": 9.0,
+                "mean": 25.59,
+                "n": 870,
+                "share": 0.0945,
+                "week": "2015-03-09"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 5.39,
+                "n": 3796,
+                "share": 0.0869,
+                "week": "2014-11-10"
+              },
+              {
+                "age_median": 17.0,
+                "mean": 18.84,
+                "n": 1086,
+                "share": 0.0868,
+                "week": "2006-04-17"
+              },
+              {
+                "age_median": 22.0,
+                "mean": 10.65,
+                "n": 1870,
+                "share": 0.0845,
+                "week": "2014-08-25"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 22.9,
+                "n": 726,
+                "share": 0.0705,
+                "week": "2007-02-26"
+              },
+              {
+                "age_median": 15.0,
+                "mean": 9.3,
+                "n": 1785,
+                "share": 0.0704,
+                "week": "2014-11-17"
+              },
+              {
+                "age_median": 5.0,
+                "mean": 22.85,
+                "n": 726,
+                "share": 0.0704,
+                "week": "2007-03-05"
+              },
+              {
+                "age_median": 31.0,
+                "mean": 5.2,
+                "n": 2881,
+                "share": 0.0636,
+                "week": "2016-09-26"
+              }
+            ],
+            "top_share": {
+              "1%": 0.5599,
+              "10%": 2.045,
+              "5%": 1.4955
+            }
+          }
+        },
+        "n_open_end": 282,
+        "n_time_stop": 0
+      },
+      "mining_b": {
+        "default": {
+          "age_bins": [
+            {
+              "age": "1~3",
+              "mean": 8.0795,
+              "n": 40227,
+              "p_big": 0.1556,
+              "p_loss": 0.2979,
+              "share": 0.8511
+            },
+            {
+              "age": "4~10",
+              "mean": 2.3393,
+              "n": 68914,
+              "p_big": 0.0847,
+              "p_loss": 0.5572,
+              "share": 0.4222
+            },
+            {
+              "age": "11~20",
+              "mean": 2.0935,
+              "n": 103909,
+              "p_big": 0.0752,
+              "p_loss": 0.5325,
+              "share": 0.5697
+            },
+            {
+              "age": "21~60",
+              "mean": -1.9958,
+              "n": 176554,
+              "p_big": 0.0247,
+              "p_loss": 0.671,
+              "share": -0.9227
+            },
+            {
+              "age": ">60",
+              "mean": 2.3099,
+              "n": 13190,
+              "p_big": 0.0413,
+              "p_loss": 0.3785,
+              "share": 0.0798
+            }
+          ],
+          "episodes": {
+            "n_episodes": 21,
+            "need_for_50pct": 1,
+            "top5_share": 2.1427,
+            "top_share": {
+              "10%": 1.684
+            }
+          },
+          "mean": 0.9481,
+          "n": 402794,
+          "p_big": 0.0616,
+          "p_loss": 0.569,
+          "top_trades_share": {
+            "1%": 0.8991,
+            "5%": 2.3236
+          },
+          "total": 381874.07,
+          "weeks": {
+            "mean_without_top5": -0.7227,
+            "n_weeks": 105,
+            "need_for_100pct": 2,
+            "need_for_50pct": 1,
+            "share_negative_weeks": 0.4857,
+            "top10": [
+              {
+                "age_median": 10.0,
+                "mean": 30.41,
+                "n": 8358,
+                "share": 0.6655,
+                "week": "2024-09-09"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 32.69,
+                "n": 4164,
+                "share": 0.3564,
+                "week": "2024-09-16"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 26.92,
+                "n": 5012,
+                "share": 0.3533,
+                "week": "2024-02-05"
+              },
+              {
+                "age_median": 5.0,
+                "mean": 24.14,
+                "n": 2870,
+                "share": 0.1814,
+                "week": "2024-09-02"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 12.93,
+                "n": 4670,
+                "share": 0.1581,
+                "week": "2022-04-25"
+              },
+              {
+                "age_median": 1.0,
+                "mean": 13.56,
+                "n": 4271,
+                "share": 0.1517,
+                "week": "2025-04-07"
+              },
+              {
+                "age_median": 15.0,
+                "mean": 31.62,
+                "n": 1009,
+                "share": 0.0835,
+                "week": "2024-09-23"
+              },
+              {
+                "age_median": 10.0,
+                "mean": 6.39,
+                "n": 4812,
+                "share": 0.0805,
+                "week": "2022-10-24"
+              },
+              {
+                "age_median": 28.0,
+                "mean": 2.37,
+                "n": 10074,
+                "share": 0.0624,
+                "week": "2022-07-11"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 6.9,
+                "n": 3361,
+                "share": 0.0607,
+                "week": "2022-10-31"
+              }
+            ],
+            "top_share": {
+              "1%": 0.6655,
+              "10%": 2.1537,
+              "5%": 1.7148
+            }
+          }
+        },
+        "legacy_drop_open_end": {
+          "age_bins": [
+            {
+              "age": "1~3",
+              "mean": 8.0795,
+              "n": 40227,
+              "p_big": 0.1556,
+              "p_loss": 0.2979,
+              "share": 0.8503
+            },
+            {
+              "age": "4~10",
+              "mean": 2.3393,
+              "n": 68914,
+              "p_big": 0.0847,
+              "p_loss": 0.5572,
+              "share": 0.4217
+            },
+            {
+              "age": "11~20",
+              "mean": 2.0976,
+              "n": 103904,
+              "p_big": 0.0752,
+              "p_loss": 0.5325,
+              "share": 0.5702
+            },
+            {
+              "age": "21~60",
+              "mean": -1.996,
+              "n": 176549,
+              "p_big": 0.0247,
+              "p_loss": 0.6711,
+              "share": -0.9219
+            },
+            {
+              "age": ">60",
+              "mean": 2.3099,
+              "n": 13190,
+              "p_big": 0.0413,
+              "p_loss": 0.3785,
+              "share": 0.0797
+            }
+          ],
+          "episodes": {
+            "n_episodes": 21,
+            "need_for_50pct": 1,
+            "top5_share": 2.1405,
+            "top_share": {
+              "10%": 1.6823
+            }
+          },
+          "mean": 0.949,
+          "n": 402784,
+          "p_big": 0.0616,
+          "p_loss": 0.569,
+          "top_trades_share": {
+            "1%": 0.8982,
+            "5%": 2.3212
+          },
+          "total": 382255.54,
+          "weeks": {
+            "mean_without_top5": -0.7217,
+            "n_weeks": 105,
+            "need_for_100pct": 2,
+            "need_for_50pct": 1,
+            "share_negative_weeks": 0.4857,
+            "top10": [
+              {
+                "age_median": 10.0,
+                "mean": 30.41,
+                "n": 8358,
+                "share": 0.6649,
+                "week": "2024-09-09"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 32.69,
+                "n": 4164,
+                "share": 0.3561,
+                "week": "2024-09-16"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 26.92,
+                "n": 5012,
+                "share": 0.353,
+                "week": "2024-02-05"
+              },
+              {
+                "age_median": 5.0,
+                "mean": 24.14,
+                "n": 2870,
+                "share": 0.1813,
+                "week": "2024-09-02"
+              },
+              {
+                "age_median": 2.0,
+                "mean": 12.93,
+                "n": 4670,
+                "share": 0.1579,
+                "week": "2022-04-25"
+              },
+              {
+                "age_median": 1.0,
+                "mean": 13.56,
+                "n": 4271,
+                "share": 0.1515,
+                "week": "2025-04-07"
+              },
+              {
+                "age_median": 15.0,
+                "mean": 31.62,
+                "n": 1009,
+                "share": 0.0835,
+                "week": "2024-09-23"
+              },
+              {
+                "age_median": 10.0,
+                "mean": 6.39,
+                "n": 4812,
+                "share": 0.0804,
+                "week": "2022-10-24"
+              },
+              {
+                "age_median": 28.0,
+                "mean": 2.37,
+                "n": 10074,
+                "share": 0.0624,
+                "week": "2022-07-11"
+              },
+              {
+                "age_median": 12.0,
+                "mean": 6.9,
+                "n": 3361,
+                "share": 0.0606,
+                "week": "2022-10-31"
+              }
+            ],
+            "top_share": {
+              "1%": 0.6649,
+              "10%": 2.1515,
+              "5%": 1.7131
+            }
+          }
+        },
+        "n_open_end": 10,
+        "n_time_stop": 0
+      }
+    }
+  },
+  "kind": "b1_concentration",
+  "missing": [],
+  "path": "results/B1CONC/conc_snap_v1.json",
+  "schema": "result_digest/v1",
+  "source_name": "b1_concentration__conc_snap_v1.json",
+  "source_sha256": "0486d9665164c369274135b1f5bfcd240f1442d08284c2c7cfbf4f8eb99b195d",
+  "tag": "conc_snap_v1",
+  "unit": "B1CONC"
+}

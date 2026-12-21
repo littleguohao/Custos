@@ -110,6 +110,15 @@ SPECS: dict[str, tuple[str, list[str]]] = {
             *_PROV,
         ],
     ),
+    "b1_concentration": (
+        "B1CONC",
+        [
+            "generated_at",
+            "max_hold",
+            "segments",
+            *_PROV,
+        ],
+    ),
     "minute60_cache": (
         "R55",
         [
@@ -1026,6 +1035,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             encoding="utf-8",
         )
         print(f"[OK] 写出 {out}", file=sys.stderr)
+        # 回填块按入库 JSON 重新渲染（sort_keys 后子表顺序可能变；仓库守卫按入库 JSON 比对）
+        md = render_md(json.loads(out.read_text(encoding="utf-8")))
         if not args.no_report:
             from custos.research import result_report as rr  # noqa: PLC0415
 

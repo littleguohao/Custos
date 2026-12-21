@@ -717,6 +717,7 @@
 | 2026-12-17 | v0.697 | 1800 B1 状态口径修正（owner）：待0AMV做多 = J<13 ∧ QSX>DKX ∧ 无否决，仅缺 0AMV；观察价位 = 其他 J<13 ∧ 无否决（含 QSX≤DKX，无论 0AMV）。🔄 v0.529 等待区漏判 QSX；状态栏改 ✅可买 / ⏳待0AMV做多 / 👀观察价位，总表恢复状态优先、同状态技术分降序（🔄 v0.687 板块分组撤回，仅改阅读顺序）；可买定义与风控否决优先级不变 | owner 2026-12-17 | test_score_candidates / test_candidate_table |
 | 2026-12-17 | v0.698 | 1800 今日信号一览的观察价位改为只显示数量与总表入口（owner）；状态栏只显示 ✅可买 / ⏳待做多 / 👀观察 / 🔍受限，文字移到图例；总表顺序改可买 → 待做多 → 观察 → 受限，同状态技术分降序。纯展示，不改状态口径或风控 | owner 2026-12-17 | test_candidate_table |
 | 2026-12-18 | v0.699 | 新研究终端段末口径改默认（owner「好的 改成默认」，TODO #148）：所有臂统一持有上限 200 个交易日（`load_window.MAX_HOLD_BARS`）+ 段末未平按收盘标记、不整笔剔除，并附「段末同剔」旧口径副读数；合入清单（AGENTS §5、研究 README）同步。已判单元的预注册口径与判决不改 | owner 2026-12-18 | test_load_window |
+| 2026-12-21 | v0.700 | 新增描述工具 `b1_return_concentration`（owner「先做 1」）：B0 总收益按周 / 0AMV 做多段 / 翻多后天龄的集中度。开发机快照全宇宙：B 段最好 1 周占 67%、去掉最好 5 周每笔 −0.72%；B 段翻多前 3 天占 85%，A 段方向相反。只作描述，见 `b1_return_concentration.md`、H8；`result_digest` 回填块改按入库 JSON 渲染 | owner 2026-12-21 | test_b1_return_concentration / test_result_digest |
 
 ## 写入规范（2026-08-29 v0.144 起）
 

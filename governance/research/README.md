@@ -540,6 +540,7 @@ append-only、生产机写入提交）：
 | `factor_ic_profile` | 分诊 | 截面 RankIC/ICIR 可比表——**分诊镜，不是晋级判据** |
 | `data_coverage_probe` | #91 | 数据覆盖探针：vipdoc 个股/板块指数 + 0AMV 台账 + sector_index csv 覆盖普查（定挖掘 A 起点） |
 | `minute60_probe` | R55 / #134 | 60 分钟定义校准图集：WDZ 五分钟线合成 60 分钟 + 前复权 + BBI / KDJ，抽成立与参数边界案例 |
+| `b1_return_concentration` | 描述 | B1 收益集中度：B0 总收益来自多少周 / 多少段 0AMV 做多、按翻多后天龄分档（[`b1_return_concentration.md`](b1_return_concentration.md)） |
 | `wdz_coverage` | R55 / #134 | WDZ 五分钟线覆盖普查：逐文件只列证券不解价格，每年个股数 / 覆盖月数 / 占 vipdoc 在市比例 |
 | `minute60_cache` | R55 / #134 | 60 分钟线研究缓存：WDZ + 通达信 lc5（重叠期比对通过才拼），判定段 / holdout 文件不打开，只服务研究 |
 | `right_side_60m_study` | R55 | 右侧入场 + 两段出场 vs 当根进：逐信号 60 分钟重放，只判 M（C4 = 整簇随机延后进场） |
