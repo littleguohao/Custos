@@ -255,6 +255,9 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 - 规则/策略版本贡献
 - 与市场基准对比
 
+换手率目前仍为 `unavailable`；A / B 口径、平均权益、重复快照降级与覆盖率方案见
+[`MONTHLY_TURNOVER_PROPOSAL.md`](MONTHLY_TURNOVER_PROPOSAL.md)（TODO #150，待 owner 拍板，未进 live）。
+
 ### 正式产物
 
 - `artifacts/reports/monthly/YYYY-MM_monthly_review.md`
