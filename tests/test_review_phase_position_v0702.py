@@ -316,6 +316,45 @@ def test_duplicate_snapshots_suppress_cash_residual_and_degrade(tmp_path):
     assert "疑似出入金 / 分红" not in text
 
 
+def test_first_fresh_day_after_stale_run_not_flagged(tmp_path):
+    """v0.705：重复段之后第一个新快照日，基准是旧快照，现金差额不得报成出入金；之后恢复核对。"""
+    snapdir = tmp_path / "trades" / "account_snapshots"
+    days = ["2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"]
+    # 账本快照：11-30 / 12-01 重复 11-27；12-02 恢复；12-03 另有转入 5000
+    snaps = [
+        (100000.0, 50000.0),
+        (100000.0, 50000.0),
+        (100000.0, 50000.0),
+        (103000.0, 53000.0),
+        (109000.0, 54000.0),
+    ]
+    reviews = {}
+    for i, (day, (ta, mv)) in enumerate(zip(days, snaps)):
+        path = snapdir / f"{day}.json"
+        _w(
+            path,
+            {
+                "date": day,
+                "total_asset": ta,
+                "total_market_value": mv,
+                "holdings": [{"code": "600000", "quantity": 100.0, "market_value": mv}],
+            },
+        )
+        reviews[day] = _review([("600000", 50000.0 + 1000.0 * i)], pos=0.5, equity=ta)
+        reviews[day]["account_equity"]["path"] = str(path)
+    rows = pe.equity_rows(days, reviews, (None, None), [], {})
+    by = {r["date"]: r for r in rows}
+    assert [by[d]["duplicate_equity_snapshot"] for d in days[1:]] == [
+        True,
+        True,
+        True,
+        False,
+    ]
+    assert by["2026-12-02"]["cash_residual"] is None  # v0.704 会报 +2000
+    assert by["2026-12-03"]["cash_residual"] == 5000.0  # 两份新快照之间照常核对
+    assert by["2026-12-02"]["pnl"] == 1000.0  # 收益照算
+
+
 def test_weekly_integration_phase_columns_and_render(tmp_path):
     base = tmp_path
     _w(

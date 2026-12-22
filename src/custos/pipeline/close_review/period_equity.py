@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""周 / 月报的逐日账户收益与阶段仓位（v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
+"""周 / 月报的逐日账户收益与阶段仓位（v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
 
 🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
 
 - 当日盈亏 = 收盘持仓市值 − 前一份复盘的收盘持仓市值 − 期间买入成交额 + 期间卖出成交额 − 期间费用；
 - 当日收益 = 当日盈亏 ÷ 前一份复盘的账户权益（16:50 投资账本 ``total_asset``；缺则 持仓市值 ÷ 仓位 估）；
 - 区间收益 = 逐日收益复利（时间加权，买卖与出入金不影响）；最大回撤取这条复利曲线；不含现金分红 / 利息。
-- 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示；v0.704：非空快照业务数据完全重复时判陈旧缓存，不记现金残差，改报出入金无法判读。
+- 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示；v0.704：非空快照业务数据完全重复时判陈旧缓存，不记现金残差，改报出入金无法判读；v0.705：基准或当日快照与任一更早快照重复也算（重复段之后第一个新快照日）。
 - 前一份复盘不是前一交易日（中间缺复盘）时，这一行跨多日，流水按 (前一份, 当日] 累计。
 
 拆分（估，日度加总，上证作市场代理）：
@@ -86,22 +86,34 @@ def _confirmed(review: dict | None) -> bool:
 
 
 def _duplicate_equity_snapshot(base: dict | None, current: dict | None) -> bool:
-    """v0.704：两份 confirmed 复盘引用的非空快照业务数据完全重复 ⇒ 陈旧缓存，不判出入金。
+    """两份 confirmed 复盘引用的快照里有陈旧缓存 ⇒ 不判出入金（v0.704 初版，v0.705 补边界）。
 
+    陈旧 = 非空快照业务数据与对方完全相同（v0.704），或与同目录任一更早快照完全相同（v0.705）。
+    🔄 v0.704 只比相邻两份：一段重复快照之后的第一个新快照日，基准是旧快照、当日是新快照，
+    两者不同，现金差额会把重复那几天的盈亏全算进去，报出一笔假的疑似出入金。
     历史日报不会因代码升级自动重跑，所以这里直接读复盘记录的快照路径；文件不存在时
     保持原口径，不用缺文件制造新的降级。收益仍按持仓市值与流水计算，只有现金残差判读停用。
     """
-    from custos.datasource.tzzb_account import snapshot_business_key  # noqa: PLC0415
+    from custos.datasource.tzzb_account import (  # noqa: PLC0415
+        earlier_duplicate_snapshot,
+        snapshot_business_key,
+    )
 
-    snapshots = []
+    keys = []
     for review in (base, current):
         raw = ((review or {}).get("account_equity") or {}).get("path")
-        snapshot = read_json_or(Path(str(raw)), None) if raw else None
+        path = Path(str(raw)) if raw else None
+        snapshot = read_json_or(path, None) if path is not None else None
         key = snapshot_business_key(snapshot) if isinstance(snapshot, dict) else None
-        if key is None:
-            return False
-        snapshots.append(key)
-    return snapshots[0] == snapshots[1]
+        keys.append(key)
+        if key is None or path is None or not isinstance(snapshot, dict):
+            continue
+        try:
+            if earlier_duplicate_snapshot(path.stem, snapshot, path.parent.parent):
+                return True
+        except ValueError:
+            continue  # 文件名不是日期：无法按日期找更早快照，只做两两比较
+    return keys[0] is not None and keys[0] == keys[1]
 
 
 def prior_review(
@@ -378,7 +390,7 @@ def summary_lines(summary: dict, phase: dict, label: str) -> list[str]:
         )
     for item in summary.get("duplicate_equity_snapshots") or []:
         out.append(
-            f"- 数据注意：{item['date']} 与 {item['base_date']} 的非空账户快照业务数据完全重复，"
+            f"- 数据注意：{item['date']}（盈亏基准 {item['base_date']}）引用的账户快照与更早快照完全重复，"
             "疑似陈旧缓存；出入金 / 分红无法判读（收益仍按持仓盈亏计）。"
         )
     return out
