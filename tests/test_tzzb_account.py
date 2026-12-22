@@ -78,3 +78,35 @@ def test_non_positive_equity_rejected():
     bad["totalAsset"] = "0"
     with pytest.raises(TzzbError, match="有效范围"):
         ta.normalize_account_snapshot(bad, DAY, "2026-11-28 11:41:49")
+
+
+def test_duplicate_business_snapshot_rejected_and_not_written(tmp_path: Path):
+    """v0.704：lastSyncTime 变新但业务数据与更早快照逐字段相同 ⇒ 陈旧缓存，拒绝落盘。"""
+
+    def calendar_all(day):
+        return {"is_trading_day": day in {"2026-11-27", "2026-11-30", "2026-12-01"}}
+
+    ta.write_account_snapshot(
+        DAY,
+        tmp_path,
+        account_fn=lambda **_kw: ("hidden", "2026-11-28 11:41:49"),
+        call_fn=lambda *_args, **_kw: payload(),
+        calendar_fn=calendar_all,
+        captured_at="2026-11-28T11:41:49+08:00",
+    )
+    with pytest.raises(TzzbError, match="完全重复.*陈旧缓存"):
+        ta.write_account_snapshot(
+            "2026-11-30",
+            tmp_path,
+            account_fn=lambda **_kw: ("hidden", "2026-11-30 16:12:39"),
+            call_fn=lambda *_args, **_kw: payload(),
+            calendar_fn=calendar_all,
+            captured_at="2026-11-30T16:50:08+08:00",
+        )
+    assert not (tmp_path / "account_snapshots" / "2026-11-30.json").exists()
+
+
+def test_empty_account_duplicate_is_not_called_stale(tmp_path: Path):
+    empty = {"total_asset": 1000.0, "total_market_value": 0.0, "holdings": []}
+    assert ta.snapshot_business_key(empty) is None
+    assert ta.earlier_duplicate_snapshot(DAY, empty, tmp_path) is None

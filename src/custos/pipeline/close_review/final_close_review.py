@@ -1354,6 +1354,19 @@ def _account_equity(
     if not checked["valid"] or snapshot.get("date") != day:
         detail = "；".join(checked["errors"])[:240] or "快照日期不一致"
         return None, None, path, f"账户权益快照无效：{detail}"
+    # v0.704：插件可能重复返回旧快照；lastSyncTime 变新也不能证明业务数据变新。
+    from custos.datasource.tzzb_account import (  # noqa: PLC0415
+        earlier_duplicate_snapshot,
+    )
+
+    duplicate = earlier_duplicate_snapshot(day, snapshot, TRADES_DIR)
+    if duplicate is not None:
+        return (
+            None,
+            None,
+            path,
+            f"账户权益快照与 {duplicate.stem} 完全重复，疑似陈旧缓存",
+        )
     # v0.635：两边统一补零 6 位（本地持仓经 clean_code；投资账本港股原样 5 位，如 02158）
     local = {
         clean_code(row.get("代码")): optional_finite(row.get("持有数量"))

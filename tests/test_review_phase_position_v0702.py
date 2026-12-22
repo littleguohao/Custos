@@ -284,6 +284,38 @@ def test_unexplained_cash_change_flagged_but_not_return():
     assert summary["split"] == {"market_pp": 1.0, "other_pp": 0.0, "cap_gap_pp": 0.6}
 
 
+def test_duplicate_snapshots_suppress_cash_residual_and_degrade(tmp_path):
+    """v0.704：历史 confirmed 复盘引用的快照重复 ⇒ 收益照算，出入金改判无法判读。"""
+    snapshots = {}
+    reviews = {}
+    for day, mv, pos in (("2026-07-14", 500.0, 0.5), ("2026-07-15", 700.0, 0.7)):
+        path = tmp_path / f"{day}.json"
+        snapshot = {
+            "date": day,
+            "total_asset": 1000.0,
+            "total_market_value": 500.0,
+            "holdings": [{"code": "600000", "quantity": 100.0, "market_value": 500.0}],
+        }
+        _w(path, snapshot)
+        snapshots[day] = path
+        reviews[day] = _review([("600000", mv)], pos=pos, equity=1000.0)
+        reviews[day]["account_equity"]["path"] = str(path)
+    rows = pe.equity_rows(
+        ["2026-07-14", "2026-07-15"], reviews, (None, None), [], {"2026-07-15": 1.0}
+    )
+    assert rows[1]["pnl"] == 200.0 and rows[1]["return_pct"] == 20.0
+    assert rows[1]["cash_residual"] is None
+    assert rows[1]["duplicate_equity_snapshot"] is True
+    summary = pe.summarize(rows, ["2026-07-15"])
+    assert summary["cash_residuals"] == []
+    assert summary["duplicate_equity_snapshots"] == [
+        {"date": "2026-07-15", "base_date": "2026-07-14"}
+    ]
+    text = "\n".join(pe.summary_lines(summary, pe.phase_summary(rows), "本周"))
+    assert "完全重复" in text and "出入金 / 分红无法判读" in text
+    assert "疑似出入金 / 分红" not in text
+
+
 def test_weekly_integration_phase_columns_and_render(tmp_path):
     base = tmp_path
     _w(

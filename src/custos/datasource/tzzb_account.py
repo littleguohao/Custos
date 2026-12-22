@@ -3,7 +3,8 @@
 
 快照供 1700 计算实际仓位。lastSyncTime 必须覆盖目标日 15:00，且不得晚于
 下一交易日 09:30——否则当前账户状态可能已经包含后续交易日成交，不得贴回旧日期。
-文件只含业务数据，不写 fundKey、OAuth 令牌或其他账户标识。
+v0.704：非空快照与更早快照的总资产、总市值和持仓完全重复时，视为陈旧缓存并拒绝写入；
+lastSyncTime 变新不能证明业务数据变新。文件只含业务数据，不写 fundKey、OAuth 令牌或其他账户标识。
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import Any, Callable
 
 from custos.core.code_utils import bare_code
 from custos.core.contracts import require
-from custos.core.paths import TRADES_DIR, cn_now, write_json
+from custos.core.paths import TRADES_DIR, cn_now, read_json_or, write_json
 from custos.core.runtime_guards import trading_day_status
 from custos.datasource.tzzb_trades import (
     OAUTH_FILE,
@@ -34,6 +35,60 @@ def account_snapshot_path(day: str, trades_dir: Path | None = None) -> Path:
     datetime.strptime(day, "%Y-%m-%d")
     root = Path(trades_dir) if trades_dir is not None else TRADES_DIR
     return root / "account_snapshots" / f"{day}.json"
+
+
+def snapshot_business_key(snapshot: Any) -> str | None:
+    """非空快照的业务指纹：总资产、总市值、持仓代码 / 数量 / 市值；忽略日期与时间戳。
+
+    v0.704：投资账本曾连续三日返回完全相同的数据，lastSyncTime 却继续变新。
+    空持仓重复可能是合法现金账户，不用这个指纹判陈旧。
+    """
+    if not isinstance(snapshot, dict):
+        return None
+    holdings = snapshot.get("holdings")
+    if not isinstance(holdings, list) or not holdings:
+        return None
+    if any(not isinstance(row, dict) for row in holdings):
+        return None
+    rows = sorted(holdings, key=lambda row: str(row.get("code") or ""))
+    return json.dumps(
+        {
+            "total_asset": snapshot.get("total_asset"),
+            "total_market_value": snapshot.get("total_market_value"),
+            "holdings": [
+                {
+                    "code": row.get("code"),
+                    "quantity": row.get("quantity"),
+                    "market_value": row.get("market_value"),
+                }
+                for row in rows
+            ],
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def earlier_duplicate_snapshot(
+    day: str, snapshot: dict, trades_dir: Path | None = None
+) -> Path | None:
+    """找业务数据与当前非空快照完全相同的更早快照；无重复返回 None。"""
+    target = snapshot_business_key(snapshot)
+    if target is None:
+        return None
+    root = account_snapshot_path(day, trades_dir).parent
+    for path in sorted(root.glob("*.json")):
+        try:
+            datetime.strptime(path.stem, "%Y-%m-%d")
+        except ValueError:
+            continue
+        if path.stem >= day:
+            continue
+        other = read_json_or(path, None)
+        if snapshot_business_key(other) == target:
+            return path
+    return None
 
 
 def _number(value: Any, label: str, *, positive: bool = False) -> float:
@@ -157,6 +212,11 @@ def write_account_snapshot(
     **fetch_kwargs: Any,
 ) -> dict[str, Any]:
     snapshot = fetch_account_snapshot(day, **fetch_kwargs)
+    duplicate = earlier_duplicate_snapshot(day, snapshot, trades_dir)
+    if duplicate is not None:
+        raise TzzbError(
+            f"投资账本账户快照与 {duplicate.stem} 完全重复，疑似陈旧缓存，拒绝写入 {day}"
+        )
     path = Path(out) if out is not None else account_snapshot_path(day, trades_dir)
     snapshot["output"] = str(path)
     require("account_equity_snapshot", snapshot)

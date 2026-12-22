@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""周 / 月报的逐日账户收益与阶段仓位（v0.702，复盘去失真第 2 步）：只描述，不进任何判定。
+"""周 / 月报的逐日账户收益与阶段仓位（v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
 
 🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
 
 - 当日盈亏 = 收盘持仓市值 − 前一份复盘的收盘持仓市值 − 期间买入成交额 + 期间卖出成交额 − 期间费用；
 - 当日收益 = 当日盈亏 ÷ 前一份复盘的账户权益（16:50 投资账本 ``total_asset``；缺则 持仓市值 ÷ 仓位 估）；
 - 区间收益 = 逐日收益复利（时间加权，买卖与出入金不影响）；最大回撤取这条复利曲线；不含现金分红 / 利息。
-- 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示。
+- 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示；v0.704：非空快照业务数据完全重复时判陈旧缓存，不记现金残差，改报出入金无法判读。
 - 前一份复盘不是前一交易日（中间缺复盘）时，这一行跨多日，流水按 (前一份, 当日] 累计。
 
 拆分（估，日度加总，上证作市场代理）：
@@ -83,6 +83,25 @@ def review_equity(review: dict | None) -> float | None:
 
 def _confirmed(review: dict | None) -> bool:
     return ((review or {}).get("account_equity") or {}).get("status") == "confirmed"
+
+
+def _duplicate_equity_snapshot(base: dict | None, current: dict | None) -> bool:
+    """v0.704：两份 confirmed 复盘引用的非空快照业务数据完全重复 ⇒ 陈旧缓存，不判出入金。
+
+    历史日报不会因代码升级自动重跑，所以这里直接读复盘记录的快照路径；文件不存在时
+    保持原口径，不用缺文件制造新的降级。收益仍按持仓市值与流水计算，只有现金残差判读停用。
+    """
+    from custos.datasource.tzzb_account import snapshot_business_key  # noqa: PLC0415
+
+    snapshots = []
+    for review in (base, current):
+        raw = ((review or {}).get("account_equity") or {}).get("path")
+        snapshot = read_json_or(Path(str(raw)), None) if raw else None
+        key = snapshot_business_key(snapshot) if isinstance(snapshot, dict) else None
+        if key is None:
+            return False
+        snapshots.append(key)
+    return snapshots[0] == snapshots[1]
 
 
 def prior_review(
@@ -171,6 +190,7 @@ def equity_rows(
             "pnl": None,
             "return_pct": None,
             "cash_residual": None,
+            "duplicate_equity_snapshot": False,
         }
         mv_base, eq_base = review_mv(base_rev), review_equity(base_rev)
         if base_day and mv is not None and mv_base is not None:
@@ -180,11 +200,14 @@ def equity_rows(
             if eq_base:
                 row["return_pct"] = round(pnl / eq_base * 100, 4)
             if _confirmed(base_rev) and _confirmed(rev) and eq_base:
-                eq = review_equity(rev)
-                if eq is not None:
-                    resid = (eq - eq_base) - pnl
-                    if abs(resid) > max(RESIDUAL_MIN, eq_base * RESIDUAL_PCT):
-                        row["cash_residual"] = round(resid, 2)
+                if _duplicate_equity_snapshot(base_rev, rev):
+                    row["duplicate_equity_snapshot"] = True
+                else:
+                    eq = review_equity(rev)
+                    if eq is not None:
+                        resid = (eq - eq_base) - pnl
+                        if abs(resid) > max(RESIDUAL_MIN, eq_base * RESIDUAL_PCT):
+                            row["cash_residual"] = round(resid, 2)
         rows.append(row)
         prev_day, prev_rev = t, rev
         if mv is not None:
@@ -244,6 +267,11 @@ def summarize(rows: list[dict], trading_days: list[str]) -> dict:
             {"date": r["date"], "amount": r["cash_residual"]}
             for r in rows
             if r["cash_residual"] is not None
+        ],
+        "duplicate_equity_snapshots": [
+            {"date": r["date"], "base_date": r["base_date"]}
+            for r in rows
+            if r.get("duplicate_equity_snapshot")
         ],
     }
 
@@ -347,5 +375,10 @@ def summary_lines(summary: dict, phase: dict, label: str) -> list[str]:
         out.append(
             f"- 数据注意：{item['date']} 投资账本权益变化与当日盈亏差 {item['amount']:+,.2f} 元，"
             "疑似出入金 / 分红（收益已按盈亏计，不受影响）。"
+        )
+    for item in summary.get("duplicate_equity_snapshots") or []:
+        out.append(
+            f"- 数据注意：{item['date']} 与 {item['base_date']} 的非空账户快照业务数据完全重复，"
+            "疑似陈旧缓存；出入金 / 分红无法判读（收益仍按持仓盈亏计）。"
         )
     return out

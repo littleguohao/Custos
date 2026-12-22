@@ -1064,6 +1064,35 @@ class TestAccountEquityInput:
         )
         assert total is None and snapshot is None and "数量不一致" in error
 
+    def test_duplicate_snapshot_is_unavailable(self, tmp_path, monkeypatch):
+        """v0.704：历史非空快照逐字段重复时，即使数量对得上也不得确认权益。"""
+        monkeypatch.setattr(fcr, "TRADES_DIR", tmp_path)
+        root = tmp_path / "account_snapshots"
+        root.mkdir(parents=True)
+        snapshot = {
+            "schema": "account_equity_snapshot/v1",
+            "date": "2026-11-27",
+            "source": "tzzb_queryStockPosition",
+            "captured_at": "2026-11-28T12:00:00+08:00",
+            "last_sync": "2026-11-28 11:41:49",
+            "total_asset": 1250.0,
+            "total_market_value": 1000.0,
+            "holdings": [{"code": "600000", "quantity": 100.0, "market_value": 1000.0}],
+            "output": str(root / "2026-11-27.json"),
+        }
+        (root / "2026-11-27.json").write_text(json.dumps(snapshot), encoding="utf-8")
+        earlier = {
+            **snapshot,
+            "date": "2026-11-26",
+            "output": str(root / "2026-11-26.json"),
+        }
+        (root / "2026-11-26.json").write_text(json.dumps(earlier), encoding="utf-8")
+        total, current, _, error = fcr._account_equity(
+            "2026-11-27", [{"代码": "600000.SH", "持有数量": 100.0}]
+        )
+        assert total is None and current is None
+        assert "完全重复" in error and "陈旧缓存" in error
+
 
 def test_empty_confirmed_account_means_zero_position():
     quotes_current, actual, text = fcr._position_summary(
