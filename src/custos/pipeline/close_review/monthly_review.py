@@ -447,9 +447,10 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
     )
     perf = _month_performance_stats(traj)
     # v0.706（TODO #150，owner 选 A）：双边换手率 = 当月买卖成交额 ÷ 平均每日收盘权益
+    # v0.707：允许标准 account_snapshots 的历史补数直接服务换手率分母，不回写旧日报收益字段。
     turn = pe.turnover(
         trade["amount_total"] if trade["ledger_present"] else None,
-        pe.average_equity(trading_days, daily_reviews),
+        pe.average_equity(trading_days, daily_reviews, data_dir(base) / "trades"),
     )
     if turn["turnover_rate_pct"] is None and trade["ledger_present"]:
         unavailable.append("换手率：本月无有效平均权益（复盘缺账户权益或均为重复快照）")

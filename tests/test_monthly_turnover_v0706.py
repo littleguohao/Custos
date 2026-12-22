@@ -81,6 +81,36 @@ def test_average_equity_excludes_duplicates_and_labels_estimates(tmp_path):
     assert eq["missing_dates"] == ["2026-12-02"]
 
 
+def test_average_equity_reads_external_backfill_and_excludes_duplicates(tmp_path):
+    """v0.707：不改旧复盘也能用补齐快照；重复外部快照仍剔除、不退旧复盘估算。"""
+    trades = tmp_path / "trades"
+    days = ["2026-11-27", "2026-11-30"]
+    reviews = {day: _legacy_review(500.0, 0.5) for day in days}
+    for day in days:
+        path = trades / "account_snapshots" / f"{day}.json"
+        _w(
+            path,
+            {
+                "schema": "account_equity_snapshot/v1",
+                "date": day,
+                "source": "tzzb_queryPnlSummary_backfill",
+                "captured_at": "2026-12-22T16:00:00+08:00",
+                "last_sync": "2026-12-22 14:41:48",
+                "total_asset": 1234.5,
+                "total_market_value": 500.0,
+                "holdings": [
+                    {"code": "600000", "quantity": 100.0, "market_value": 500.0}
+                ],
+                "output": str(path),
+            },
+        )
+    eq = pe.average_equity(days, reviews, trades)
+    assert eq["average_equity"] == 1234.5  # 不是两份旧复盘各自估算的 1000
+    assert (eq["valid_days"], eq["confirmed_days"], eq["estimated_days"]) == (1, 1, 0)
+    assert eq["duplicate_dates"] == ["2026-11-30"]
+    assert eq["missing_dates"] == []
+
+
 def test_turnover_values_and_fail_closed():
     eq = {"average_equity": 2000.0, "valid_days": 3}
     assert pe.turnover(6000.0, eq)["turnover_rate_pct"] == 300.0

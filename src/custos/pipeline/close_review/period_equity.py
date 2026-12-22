@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""周 / 月报的逐日账户收益与阶段仓位（v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
+"""周 / 月报的逐日账户收益与阶段仓位（v0.707 换手率外部快照补数；v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
 
 🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
 
@@ -121,13 +121,47 @@ def _duplicate_equity_snapshot(base: dict | None, current: dict | None) -> bool:
     return stale1 or stale2 or (k1 is not None and k1 == k2)
 
 
-def average_equity(trading_days: list[str], daily_reviews: dict[str, dict]) -> dict:
-    """月报换手率分母（v0.706，TODO #150）：有效每日收盘权益的算术平均，并给覆盖情况。
+def _external_snapshot_review(day: str, trades_dir: Path | None) -> dict | None:
+    """标准路径里的有效账户快照 → 只含 confirmed 权益的复盘形状（v0.707）。
 
-    - confirmed：复盘 ``account_equity.status == confirmed``、``total_asset > 0``，且引用的快照不与更早快照重复；
+    月报复跑可直接消费后来补齐的历史快照，不改写旧日报。文件缺失 / 日期不符 /
+    schema 或权益无效 ⇒ None，继续走原复盘口径；重复快照仍由 ``_snapshot_state`` 剔除。"""
+    if trades_dir is None:
+        return None
+    path = Path(trades_dir) / "account_snapshots" / f"{day}.json"
+    if not path.exists():
+        return None
+    snapshot = read_json_or(path, None)
+    if not isinstance(snapshot, dict) or snapshot.get("date") != day:
+        return None
+    from custos.core.contracts import check  # noqa: PLC0415
+
+    if not check("account_equity_snapshot", snapshot)["valid"]:
+        return None
+    equity = optional_finite(snapshot.get("total_asset"))
+    if equity is None or equity <= 0:
+        return None
+    return {
+        "account_equity": {
+            "status": "confirmed",
+            "total_asset": equity,
+            "path": str(path),
+        }
+    }
+
+
+def average_equity(
+    trading_days: list[str],
+    daily_reviews: dict[str, dict],
+    trades_dir: Path | None = None,
+) -> dict:
+    """月报换手率分母（v0.707 外部快照补数；v0.706 初版）：有效每日收盘权益均值与覆盖。
+
+    - confirmed：标准账户快照或复盘 ``account_equity.status == confirmed``、``total_asset > 0``，
+      且引用的快照不与更早快照重复；标准快照是复跑时最新补数，优先于旧复盘内嵌值；
     - 重复快照日**剔除**，不退估算：v0.704 之前这些日子的仓位就是用重复快照的总资产算的，
       「市值 ÷ 仓位」算回来还是旧值，不是独立估算；
-    - estimated：非 confirmed 日用 ``review_equity``（旧持仓快照的权益估算，或 市值 ÷ 仓位）；
+    - estimated：非 confirmed 且没有可用外部快照的复盘，用 ``review_equity`` 估算；
     - 都没有 ⇒ 缺失。"""
     vals: list[float] = []
     confirmed: list[str] = []
@@ -136,12 +170,14 @@ def average_equity(trading_days: list[str], daily_reviews: dict[str, dict]) -> d
     missing: list[str] = []
     for d in trading_days:
         rev = daily_reviews.get(d)
-        if rev is None:
+        external = _external_snapshot_review(d, trades_dir)
+        if rev is None and external is None:
             missing.append(d)
             continue
-        acct = rev.get("account_equity") or {}
+        source = external or rev
+        acct = (source or {}).get("account_equity") or {}
         if acct.get("status") == "confirmed":
-            if _snapshot_state(rev)[1]:
+            if _snapshot_state(source)[1]:
                 duplicate.append(d)
                 continue
             eq = optional_finite(acct.get("total_asset"))
