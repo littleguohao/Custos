@@ -13,8 +13,8 @@ FIFO 配平 `fifo_pair`、交易日历、组合轨迹、计划遵守、无交易
 
 ## 刻意 unavailable 的部分（不编数据）
 
-- **换手率/收益率的资金基数口径**：换手率需要平均权益基数，而轨迹市值只是
-  持仓市值（无现金账户）⇒ 报成交总额与笔数，比率 unavailable。
+- 🔄 **换手率**：v0.706 起按双边口径计算（``period_equity.turnover``，TODO #150）；
+  此前因缺平均权益基数报 unavailable。
 - **板块归因 / 行业集中度 / 相关性暴露**：板块映射是**当前快照**
   （holding_sector_mapper 无历史版本）⇒ 归因只到个股；行业集中度与相关性
   没有数据源，如实 unavailable。
@@ -39,6 +39,7 @@ from custos.core.paths import BASE, REVIEW_MONTHLY_DIR, cn_now, cn_today
 from custos.core.paths import (  # noqa: E402  v0.674 #137 按 base 取路径（单一定义）
     artifacts_dir,
     data_dir,
+    master_ledger_file,
 )
 from custos.pipeline.close_review.loss_streak import format_lines as loss_streak_lines
 from custos.pipeline.close_review.loss_streak import loss_streaks
@@ -118,6 +119,8 @@ def _month_trade_stats(base: Path, rng: dict, unavailable: list[str]) -> dict:
         "sells": sells,
         "fee_total": round(sum(t["fee"] for t in month_trades), 2),
         "amount_total": round(sum(t["amount"] for t in month_trades), 2),
+        # 台账缺失时成交额为 0 只是「没算」，换手率不得据此写 0（v0.706）
+        "ledger_present": master_ledger_file(data_dir(base) / "trades").exists(),
     }
 
 
@@ -403,10 +406,9 @@ def _next_month_notes(
 
 def _append_known_gaps(unavailable: list[str]) -> None:
     """刻意 unavailable 的项（不编数据，见模块 docstring「刻意 unavailable 的部分」）。"""
-    for key in ("换手率", "板块归因", "行业集中度与相关性暴露", "规则/策略版本贡献"):
+    for key in ("板块归因", "行业集中度与相关性暴露", "规则/策略版本贡献"):
         unavailable.append(
             {
-                "换手率": "换手率：未计算（v0.702 起逐日权益已可得，口径待 owner 定）",
                 "板块归因": "板块归因：板块映射只有当前快照，归入历史月份是后视偏差",
                 "行业集中度与相关性暴露": "行业集中度/相关性暴露：无行业分类历史与相关性矩阵数据源",
                 "规则/策略版本贡献": "规则版本贡献：CHANGELOG 版本记录与成交台账无关联键，无法按版本归因",
@@ -444,6 +446,13 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
         trades=trade["all_trades"],
     )
     perf = _month_performance_stats(traj)
+    # v0.706（TODO #150，owner 选 A）：双边换手率 = 当月买卖成交额 ÷ 平均每日收盘权益
+    turn = pe.turnover(
+        trade["amount_total"] if trade["ledger_present"] else None,
+        pe.average_equity(trading_days, daily_reviews),
+    )
+    if turn["turnover_rate_pct"] is None and trade["ledger_present"]:
+        unavailable.append("换手率：本月无有效平均权益（复盘缺账户权益或均为重复快照）")
 
     # --- 执行与纪律维度（复用周度实现，月窗口）---
     disc = _month_discipline(
@@ -509,7 +518,8 @@ def build_monthly_review(base: Path, month: str | None) -> dict[str, Any]:
             "n_sells": len(trade["sells"]),
             "amount_total": trade["amount_total"],
             "fee_total": trade["fee_total"],
-            "turnover_rate_pct": None,  # 缺平均权益基数，见 unavailable
+            "turnover_rate_pct": turn["turnover_rate_pct"],  # v0.706 双边，未年化
+            "turnover_detail": turn["turnover_detail"],
             "n_closings": len(pnl["closings"]),
             "n_valued": len(pnl["valued"]),
             "gross_total": pnl["gross_total"],
@@ -584,7 +594,7 @@ def render_markdown(review: dict) -> str:
         _r_line(real.get("r_multiple") or {}),
         f"- 本月成交 {real['n_trades']} 笔（买 {real['n_buys']} / 卖 {real['n_sells']}），"
         f"成交额 {real['amount_total']}，总费用 {real['fee_total']}；"
-        "换手率 unavailable（缺平均权益基数）",
+        + pe.turnover_text(real["turnover_rate_pct"], real["turnover_detail"]),
         "",
     ]
     if real["stock_attribution"]:

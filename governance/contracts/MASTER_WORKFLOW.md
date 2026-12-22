@@ -213,7 +213,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 
 > ✅ **已实现（2026-08-11）**：`src/custos/pipeline/close_review/monthly_review.py`，
 > 计算件复用 `weekly_review` / `loss_streak`（口径只有一份）。缺数据源的小节
-> （换手率资金基数、板块归因、版本归因等）按 fail-closed 惯例如实报 unavailable。
+> （板块归因、版本归因等；换手率 v0.706 起已计算）按 fail-closed 惯例如实报 unavailable。
 > 调度需在 OpenClaw cron 加一条（建议每月 1 日上午复盘上月）。
 > **v0.424**：报告末尾默认附操作反事实小节（同周报，期间=本月）。
 > **v0.455（TODO #120）**：反事实小节后再附 holdout 跟踪节
@@ -255,8 +255,10 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 - 规则/策略版本贡献
 - 与市场基准对比
 
-换手率目前仍为 `unavailable`；A / B 口径、平均权益、重复快照降级与覆盖率方案见
-[`MONTHLY_TURNOVER_PROPOSAL.md`](MONTHLY_TURNOVER_PROPOSAL.md)（TODO #150，待 owner 拍板，未进 live）。
+换手率（v0.706，owner 选 A）：双边 =（当月买入成交额 + 卖出成交额）÷ 平均每日收盘权益，未年化、只描述；
+平均权益 = confirmed 日的投资账本总资产 + 非 confirmed 日的估算权益（estimated）的算术平均，重复快照日剔除；
+同行显示权益覆盖天数、confirmed / estimated 天数、剔除与缺失日期。台账缺失或无有效平均权益 ⇒ unavailable，不写 0。
+口径细节见 [`MONTHLY_TURNOVER_PROPOSAL.md`](MONTHLY_TURNOVER_PROPOSAL.md)（TODO #150）。🔄 原「换手率目前仍为 unavailable」。
 
 ### 正式产物
 

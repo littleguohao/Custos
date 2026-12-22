@@ -85,6 +85,29 @@ def _confirmed(review: dict | None) -> bool:
     return ((review or {}).get("account_equity") or {}).get("status") == "confirmed"
 
 
+def _snapshot_state(review: dict | None) -> tuple[str | None, bool]:
+    """复盘引用的账户快照 → (业务指纹, 是否与同目录更早快照完全重复)。
+
+    路径缺失 / 文件不在 / 空持仓 ⇒ (None, False)：不用缺文件制造新的降级。"""
+    from custos.datasource.tzzb_account import (  # noqa: PLC0415
+        earlier_duplicate_snapshot,
+        snapshot_business_key,
+    )
+
+    raw = ((review or {}).get("account_equity") or {}).get("path")
+    path = Path(str(raw)) if raw else None
+    snapshot = read_json_or(path, None) if path is not None else None
+    key = snapshot_business_key(snapshot) if isinstance(snapshot, dict) else None
+    if key is None or path is None or not isinstance(snapshot, dict):
+        return key, False
+    try:
+        return key, earlier_duplicate_snapshot(
+            path.stem, snapshot, path.parent.parent
+        ) is not None
+    except ValueError:
+        return key, False  # 文件名不是日期：无法按日期找更早快照，只做两两比较
+
+
 def _duplicate_equity_snapshot(base: dict | None, current: dict | None) -> bool:
     """两份 confirmed 复盘引用的快照里有陈旧缓存 ⇒ 不判出入金（v0.704 初版，v0.705 补边界）。
 
@@ -94,26 +117,98 @@ def _duplicate_equity_snapshot(base: dict | None, current: dict | None) -> bool:
     历史日报不会因代码升级自动重跑，所以这里直接读复盘记录的快照路径；文件不存在时
     保持原口径，不用缺文件制造新的降级。收益仍按持仓市值与流水计算，只有现金残差判读停用。
     """
-    from custos.datasource.tzzb_account import (  # noqa: PLC0415
-        earlier_duplicate_snapshot,
-        snapshot_business_key,
-    )
+    (k1, stale1), (k2, stale2) = _snapshot_state(base), _snapshot_state(current)
+    return stale1 or stale2 or (k1 is not None and k1 == k2)
 
-    keys = []
-    for review in (base, current):
-        raw = ((review or {}).get("account_equity") or {}).get("path")
-        path = Path(str(raw)) if raw else None
-        snapshot = read_json_or(path, None) if path is not None else None
-        key = snapshot_business_key(snapshot) if isinstance(snapshot, dict) else None
-        keys.append(key)
-        if key is None or path is None or not isinstance(snapshot, dict):
+
+def average_equity(trading_days: list[str], daily_reviews: dict[str, dict]) -> dict:
+    """月报换手率分母（v0.706，TODO #150）：有效每日收盘权益的算术平均，并给覆盖情况。
+
+    - confirmed：复盘 ``account_equity.status == confirmed``、``total_asset > 0``，且引用的快照不与更早快照重复；
+    - 重复快照日**剔除**，不退估算：v0.704 之前这些日子的仓位就是用重复快照的总资产算的，
+      「市值 ÷ 仓位」算回来还是旧值，不是独立估算；
+    - estimated：非 confirmed 日用 ``review_equity``（旧持仓快照的权益估算，或 市值 ÷ 仓位）；
+    - 都没有 ⇒ 缺失。"""
+    vals: list[float] = []
+    confirmed: list[str] = []
+    estimated: list[str] = []
+    duplicate: list[str] = []
+    missing: list[str] = []
+    for d in trading_days:
+        rev = daily_reviews.get(d)
+        if rev is None:
+            missing.append(d)
             continue
-        try:
-            if earlier_duplicate_snapshot(path.stem, snapshot, path.parent.parent):
-                return True
-        except ValueError:
-            continue  # 文件名不是日期：无法按日期找更早快照，只做两两比较
-    return keys[0] is not None and keys[0] == keys[1]
+        acct = rev.get("account_equity") or {}
+        if acct.get("status") == "confirmed":
+            if _snapshot_state(rev)[1]:
+                duplicate.append(d)
+                continue
+            eq = optional_finite(acct.get("total_asset"))
+            if eq is not None and eq > 0:
+                confirmed.append(d)
+                vals.append(eq)
+            else:
+                missing.append(d)
+            continue
+        eq = review_equity(rev)
+        if eq is not None:
+            estimated.append(d)
+            vals.append(eq)
+        else:
+            missing.append(d)
+    return {
+        "average_equity": round(sum(vals) / len(vals), 2) if vals else None,
+        "valid_days": len(vals),
+        "trading_days": len(trading_days),
+        "confirmed_days": len(confirmed),
+        "estimated_days": len(estimated),
+        "estimated_dates": estimated,
+        "duplicate_dates": duplicate,
+        "missing_dates": missing,
+    }
+
+
+def turnover(amount_total: float | None, equity: dict) -> dict:
+    """双边换手率（owner 2026-12-22 选 A）：(买入成交额 + 卖出成交额) ÷ 平均权益 × 100%，未年化。
+
+    成交额缺（台账缺失）或平均权益无效 ⇒ None；台账在、当月无成交 ⇒ 0。"""
+    avg = equity.get("average_equity")
+    amount = optional_finite(amount_total)
+    rate = (
+        round(amount / avg * 100, 2)
+        if amount is not None and avg is not None and avg > 0
+        else None
+    )
+    return {
+        "turnover_rate_pct": rate,
+        "turnover_detail": {
+            "basis": "double_sided",
+            "numerator_amount": amount,
+            **equity,
+            "annualized": False,
+        },
+    }
+
+
+def turnover_text(rate: float | None, detail: dict) -> str:
+    """月报一行：比率 + 平均权益 + 覆盖，缺数据如实写原因。"""
+    if detail.get("numerator_amount") is None:
+        return "换手率 unavailable（成交台账缺失）"
+    if rate is None:
+        return "换手率 unavailable（无有效平均权益）"
+    parts = [
+        "双边",
+        f"平均权益 {detail['average_equity']:,.2f} 元",
+        f"权益覆盖 {detail['valid_days']}/{detail['trading_days']}，"
+        f"confirmed {detail['confirmed_days']} / estimated {detail['estimated_days']}",
+    ]
+    if detail["duplicate_dates"]:
+        parts.append(f"重复快照剔除 {', '.join(detail['duplicate_dates'])}")
+    if detail["missing_dates"]:
+        parts.append(f"缺 {', '.join(detail['missing_dates'])}")
+    parts.append("未年化，只描述")
+    return f"换手率 **{rate:.2f}%**（{'；'.join(parts)}）"
 
 
 def prior_review(
