@@ -781,7 +781,14 @@ def _trading_days_and_reviews(base, days, unavailable):
     for d in days:
         review = _load_daily_review_json(base, d)
         if review is not None:
-            daily_reviews[d] = review
+            # v0.708（TODO #151）：迟到成交补录必须从交易日开始连续重放，不能只改补录日。
+            # 优先用最早可靠快照 + 全量台账逐日重放；失败才退回精确日期归档。
+            history = pe.replay_position_history(base, d)
+            if history is None:
+                history = read_json_or(
+                    data_dir(base) / "trades" / "positions_history" / f"{d}.json", None
+                )
+            daily_reviews[d] = pe.align_position_history(review, history)
     missing_reviews = [d for d in trading_days if d not in daily_reviews]
     if missing_reviews:
         unavailable.append(f"缺少每日复盘：{', '.join(missing_reviews)}")

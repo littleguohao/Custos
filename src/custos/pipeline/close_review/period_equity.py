@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""周 / 月报的逐日账户收益与阶段仓位（v0.707 换手率外部快照补数；v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
+"""周 / 月报的逐日账户收益与阶段仓位（v0.708 迟到成交逐日回放；v0.707 换手率外部快照补数；v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
 
 🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
 
@@ -21,18 +21,109 @@
 from __future__ import annotations
 
 import statistics
+import sys
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable
 
 from custos.core.code_utils import bare_code as bare
 from custos.core.code_utils import fnum as optional_finite
-from custos.core.paths import amv_ledger_file, data_dir, read_json_or
+from custos.core.paths import (
+    amv_ledger_file,
+    data_dir,
+    master_ledger_file,
+    read_json_or,
+)
 from custos.pipeline.close_review import phase_position as pp
 from custos.pipeline.market_timing.amv_context import ledger_confirmed, replay
 
 BUY, SELL = "买入", "卖出"
 RESIDUAL_MIN = 100.0  # 疑似出入金的绝对容差（元）
 RESIDUAL_PCT = 0.002  # 相对容差（前一份权益的 0.2%）
+
+
+@lru_cache(maxsize=128)
+def replay_position_history(base: str | Path, day: str) -> list[dict] | None:
+    """从最早可靠归档 + 全量台账逐日重放目标日持仓（v0.708，TODO #151）。
+
+    迟到补录必须从**成交日**进入后续所有持仓，不能只修补录日。只读项目唯一持仓算法
+    ``incremental_ledger.compute_positions``；台账 / 基线缺失或超卖时返回 None，由调用方
+    退回精确日期归档。缓存键含项目根与目标日，同根重复周 / 月报不重复读盘。
+    """
+    root = Path(base)
+    history_dir = data_dir(root) / "trades" / "positions_history"
+    files = sorted(history_dir.glob("*.json")) if history_dir.is_dir() else []
+    if not files or files[0].stem > day:
+        return None
+    baseline_day = files[0].stem
+    baseline = read_json_or(files[0], None)
+    if not isinstance(baseline, list):
+        return None
+    ledger = master_ledger_file(data_dir(root) / "trades")
+    if not ledger.exists():
+        return None
+    import pandas as pd  # noqa: PLC0415
+    from custos.core.trades.incremental_ledger import (  # noqa: PLC0415
+        SHARE_CREDIT_CATEGORIES,
+        TRADE_CATEGORIES,
+        compute_positions,
+        norm,
+    )
+
+    try:
+        df = pd.read_csv(ledger, dtype={"代码": str})
+        cats = TRADE_CATEGORIES | SHARE_CREDIT_CATEGORIES
+        trades = df[
+            df["交易类别"].isin(cats)
+            & (df["成交日期"] > baseline_day)
+            & (df["成交日期"] <= day)
+        ].copy()
+        return compute_positions(norm(trades), baseline)
+    except ValueError as exc:
+        print(f"[WARN] 持仓历史回放失败 {day}: {exc}", file=sys.stderr)
+        return None
+
+
+def align_position_history(review: dict, history: list[dict] | None) -> dict:
+    """用同日持仓快照纠正迟到补录造成的数量与市值陈旧（v0.708，TODO #151）。
+
+    只改同一标的的 ``quantity``、由既有收盘价重算的 ``market_value``，以及按数量比缩放的
+    ``position_pct``；成本、行情和其他复盘字段不动。归档缺失、代码不匹配或数量不完整时
+    保持原样。调用方只传**精确日期**的归档，禁止用较早快照覆盖当日新交易。
+    """
+    if not isinstance(review, dict) or not isinstance(history, list):
+        return review
+    historical = {
+        bare(row.get("代码")): row for row in history if isinstance(row, dict)
+    }
+    rows, corrected = [], []
+    for row in review.get("revalued_positions") or []:
+        code = bare(row.get("code"))
+        old_qty = optional_finite(row.get("quantity"))
+        new_qty = (
+            optional_finite((historical.get(code) or {}).get("持有数量"))
+            if code in historical
+            else None
+        )
+        if old_qty is None or new_qty is None or old_qty == new_qty:
+            rows.append(row)
+            continue
+        updated = dict(row)
+        updated["quantity"] = new_qty
+        close = optional_finite(row.get("close"))
+        if close is not None:
+            updated["market_value"] = round(close * new_qty, 2)
+        weight = optional_finite(row.get("position_pct"))
+        if weight is not None and old_qty > 0:
+            updated["position_pct"] = weight * new_qty / old_qty
+        rows.append(updated)
+        corrected.append(code)
+    if not corrected:
+        return review
+    out = dict(review)
+    out["revalued_positions"] = rows
+    out["position_history_corrections"] = sorted(corrected)
+    return out
 
 
 def review_mv(review: dict | None) -> float | None:

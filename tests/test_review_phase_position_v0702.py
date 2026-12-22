@@ -395,6 +395,76 @@ def test_weekly_integration_phase_columns_and_render(tmp_path):
     assert "持仓市值口径" not in md
 
 
+def test_align_position_history_repairs_late_backfill():
+    """v0.708 / TODO #151：迟到买入只纠正同票数量与市值，不改成本或原复盘对象。"""
+    original = {
+        "revalued_positions": [
+            {
+                "code": "688114",
+                "quantity": 7963.0,
+                "close": 59.05,
+                "market_value": 470215.15,
+                "position_pct": 0.3,
+                "cost": 46.639,
+            }
+        ]
+    }
+    out = pe.align_position_history(original, [{"代码": "688114", "持有数量": 8977.0}])
+    row = out["revalued_positions"][0]
+    assert row["quantity"] == 8977.0
+    assert row["market_value"] == pytest.approx(530091.85)
+    assert row["position_pct"] == pytest.approx(0.3 * 8977 / 7963)
+    assert row["cost"] == 46.639 and row["close"] == 59.05
+    assert original["revalued_positions"][0]["quantity"] == 7963.0
+    assert out["position_history_corrections"] == ["688114"]
+
+
+def test_replay_position_history_applies_late_trade_from_trade_date(tmp_path):
+    """补录前的基准也要包含该笔交易，避免幻影盈亏只是换到前一天。"""
+    history = tmp_path / "data" / "trades" / "positions_history"
+    _w(history / "2026-10-01.json", [{"代码": "688114", "持有数量": 7963.0}])
+    ledger = tmp_path / "data" / "trades" / "master_trade_ledger.csv"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(
+        "成交日期,成交时间,代码,名称,交易类别,成交数量,成交价格,成交金额,费用\n"
+        "2026-10-30,,688114,华大智造,买入,1014.0,55.09,55861.26,9.8\n",
+        encoding="utf-8",
+    )
+    for day in ("2026-11-09", "2026-11-10"):
+        rows = pe.replay_position_history(tmp_path, day)
+        assert rows is not None and rows[0]["持有数量"] == 8977.0
+
+
+def test_weekly_loader_uses_exact_position_history(tmp_path):
+    day = "2026-11-10"
+    _w(
+        tmp_path / "governance" / "contracts" / "CN_TRADING_CALENDAR.json",
+        {"official_years": {"2026": {"closed_ranges": []}}},
+    )
+    _w(
+        tmp_path / "data" / "review" / f"{day}_final_review.json",
+        {
+            "revalued_positions": [
+                {
+                    "code": "688114",
+                    "quantity": 7963.0,
+                    "close": 59.05,
+                    "market_value": 470215.15,
+                    "position_pct": 0.3,
+                }
+            ]
+        },
+    )
+    _w(
+        tmp_path / "data" / "trades" / "positions_history" / f"{day}.json",
+        [{"代码": "688114", "持有数量": 8977.0}],
+    )
+    trading_days, reviews = wr._trading_days_and_reviews(tmp_path, [day], [])
+    assert trading_days == [day]
+    assert pe.review_mv(reviews[day]) == pytest.approx(530091.85)
+    assert reviews[day]["position_history_corrections"] == ["688114"]
+
+
 def test_monthly_uses_daily_equity_returns():
     traj = {
         "week_return_pct": 1.0,
