@@ -258,7 +258,7 @@ market_timing、theme_tracker、portfolio_review、stock_pool、buy_strategy、r
 换手率（v0.706，owner 选 A）：双边 =（当月买入成交额 + 卖出成交额）÷ 平均每日收盘权益，未年化、只描述；
 平均权益 = confirmed 日的投资账本总资产 + 非 confirmed 日的估算权益（estimated）的算术平均，重复快照日剔除；
 同行显示权益覆盖天数、confirmed / estimated 天数、剔除与缺失日期。台账缺失或无有效平均权益 ⇒ unavailable，不写 0。
-口径细节见 [`MONTHLY_TURNOVER_PROPOSAL.md`](MONTHLY_TURNOVER_PROPOSAL.md)（TODO #150）。🔄 原「换手率目前仍为 unavailable」。
+口径细节见 [`MONTHLY_TURNOVER_PROPOSAL.md`](MONTHLY_TURNOVER_PROPOSAL.md)（TODO #150）。🔄 原「换手率目前仍为 unavailable」。2026-11 生产核对：分子 6,390,859.40 元、平均权益 1,683,531.25 元、覆盖 18/21（confirmed 1 / estimated 17），剔除 11-30，换手率 379.61%，TODO #150 已闭环。
 
 ### 正式产物
 
