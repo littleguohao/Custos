@@ -81,7 +81,7 @@ src/
 ## 子包职责
 
 - `datasource/collect/` — `collect_holding_quotes`(持仓+指数报价)、`collect_incremental_market`(A50/CNH/涨跌停梯队等)、`collect_fund_flow`(个股 push2 主源；妙想仅影子对账，行业/概念仍走东财 push2)、`online_quotes`(域B独立在线行情,不依赖TDX)。
-- `datasource/`（顶层）— 数据刷新类：`refresh_eod_klines`/`refresh_market_indices`（EOD 与指数）、`sync_compass_amv`（指南针 0AMV 历史研究/回填，不进 1700 live）、`tdx_ext_quotes`/`overseas_market_collector`（海外市场）、`breadth_basis`（涨跌家数真值）、`trading_calendar`（交易日历）、`tzzb_trades` / `tzzb_account`（投资账本成交与权益快照）、`eastmoney_pagination`（东财分页完整性）。2026-08-11 从 market_timing 迁入：它们只依赖 L0/L1，是数据层不是择时。`kimiwork_data`/`kimiwork_agent_gw` 统一封装内置 Yahoo、东财、Wind、CLS，托管 Python 调用，项目环境不新增依赖。
+- `datasource/`（顶层）— 数据刷新类：`refresh_eod_klines`/`refresh_market_indices`（EOD 与指数）、`sync_compass_amv`（指南针 0AMV 历史研究/回填，不进 1700 live）、`tdx_ext_quotes`/`overseas_market_collector`（海外市场）、`breadth_basis`（涨跌家数真值）、`trading_calendar`（交易日历）、`tzzb_trades` / `tzzb_account`（投资账本成交、权益快照与日净值）、`eastmoney_pagination`（东财分页完整性）。2026-08-11 从 market_timing 迁入：它们只依赖 L0/L1，是数据层不是择时。`kimiwork_data`/`kimiwork_agent_gw` 统一封装内置 Yahoo、东财、Wind、CLS，托管 Python 调用，项目环境不新增依赖。
 - `datasource/local_tdx/` — 本地通达信数据封装(tq_http 快照、指南针 AMV、板块)，另含 `wdz_history`：微盛 WDZ 历史五分钟线只读按需加载与 60 分钟合成，`minute_bars`：60 分钟时段划分与通达信 `.lc5` 读取；详见 `local_tdx/README.md`。
 - `datasource/news/` — `rss_collector`/`rss_filter`/盘前情报 schema/盘后新闻摘要。财联社 code=26 限流按 20s / 40s 退避，每次采集全页共享 2 次重试；0905 / 1700 报告读取采集日志，失败时明示窗口不完整，不把缺数写成无新增。`us_market_news` 复用 normalized 新闻，为两份报告提供「美股重要动态」：聚焦 AI 产业（芯片 / 算力 / 存储 / 云与大模型）与 AI+（机器人 / 自动驾驶 / AI 软件，以及 AI 赋能的医疗医药、生物、科研、能源制造、金融、消费传媒），排除期货、概念股、A 股港股台股与券商目标价；同公司同类消息 30 分钟内跨源合并；不新增网络或 LLM 调用，生成异常只在本节写明。
 - `pipeline/close_review/us_ai_event_window`（v0.676，TODO #139）— 1700「美股 AI 事件 × A 股异动」节与 append-only 台账 `data/news/us_ai_event_windows.jsonl`：读 `us_market_news` 的 AI 产业 / AI+ 候选（最多 50 条）、板块日榜、板块成分与本地日线；`--backfill --start --end [--fetch-cls]` 回填（同一套 run_day，读数只用截至当日的 K 线）。
@@ -89,7 +89,7 @@ src/
 - `pipeline/market_timing/` — 择时评分、AMV/0AMV 状态机、技术监控、主题跟踪等。
 - `pipeline/screening/` — 每日选股链:`formula_screen`(TQ 公式初筛)、`enrich_candidates`(模式识别)、`score_candidates`(共振打分分层)、`candidate_table`(备选表格);18:00 独立链(run_1800.py)运行,与两份日报（0905 / 1700）分离,TdxW 未运行时干净降级。
 - `pipeline/holdings/` — `b1_holding_state`(持仓状态机)、持仓技术分析、组合复盘报告。
-- `pipeline/close_review/` — 盘后执行对账与终审、周 / 月复盘、持仓 BBI 分析、`calc_mfe_mae`(持仓 MFE/MAE)；14:45 代码已删除，历史报告与台账行保留。仓位优先读取 `data/trades/account_snapshots/<date>.json`（16:50 投资账本权益快照），并核对代码/数量/市值；缺失或不一致时待确认，旧比例不得冒充有效权益。v0.704：非空快照与更早快照的总资产、总市值和持仓完全重复时判陈旧缓存，写入与 1700 读取均拒绝；周 / 月报历史核对改报出入金无法判读，收益仍按持仓盈亏计。
+- `pipeline/close_review/` — 盘后执行对账与终审、周 / 月复盘、持仓 BBI 分析、`calc_mfe_mae`(持仓 MFE/MAE)；14:45 代码已删除，历史报告与台账行保留。仓位优先读取 `data/trades/account_snapshots/<date>.json`（16:50 投资账本权益快照），并核对代码/数量/市值；缺失或不一致时待确认，旧比例不得冒充有效权益。v0.704：非空快照与更早快照的总资产、总市值和持仓完全重复时判陈旧缓存，写入与 1700 读取均拒绝；周 / 月报历史核对改报出入金无法判读；v0.709 起日收益优先读 `data/trades/account_pnl/<date>.json`，缺文件才按持仓盈亏本地回放。
 - `research/` — `backtest_factors`(研究回测器)、`analyze_trades`(交易复盘,手动运行)等;统一入口 `research/__main__.py`。
 - `core/factors/` — 可复用因子(S 形/反转K质量/板块相位/RSI 状态/主升浪等),选股链与研究回测共用。
 - `core/trades/` — 交易台账同步与标准化、增量台账、持仓对账。

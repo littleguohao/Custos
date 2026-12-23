@@ -152,6 +152,8 @@ uv run --with mypy==2.4.0 mypy --config-file scripts/mypy.linux.ini src/   # 0 �
   v0.588 起当日 16:50 前飞书「有交易」只回执等待，不提前取数；跨日补录与 16:50 后即时补刷不变。
   v0.617 起 16:50 同时经 `tzzb_account.py` 保存 `data/trades/account_snapshots/<date>.json`（gitignored）；
   1700 只读该快照并核对代码/数量/市值，不再增加一次 17:00 插件调用；快照跨下一交易日开盘即拒绝贴回旧日期。
+  v0.709 起同任务经 `write_daily_pnl` 保存 `data/trades/account_pnl/<date>.json`（queryPnlSummary）；
+  周 / 月报日收益以它为第一主源，缺文件才走本地逐日回放，日净值失败不阻断成交与权益快照。
   v0.662 起三位及以上有效小数的平均成交价按显示精度校验成交金额；前一日继承的无交易确认不算当日确认。
   v0.667 起台账为空且当日未确认时 final_close_review 在写盘前硬失败、run_1700 非零退出并拒绝生成报告；
   execution_review 仍记 trade_confirmation，不得用降级报告冒充无交易或无复发。

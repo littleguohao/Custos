@@ -110,3 +110,41 @@ def test_empty_account_duplicate_is_not_called_stale(tmp_path: Path):
     empty = {"total_asset": 1000.0, "total_market_value": 0.0, "holdings": []}
     assert ta.snapshot_business_key(empty) is None
     assert ta.earlier_duplicate_snapshot(DAY, empty, tmp_path) is None
+
+
+def pnl_payload(day=DAY):
+    return {
+        "netValueTrend": [
+            {
+                "time": day.replace("-", ""),
+                "dailyProfitLoss": "-4884.85",
+                "totalAsset": "1232385.43",
+                "positionRatio": "0.0364",
+                "dailyReturnRate": "-0.0039",
+            }
+        ]
+    }
+
+
+def test_daily_pnl_normalizes_negative_return_and_writes_contract(tmp_path: Path):
+    out = ta.write_daily_pnl(
+        DAY,
+        tmp_path,
+        account_fn=lambda **_kw: ("hidden", "2026-11-28 11:41:49"),
+        call_fn=lambda *_args, **_kw: pnl_payload(),
+        captured_at="2026-11-28T11:41:49+08:00",
+    )
+    assert Path(out["output"]) == ta.account_daily_pnl_path(DAY, tmp_path)
+    assert out["daily_return_rate"] == pytest.approx(-0.0039)
+    assert out["daily_profit_loss"] == pytest.approx(-4884.85)
+    assert out["total_asset"] == pytest.approx(1232385.43)
+    assert check("account_daily_pnl", out)["valid"]
+
+
+def test_daily_pnl_requires_exact_day_and_finite_rate(tmp_path: Path):
+    with pytest.raises(TzzbError, match="缺少目标日"):
+        ta.normalize_daily_pnl(pnl_payload("2026-11-26"), DAY, "2026-11-28 11:41:49")
+    bad = pnl_payload()
+    bad["netValueTrend"][0]["dailyReturnRate"] = "NaN"
+    with pytest.raises(TzzbError, match="超出有效范围"):
+        ta.normalize_daily_pnl(bad, DAY, "2026-11-28 11:41:49")

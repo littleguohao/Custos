@@ -819,6 +819,23 @@ SPECS: dict[str, dict] = {
             "output": {"type": str, "required": True, "non_empty": True},
         },
     },
+    # tzzb_account.write_daily_pnl —— 投资账本历史日净值，周 / 月报收益主源（v0.709）。
+    # daily_return_rate 是接口原始小数（0.0124 = 1.24%），可正可负；不复用持仓快照算收益率。
+    "account_daily_pnl": {
+        "kind": "object",
+        "fields": {
+            "schema": {"type": str, "required": True, "non_empty": True},
+            "date": {"type": str, "required": True, "non_empty": True},
+            "source": {"type": str, "required": True, "non_empty": True},
+            "captured_at": {"type": str, "required": True, "non_empty": True},
+            "last_sync": {"type": str, "required": True, "non_empty": True},
+            "total_asset": {"type": (int, float), "required": True, "finite": True},
+            "position_ratio": {"type": (int, float), "required": True, "finite": True},
+            "daily_profit_loss": {"type": (int, float), "required": True, "finite": True},
+            "daily_return_rate": {"type": (int, float), "required": True, "finite": True},
+            "output": {"type": str, "required": True, "non_empty": True},
+        },
+    },
     # final_close_review.main —— 17:00 复盘产物（md 之外的机器可读版）。
     # 落盘位置（v0.179 起）：.json 归 data/review/{day}_final_review.json
     # （机器接口与报告分层，名不带 1700 时点标记），.md 人读报告仍留

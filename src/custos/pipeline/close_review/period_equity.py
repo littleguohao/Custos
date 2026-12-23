@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""周 / 月报的逐日账户收益与阶段仓位（v0.708 迟到成交逐日回放；v0.707 换手率外部快照补数；v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
+"""周 / 月报的逐日账户收益与阶段仓位（v0.709 投资账本日净值主源；v0.708 迟到成交逐日回放；v0.707 换手率外部快照补数；v0.705 重复段边界；v0.704 重复快照降级；v0.702 初版）：只描述，不进任何判定。
 
 🔄 此前周 / 月报的区间收益 = 期末持仓市值 ÷ 期初持仓市值：买入被记成盈利、卖出被记成亏损，现金不计。现口径：
 
-- 当日盈亏 = 收盘持仓市值 − 前一份复盘的收盘持仓市值 − 期间买入成交额 + 期间卖出成交额 − 期间费用；
-- 当日收益 = 当日盈亏 ÷ 前一份复盘的账户权益（16:50 投资账本 ``total_asset``；缺则 持仓市值 ÷ 仓位 估）；
+- 当日盈亏与日收益优先取 ``data/trades/account_pnl/<date>.json`` 的 ``dailyProfitLoss`` / ``dailyReturnRate``（v0.709）；
+- 缺日净值文件时回退本地回放：当日盈亏 = 收盘持仓市值 − 前一份复盘的收盘持仓市值 − 期间买入成交额 + 期间卖出成交额 − 期间费用；当日收益 = 当日盈亏 ÷ 前一份复盘的账户权益（16:50 投资账本 ``total_asset``；缺则 持仓市值 ÷ 仓位 估）；
 - 区间收益 = 逐日收益复利（时间加权，买卖与出入金不影响）；最大回撤取这条复利曲线；不含现金分红 / 利息。
 - 两份复盘的权益都来自投资账本时，核对「权益变化 − 当日盈亏」，超过容差的差额列为疑似出入金 / 分红，只提示；v0.704：非空快照业务数据完全重复时判陈旧缓存，不记现金残差，改报出入金无法判读；v0.705：基准或当日快照与任一更早快照重复也算（重复段之后第一个新快照日）。
 - 前一份复盘不是前一交易日（中间缺复盘）时，这一行跨多日，流水按 (前一份, 当日] 累计。
@@ -383,25 +383,43 @@ def _span_index(span: list[str], bench: dict[str, Any]) -> float | None:
     return (acc - 1) * 100
 
 
+def trusted_daily_pnl(base: str | Path | None, day: str) -> dict | None:
+    """读取投资账本日净值（v0.709）：文件与契约有效才允许成为收益主源。"""
+    if base is None:
+        return None
+    path = data_dir(Path(base)) / "trades" / "account_pnl" / f"{day}.json"
+    record = read_json_or(path, None)
+    if not isinstance(record, dict) or record.get("date") != day:
+        return None
+    from custos.core.contracts import check  # noqa: PLC0415
+
+    return record if check("account_daily_pnl", record)["valid"] else None
+
+
 def equity_rows(
     trading_days: list[str],
     daily_reviews: dict[str, dict],
     prior: tuple[str | None, dict | None],
     trades: list[dict],
     bench: dict[str, Any],
+    base: str | Path | None = None,
 ) -> list[dict]:
-    """逐交易日一行（有当日复盘才出行）；口径见模块头。
+    """逐交易日一行：投资账本日净值优先（v0.709），缺文件走本地回放。
 
-    两个「前一份」：``prev_date`` = 紧邻的前一份复盘（今日适用上限、可买名单、买入核对用它）；
-    ``base_date`` = 最近一份持仓市值完整的复盘（盈亏基准；中间缺复盘或缺报价时这一行跨多日）。"""
+    ``trusted_daily_pnl`` 存在时，pnl / return_pct 直接取接口日盈亏与日收益率，span 只含当天；
+    复盘只提供阶段、仓位与本地交叉校验。没有日净值的日期保持 v0.708 的逐日回放口径。
+    现金残差也优先由相邻两份可信净值直接核对，避免陈旧快照造成假出入金。
+    """
     rows = []
     prev_day, prev_rev = prior
     base_day, base_rev = prior if review_mv(prior[1]) is not None else (None, None)
     span: list[str] = []
+    trusted_prev: dict | None = None
     for t in trading_days:
         span.append(t)
         rev = daily_reviews.get(t)
-        if rev is None:
+        trusted = trusted_daily_pnl(base, t)
+        if rev is None and trusted is None:
             continue
         mv = review_mv(rev)
         row: dict[str, Any] = {
@@ -417,7 +435,7 @@ def equity_rows(
                 )
             ),
             "cap_next": pp.cap_from_range(
-                (rev.get("next_day_plan") or {}).get("total_position_range")
+                ((rev or {}).get("next_day_plan") or {}).get("total_position_range")
             ),
             "index_pct": _span_index(span, bench) if base_day else None,
             "bought": sorted(_flows(trades, prev_day, t)[3]) if prev_day else [],
@@ -425,25 +443,47 @@ def equity_rows(
             "return_pct": None,
             "cash_residual": None,
             "duplicate_equity_snapshot": False,
+            "pnl_source": "local_replay",
         }
-        mv_base, eq_base = review_mv(base_rev), review_equity(base_rev)
-        if base_day and mv is not None and mv_base is not None:
-            buy, sell, fee, _bought = _flows(trades, base_day, t)
-            pnl = mv - mv_base - buy + sell - fee
-            row["pnl"] = round(pnl, 2)
-            if eq_base:
-                row["return_pct"] = round(pnl / eq_base * 100, 4)
-            if _confirmed(base_rev) and _confirmed(rev) and eq_base:
-                if _duplicate_equity_snapshot(base_rev, rev):
-                    row["duplicate_equity_snapshot"] = True
-                else:
-                    eq = review_equity(rev)
-                    if eq is not None:
-                        resid = (eq - eq_base) - pnl
-                        if abs(resid) > max(RESIDUAL_MIN, eq_base * RESIDUAL_PCT):
-                            row["cash_residual"] = round(resid, 2)
+        if trusted is not None:
+            pnl = optional_finite(trusted.get("daily_profit_loss"))
+            rate = optional_finite(trusted.get("daily_return_rate"))
+            if pnl is not None and rate is not None:
+                row["pnl"] = round(pnl, 2)
+                row["return_pct"] = round(rate * 100, 4)
+                row["pnl_source"] = "tzzb_queryPnlSummary"
+                row["span_days"] = [t]
+                row["index_pct"] = optional_finite(bench.get(t))
+            if trusted_prev is not None and pnl is not None:
+                prev_asset = optional_finite(trusted_prev.get("total_asset"))
+                asset = optional_finite(trusted.get("total_asset"))
+                if prev_asset and asset is not None:
+                    resid = (asset - prev_asset) - pnl
+                    if abs(resid) > max(RESIDUAL_MIN, prev_asset * RESIDUAL_PCT):
+                        row["cash_residual"] = round(resid, 2)
+            trusted_prev = trusted
+            span = []
+        else:
+            trusted_prev = None
+            mv_base, eq_base = review_mv(base_rev), review_equity(base_rev)
+            if base_day and mv is not None and mv_base is not None:
+                buy, sell, fee, _bought = _flows(trades, base_day, t)
+                pnl = mv - mv_base - buy + sell - fee
+                row["pnl"] = round(pnl, 2)
+                if eq_base:
+                    row["return_pct"] = round(pnl / eq_base * 100, 4)
+                if _confirmed(base_rev) and _confirmed(rev) and eq_base:
+                    if _duplicate_equity_snapshot(base_rev, rev):
+                        row["duplicate_equity_snapshot"] = True
+                    else:
+                        eq = review_equity(rev)
+                        if eq is not None:
+                            resid = (eq - eq_base) - pnl
+                            if abs(resid) > max(RESIDUAL_MIN, eq_base * RESIDUAL_PCT):
+                                row["cash_residual"] = round(resid, 2)
         rows.append(row)
-        prev_day, prev_rev = t, rev
+        if rev is not None:
+            prev_day, prev_rev = t, rev
         if mv is not None:
             base_day, base_rev, span = t, rev, []
     return rows
@@ -507,6 +547,14 @@ def summarize(rows: list[dict], trading_days: list[str]) -> dict:
             for r in rows
             if r.get("duplicate_equity_snapshot")
         ],
+        "pnl_sources": {
+            source: sum(
+                1
+                for r in rows
+                if r.get("pnl_source") == source and r["return_pct"] is not None
+            )
+            for source in ("tzzb_queryPnlSummary", "local_replay")
+        },
     }
 
 
@@ -590,6 +638,12 @@ def summary_lines(summary: dict, phase: dict, label: str) -> list[str]:
         + "）；不含现金分红 / 利息。",
         f"- 最大回撤（复利曲线）：{dd_text}",
     ]
+    sources = summary.get("pnl_sources") or {}
+    if sources:
+        out.append(
+            f"- 收益主源：投资账本日净值 {sources.get('tzzb_queryPnlSummary', 0)} 天；"
+            f"本地回放 {sources.get('local_replay', 0)} 天。"
+        )
     split = summary.get("split")
     if split:
         out.append(

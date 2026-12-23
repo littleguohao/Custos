@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -35,6 +36,27 @@ def account_snapshot_path(day: str, trades_dir: Path | None = None) -> Path:
     datetime.strptime(day, "%Y-%m-%d")
     root = Path(trades_dir) if trades_dir is not None else TRADES_DIR
     return root / "account_snapshots" / f"{day}.json"
+
+
+PNL_SOURCE = "tzzb_queryPnlSummary"
+
+
+def account_daily_pnl_path(day: str, trades_dir: Path | None = None) -> Path:
+    """投资账本日净值唯一落点（v0.709）。"""
+    datetime.strptime(day, "%Y-%m-%d")
+    root = Path(trades_dir) if trades_dir is not None else TRADES_DIR
+    return root / "account_pnl" / f"{day}.json"
+
+
+def _signed_pnl(value: Any, label: str) -> float:
+    """日盈亏 / 日收益率允许负值；非有限数值一律拒绝。"""
+    try:
+        number = float(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise TzzbError(f"投资账本{label} 非数值: {value!r}") from exc
+    if not math.isfinite(number):
+        raise TzzbError(f"投资账本{label} 超出有效范围: {value!r}")
+    return number
 
 
 def snapshot_business_key(snapshot: Any) -> str | None:
@@ -181,6 +203,95 @@ def normalize_account_snapshot(
         "total_market_value": total_market_value,
         "holdings": holdings,
     }
+
+
+def normalize_daily_pnl(
+    payload: dict[str, Any],
+    day: str,
+    last_sync: str,
+    *,
+    captured_at: str | None = None,
+) -> dict[str, Any]:
+    """queryPnlSummary.netValueTrend → account_daily_pnl/v1（v0.709）。
+
+    历史序列按日期取数，不拿当前持仓倒贴旧日。日收益率保留接口原始小数，负值合法。
+    """
+    if not isinstance(payload, dict):
+        raise TzzbError("投资账本 queryPnlSummary 响应不是对象")
+    rows = payload.get("netValueTrend")
+    if not isinstance(rows, list):
+        raise TzzbError("投资账本 queryPnlSummary 缺 netValueTrend")
+    compact = day.replace("-", "")
+    row = next(
+        (
+            item
+            for item in rows
+            if isinstance(item, dict)
+            and str(item.get("time") or "").replace("-", "") == compact
+        ),
+        None,
+    )
+    if row is None:
+        raise TzzbError(f"投资账本日净值序列缺少目标日: {day}")
+    return {
+        "schema": "account_daily_pnl/v1",
+        "date": day,
+        "source": PNL_SOURCE,
+        "captured_at": captured_at or cn_now().isoformat(timespec="seconds"),
+        "last_sync": last_sync,
+        "total_asset": _number(row.get("totalAsset"), "totalAsset", positive=True),
+        "position_ratio": _number(row.get("positionRatio"), "positionRatio"),
+        "daily_profit_loss": _signed_pnl(
+            row.get("dailyProfitLoss"), "dailyProfitLoss"
+        ),
+        "daily_return_rate": _signed_pnl(
+            row.get("dailyReturnRate"), "dailyReturnRate"
+        ),
+    }
+
+
+def fetch_daily_pnl(
+    day: str,
+    *,
+    path: Path = OAUTH_FILE,
+    call_fn: Callable[..., Any] | None = None,
+    account_fn: Callable[..., tuple[str, str]] | None = None,
+    captured_at: str | None = None,
+) -> dict[str, Any]:
+    """读取目标日历史净值；同步时间只须覆盖当日收盘，允许后续回填。"""
+    account = account_fn or resolve_account
+    call = call_fn or mcp_call
+    fund_key, last_sync = account(path=path)
+    validate_sync_time(last_sync, day)
+    compact = day.replace("-", "")
+    # 插件单日区间可能返回空序列；多带前一天，再在 normalize 中精确取目标日。
+    start = (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y%m%d")
+    payload = call(
+        "queryPnlSummary",
+        {
+            "startDate": start,
+            "endDate": compact,
+            "fundKey": fund_key,
+            "rzrqFundKey": "",
+            "manualId": "",
+            "fundId": "",
+            "custId": "",
+        },
+        path=path,
+    )
+    return normalize_daily_pnl(payload, day, last_sync, captured_at=captured_at)
+
+
+def write_daily_pnl(
+    day: str, trades_dir: Path | None = None, **fetch_kwargs: Any
+) -> dict[str, Any]:
+    """日净值唯一写入口：校验后落盘，供周 / 月报主收益源使用。"""
+    snapshot = fetch_daily_pnl(day, **fetch_kwargs)
+    path = account_daily_pnl_path(day, trades_dir)
+    snapshot["output"] = str(path)
+    require("account_daily_pnl", snapshot)
+    write_json(path, snapshot)
+    return snapshot
 
 
 def fetch_account_snapshot(

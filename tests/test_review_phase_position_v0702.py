@@ -250,6 +250,24 @@ def _trade(day, side, code, amount, fee=0.0):
     return {"date": day, "side": side, "code": code, "amount": amount, "fee": fee}
 
 
+def _pnl(base: Path, day: str, asset: float, pnl: float, rate: float) -> None:
+    _w(
+        base / "data" / "trades" / "account_pnl" / f"{day}.json",
+        {
+            "schema": "account_daily_pnl/v1",
+            "date": day,
+            "source": "tzzb_queryPnlSummary",
+            "captured_at": "2026-12-22T16:50:00+08:00",
+            "last_sync": "2026-12-22 16:00:00",
+            "total_asset": asset,
+            "position_ratio": 0.5,
+            "daily_profit_loss": pnl,
+            "daily_return_rate": rate,
+            "output": str(base / "data" / "trades" / "account_pnl" / f"{day}.json"),
+        },
+    )
+
+
 def test_buying_is_not_profit_and_cash_counts():
     reviews = {
         "2026-07-14": _review([], pos=0.0, equity=1000.0),
@@ -266,6 +284,28 @@ def test_buying_is_not_profit_and_cash_counts():
     assert rows[1]["pnl"] == 9.0  # 510 − 0 − 500 − 1
     assert rows[1]["return_pct"] == 0.9
     assert rows[1]["cash_residual"] is None
+
+
+def test_trusted_pnl_is_primary_and_fills_missing_review(tmp_path):
+    """v0.709：日净值直接给收益，缺日报也能覆盖；本地回放只作交叉校验。"""
+    days = ["2026-07-14", "2026-07-15"]
+    _pnl(tmp_path, days[0], 100000.0, 1000.0, 0.01)
+    _pnl(tmp_path, days[1], 102000.0, 2000.0, 0.02)
+    reviews = {
+        days[0]: _review([], pos=0.0, equity=1000.0)
+    }  # 第二日 deliberately 无复盘
+    rows = pe.equity_rows(days, reviews, (None, None), [], {}, base=tmp_path)
+    assert [r["pnl"] for r in rows] == [1000.0, 2000.0]
+    assert [r["return_pct"] for r in rows] == [1.0, 2.0]
+    assert all(r["pnl_source"] == "tzzb_queryPnlSummary" for r in rows)
+    assert rows[1]["span_days"] == [days[1]]
+    summary = pe.summarize(rows, days)
+    assert summary["return_pct"] == pytest.approx(3.02)
+    assert summary["missing_days"] == []
+    assert summary["pnl_sources"] == {"tzzb_queryPnlSummary": 2, "local_replay": 0}
+    assert summary["cash_residuals"] == []
+    text = "\n".join(pe.summary_lines(summary, pe.phase_summary(rows), "本周"))
+    assert "投资账本日净值 2 天" in text
 
 
 def test_unexplained_cash_change_flagged_but_not_return():

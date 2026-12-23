@@ -733,7 +733,7 @@ def portfolio_trajectory(
             days[0], lambda d: _load_daily_review_json(base, d), PLAN_LOOKBACK_DAYS
         )
     rows = pe.equity_rows(
-        trading_days, daily_reviews, prior, trades or [], bench_changes
+        trading_days, daily_reviews, prior, trades or [], bench_changes, base=base
     )
     if base is not None:
         pe.add_phase(base, rows, daily_reviews, prior)
